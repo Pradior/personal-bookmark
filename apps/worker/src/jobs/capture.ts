@@ -19,6 +19,7 @@ import {
 import { ingestImage } from '../assets';
 import { findCredential, type SiteCredential } from '../credentials';
 import { browserEnabled, preferBrowser, renderWithBrowser } from '../browser';
+import { classifyAndTag } from '../classifyItem';
 
 export type CaptureJobData = {
   itemId: string;
@@ -309,6 +310,30 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
         rawGz: gz.toString('base64'),
         bytes: result.rawSnapshot.length,
       });
+    }
+
+    // ── L1 规则分类 ─────────────────────────────────────
+    // 只加标签、不删用户手动打的标签。失败不影响抓取结果本身。
+    try {
+      const applied = await classifyAndTag(itemId, {
+        source: result.source,
+        // meta 是 Record<string, unknown>，取终态 URL 时要收窄
+        url: typeof result.meta.finalUrl === 'string' ? result.meta.finalUrl : url,
+        siteName: result.siteName ?? null,
+        title: result.title ?? null,
+        contentText,
+        author: result.author ?? null,
+      });
+      if (applied.tags.length > 0) {
+        console.log(
+          `[capture] 自动分类：${applied.tags.join(' / ')}` +
+            `（新增 ${applied.added} 个，命中 ${applied.hits.map((h) => h.rule).join(', ')}）`,
+        );
+      }
+    } catch (err) {
+      console.warn(
+        `[capture] 自动分类失败（不影响抓取）：${err instanceof Error ? err.message : String(err)}`,
+      );
     }
 
     console.log(

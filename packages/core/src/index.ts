@@ -50,6 +50,16 @@ export {
 
 export { applyHints, type CaptureHints } from './hints';
 
+export {
+  classify,
+  DEFAULT_RULES,
+  type ClassifyInput,
+  type ClassifyResult,
+  type Rule,
+  type RuleAction,
+  type MatchSpec,
+} from './classify';
+
 // 纯逻辑，不含 sharp —— web 可以安全引用
 export {
   DEFAULT_RENDER,
