@@ -4,48 +4,11 @@ import { getDb, item } from '@pb/db';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError } from '@/lib/api';
 import { ingestUpload, MAX_UPLOAD_BYTES, MAX_UPLOAD_COUNT } from '@/lib/noteAssets';
+import { countWords, textToHtml, titleFromText } from '@/lib/noteText';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** 首行当标题；太长就截断 */
-function titleFromText(text: string): string | null {
-  const firstLine = text
-    .split('\n')
-    .map((l) => l.trim())
-    .find((l) => l.length > 0);
-  if (!firstLine) return null;
-  return firstLine.length > 80 ? `${firstLine.slice(0, 80)}…` : firstLine;
-}
-
-function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-/** 纯文本 → 段落 HTML（换行分段，空行忽略） */
-function textToHtml(text: string): string {
-  return text
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map((block) => {
-      const lines = block.split('\n').map((l) => escapeHtml(l.trim()));
-      return `<p>${lines.join('<br />')}</p>`;
-    })
-    .join('\n');
-}
-
-/** 中文按字算、英文按词算，跟 worker 的口径大致一致 */
-function countWords(text: string): number {
-  const cjk = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) ?? []).length;
-  const latin = (text.replace(/[\u4e00-\u9fff\u3400-\u4dbf]/g, ' ').match(/[A-Za-z0-9]+/g) ?? [])
-    .length;
-  return cjk + latin;
-}
 
 /**
  * 创建文字/图片速记（不走网络抓取）。

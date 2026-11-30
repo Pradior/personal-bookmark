@@ -1,0 +1,46 @@
+# Tailscale 覆盖文件（可选）
+#
+# 作用：让手机在**任何网络**下都能访问 NAS 上的个人bookmark，
+# 不需要公网 IP、不需要域名、不需要在路由器上开端口。
+#
+# 用法：
+#   echo 'TS_AUTHKEY=tskey-auth-xxxx' >> .env
+#   sudo docker compose -f docker-compose.yml -f docker-compose.tailscale.yml --profile remote up -d
+#   sudo docker compose logs pb-tailscale --tail 20   # 看拿到的 100.x 地址
+#
+# 说明：
+# - 用 host 网络模式：tailscaled 需要直接管理宿主机的网络接口，
+#   拿到 100.x 地址后，pb-web 已经映射到宿主机 3081，所以 tailnet 里
+#   的设备和局域网设备一样能访问 http://100.x.x.x:3081
+# - 需要 /dev/net/tun 与 NET_ADMIN 权限（绿联 UGOS 一般都有；
+#   如果容器起不来报 "no such device"，说明宿主机没开 TUN）
+# - 状态持久化在 ./data/tailscale，重启不用重新登录
+
+services:
+  pb-tailscale:
+    image: tailscale/tailscale:latest
+    container_name: pb-tailscale
+    profiles: ['remote']
+    network_mode: host
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?请在 .env 里设置 TS_AUTHKEY}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: 'false'
+      TS_HOSTNAME: ${TS_HOSTNAME:-personal-bookmark-nas}
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./data/tailscale:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    # 这里不引用 base 文件里的 *default-logging 锚点：
+    # 多个 -f 文件是各自解析后再合并的，跨文件锚点解析不了
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    restart: unless-stopped

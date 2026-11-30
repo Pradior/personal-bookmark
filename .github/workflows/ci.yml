@@ -86,6 +86,9 @@ jobs:
       - name: 自检：LLM 打标解析
         run: pnpm check:llm
 
+      - name: 自检：手机快捷指令输入判定
+        run: pnpm --filter @pb/core check:quick
+
       - name: 自检：搜索命中切分
         run: pnpm --filter @pb/web check:searchterms
 

@@ -3,6 +3,7 @@ import ClassifyPanel from '@/components/ClassifyPanel';
 import CredentialManager from '@/components/CredentialManager';
 import LogoutButton from '@/components/LogoutButton';
 import PasswordManager from '@/components/PasswordManager';
+import QuickSavePanel from '@/components/QuickSavePanel';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import TokenManager from '@/components/TokenManager';
 import { APP_VERSION, env } from '@/lib/env';
@@ -49,6 +50,13 @@ export default async function SettingsPage() {
 
         <Panel title="登录密码" desc="修改管理员密码。改完所有设备都会退出登录。">
           <PasswordManager />
+        </Panel>
+
+        <Panel
+          title="手机保存"
+          desc="把「复制链接」之后的动作压成一次点击：快捷指令 + 轻点背面。"
+        >
+          <QuickSavePanel />
         </Panel>
 
         <Panel

@@ -68,6 +68,8 @@ export {
   type LocateResult,
 } from './highlight';
 
+export { detectQuickInput, type QuickInput } from './quickInput';
+
 // 纯逻辑，不含 sharp —— web 可以安全引用
 export {
   DEFAULT_RENDER,

@@ -59,6 +59,21 @@ export async function authenticate(req?: Request): Promise<AuthContext | null> {
     return verifyPat(token);
   }
 
+  /**
+   * `?token=` 这种写法只给"配置成本敏感"的入口用（手机快捷指令、书签小工具）。
+   *
+   * 风险要说清楚：URL 会进访问日志、浏览器历史、Referer。
+   * 所以在内网/Tailscale 里用没问题，公网暴露时应该改用 Bearer 头。
+   * 只在**没有** Authorization 头时才看 query，避免两处凭证打架。
+   */
+  if (req) {
+    const fromQuery = new URL(req.url).searchParams.get('token');
+    if (fromQuery && looksLikePat(fromQuery)) {
+      const ctx = await verifyPat(fromQuery);
+      if (ctx) return ctx;
+    }
+  }
+
   let sessionToken: string | null = null;
   if (req) {
     sessionToken = readCookieFromHeader(req.headers.get('cookie'), env.sessionCookie);

@@ -22,7 +22,8 @@
     "check:image": "tsx ./test/image.check.ts",
     "check:sites": "tsx ./test/sites.check.ts",
     "check:classify": "tsx ./test/classify.check.ts",
-    "check:highlight": "tsx ./test/highlight.check.ts"
+    "check:highlight": "tsx ./test/highlight.check.ts",
+    "check:quick": "tsx ./test/quick-input.check.ts"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

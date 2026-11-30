@@ -2178,3 +2178,25 @@ button {
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/* ── 手机保存面板 ───────────────────────────────────── */
+.quick-save-steps {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.quick-save-steps li {
+  margin-bottom: 8px;
+}
+
+.quick-save-code {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-sunken, rgba(0, 0, 0, 0.04));
+  font-size: 12px;
+  line-height: 1.8;
+  word-break: break-all;
+}
