@@ -80,6 +80,9 @@ jobs:
       - name: 自检：密码与会话代次
         run: pnpm check:auth
 
+      - name: 自检：高亮定位与 DOM 包裹
+        run: pnpm --filter @pb/core check:highlight && pnpm --filter @pb/web check:highlightdom
+
       - name: 自检：L1 规则分类
         run: pnpm --filter @pb/core check:classify
 

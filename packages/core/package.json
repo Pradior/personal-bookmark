@@ -7,7 +7,9 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./image": "./src/imageVariants.ts"
+    "./image": "./src/imageVariants.ts",
+    "./highlight": "./src/highlight.ts",
+    "./classify": "./src/classify.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -19,7 +21,8 @@
     "check:hints": "tsx ./test/hints.check.ts",
     "check:image": "tsx ./test/image.check.ts",
     "check:sites": "tsx ./test/sites.check.ts",
-    "check:classify": "tsx ./test/classify.check.ts"
+    "check:classify": "tsx ./test/classify.check.ts",
+    "check:highlight": "tsx ./test/highlight.check.ts"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

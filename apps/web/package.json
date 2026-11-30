@@ -6,7 +6,8 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:highlightdom": "node ../../node_modules/tsx/dist/cli.mjs ./test/highlight-dom.check.mts"
   },
   "dependencies": {
     "@pb/contract": "workspace:*",
@@ -18,14 +19,16 @@
     "pg-boss": "^10.1.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "sharp": "^0.33.5",
     "styled-jsx": "^5.1.6",
-    "zod": "^3.24.1",
-    "sharp": "^0.33.5"
+    "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
+    "jsdom": "^31.0.1",
     "typescript": "^5.7.2"
   }
 }

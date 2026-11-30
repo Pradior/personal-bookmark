@@ -1,6 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { locateHighlights, type HighlightAnchor } from '@pb/core/highlight';
+import {
+  buildTextIndex,
+  readSelection,
+  unwrapHighlight,
+  wrapRange,
+  type SelectionInfo,
+} from '@/lib/highlightDom';
 
 type Lightbox = {
   displaySrc: string;
@@ -31,6 +39,10 @@ type Props = {
   fontSize?: number;
   /** 行高倍率 */
   lineHeight?: number;
+  /** 条目 id；不传就不启用高亮 */
+  itemId?: string;
+  /** 已有高亮（服务端取来的） */
+  highlights?: HighlightAnchor[];
 };
 
 /**
@@ -43,13 +55,30 @@ type Props = {
  *
  * 字号/行高通过**直接改 iframe 文档的 CSS 变量**来生效，而不是重建 srcDoc ——
  * 重建会让 iframe 重新加载，阅读位置和图片都得重来。
+ *
+ * 高亮同理：mark 是父页面往 iframe 文档里插的，不重载 iframe。
+ * 这样选中、保存、显示三步都不会打断阅读位置。
  */
-export default function ReaderFrame({ html, fontSize = 18, lineHeight = 1.85 }: Props) {
+export default function ReaderFrame({
+  html,
+  fontSize = 18,
+  lineHeight = 1.85,
+  itemId,
+  highlights,
+}: Props) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [box, setBox] = useState<Lightbox | null>(null);
   const [sourceShown, setSourceShown] = useState(false);
   const [sourceLoading, setSourceLoading] = useState(false);
   const [sourceError, setSourceError] = useState<string | null>(null);
+
+  /** 当前选区（决定是否显示"保存高亮"） */
+  const [selection, setSelection] = useState<SelectionInfo | null>(null);
+  /** 本地已知的高亮（保存后立即生效，不等刷新） */
+  const knownRef = useRef<HighlightAnchor[]>(highlights ?? []);
+  const [saving, setSaving] = useState(false);
+  const [activeMark, setActiveMark] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
 
   // 字号/行高变化时只改样式，不重载内容
   useEffect(() => {
@@ -142,6 +171,42 @@ export default function ReaderFrame({ html, fontSize = 18, lineHeight = 1.85 }: 
         setSourceLoading(false);
       });
     });
+
+    /* ── 高亮 ─────────────────────────────────────────── */
+
+    // 1) 把已有高亮包成 <mark>。定位失败的不标，也不报错
+    //    （正文改版、来源页面变化都可能导致对不上，这不是错误状态）
+    applyKnownHighlights(doc);
+
+    // 2) 选区变化 → 决定要不要显示"保存高亮"
+    const onSelectionChange = () => {
+      if (!doc.body) return;
+      if (!itemId) return;
+      const index = buildTextIndex(doc.body);
+      const info = readSelection(doc, index);
+      setSelection(info);
+    };
+    doc.addEventListener('selectionchange', onSelectionChange);
+
+    // 3) 点已有的 mark → 显示删除按钮
+    const onMarkClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const mark = target?.closest?.('mark[data-hl]') as HTMLElement | null;
+      if (!mark) {
+        setActiveMark(null);
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      setActiveMark(mark.getAttribute('data-hl'));
+    };
+    doc.addEventListener('click', onMarkClick);
+
+    return () => {
+      doc.removeEventListener('wheel', onWheel);
+      doc.removeEventListener('selectionchange', onSelectionChange);
+      doc.removeEventListener('click', onMarkClick);
+    };
   }, [fontSize, lineHeight]);
 
   const close = useCallback(() => {
@@ -166,6 +231,139 @@ export default function ReaderFrame({ html, fontSize = 18, lineHeight = 1.85 }: 
     setSourceShown(true);
   }
 
+  /* ── 高亮：应用 / 保存 / 删除 ─────────────────────── */
+
+  /**
+   * 文末清单发来的两个事件：
+   *   pb:hl-scroll  滚到某条 mark 并闪一下
+   *   pb:hl-removed 该条已在清单里删掉，正文同步拆掉 mark
+   */
+  useEffect(() => {
+    const onScroll = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      const doc = frameRef.current?.contentDocument;
+      const mark = doc?.querySelector(`mark[data-hl="${id}"]`);
+      if (!mark) {
+        setHint('这条高亮在正文里找不到位置了（正文可能已更新）');
+        setTimeout(() => setHint(null), 2600);
+        return;
+      }
+      mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      mark.animate?.(
+        [{ background: 'rgba(250, 204, 21, 0.9)' }, { background: 'rgba(250, 204, 21, 0.35)' }],
+        { duration: 900, easing: 'ease-out' },
+      );
+    };
+
+    const onRemoved = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      const doc = frameRef.current?.contentDocument;
+      if (doc) unwrapHighlight(doc, id);
+      knownRef.current = knownRef.current.filter((h) => h.id !== id);
+    };
+
+    window.addEventListener('pb:hl-scroll', onScroll);
+    window.addEventListener('pb:hl-removed', onRemoved);
+    return () => {
+      window.removeEventListener('pb:hl-scroll', onScroll);
+      window.removeEventListener('pb:hl-removed', onRemoved);
+    };
+  }, []);
+
+  /**
+   * 把已知高亮包成 mark。
+   *
+   * 定位失败的直接跳过 —— 正文改版、来源页面变化都可能让引文对不上，
+   * 这不是错误状态，标错位置才是（所以宁可少标）。
+   */
+  const applyKnownHighlights = useCallback((doc: Document) => {
+    if (!doc.body || knownRef.current.length === 0) return;
+    const index = buildTextIndex(doc.body);
+    const { ranges } = locateHighlights(index.text, knownRef.current);
+    for (const range of ranges) {
+      wrapRange(doc, doc.body, range.id, range.start, range.end);
+    }
+  }, []);
+
+  const saveSelection = useCallback(async () => {
+    const doc = frameRef.current?.contentDocument;
+    if (!doc?.body || !itemId || !selection || saving) return;
+
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/v1/items/${itemId}/highlights`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          quote: selection.quote,
+          prefix: selection.prefix,
+          suffix: selection.suffix,
+          offset: selection.offset,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { message?: string };
+        setHint(data.message ?? '保存失败');
+        return;
+      }
+
+      const row = (await res.json()) as HighlightAnchor;
+      knownRef.current = [row, ...knownRef.current];
+      wrapRange(doc, doc.body, row.id, selection.offset, selection.offset + selection.quote.length);
+
+      // 清掉选区，免得按钮一直挂着
+      doc.getSelection()?.removeAllRanges();
+      setSelection(null);
+      setHint('已保存高亮');
+      setTimeout(() => setHint(null), 1600);
+    } catch {
+      setHint('网络异常，保存失败');
+    } finally {
+      setSaving(false);
+    }
+  }, [itemId, selection, saving]);
+
+  const removeHighlight = useCallback(async (id: string) => {
+    const doc = frameRef.current?.contentDocument;
+    try {
+      const res = await fetch(`/api/v1/highlights/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        setHint('删除失败');
+        return;
+      }
+      knownRef.current = knownRef.current.filter((h) => h.id !== id);
+      if (doc) unwrapHighlight(doc, id);
+      setActiveMark(null);
+      setHint('已删除高亮');
+      setTimeout(() => setHint(null), 1600);
+    } catch {
+      setHint('网络异常，删除失败');
+    }
+  }, []);
+
+  /**
+   * 浮动按钮的位置。
+   *
+   * iframe 被撑成了内容全高、内部不滚动，所以选区在 iframe 视口里的坐标
+   * 加上 iframe 在页面里的位置，就是父页面的绝对坐标。
+   */
+  const anchorPos = (() => {
+    if (!selection) return null;
+    const frame = frameRef.current;
+    if (!frame) return null;
+    const box = frame.getBoundingClientRect();
+    // 右栏和独立页都可能滚动，统一换算成视口坐标
+    const top = box.top + selection.rect.top;
+    const left = box.left + selection.rect.left;
+    const vh = window.innerHeight || 800;
+    const vw = window.innerWidth || 1200;
+    return {
+      top: Math.max(8, Math.min(top + selection.rect.height + 10, vh - 56)),
+      left: Math.max(8, Math.min(left, vw - 180)),
+    };
+  })();
+
   return (
     <>
       <iframe
@@ -176,6 +374,36 @@ export default function ReaderFrame({ html, fontSize = 18, lineHeight = 1.85 }: 
         onLoad={onFrameLoad}
         title="正文"
       />
+
+      {anchorPos && selection ? (
+        <button
+          className="hl-fab"
+          type="button"
+          style={{ top: anchorPos.top, left: anchorPos.left }}
+          // mousedown 会把选区清掉，所以用 onMouseDown 阻止默认行为
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void saveSelection()}
+          disabled={saving}
+        >
+          {saving ? '保存中…' : `高亮「${selection.quote.slice(0, 12)}${selection.quote.length > 12 ? '…' : ''}」`}
+        </button>
+      ) : null}
+
+      {activeMark ? (
+        <div className="hl-bar" role="toolbar">
+          <span className="subtle" style={{ fontSize: 12 }}>
+            已选中一条高亮
+          </span>
+          <button className="btn btn-sm" type="button" onClick={() => void removeHighlight(activeMark)}>
+            删除高亮
+          </button>
+          <button className="btn btn-ghost btn-sm" type="button" onClick={() => setActiveMark(null)}>
+            取消
+          </button>
+        </div>
+      ) : null}
+
+      {hint ? <div className="hl-toast">{hint}</div> : null}
 
       {box ? (
         <div className="lightbox" role="dialog" aria-modal="true" onClick={close}>
@@ -254,6 +482,18 @@ function buildDoc(html: string): string {
   th, td { border: 1px solid #e6e2da; padding: 6px 8px; }
   hr { border: 0; border-top: 1px solid #e6e2da; margin: 2em 0; }
   section, span { max-width: 100%; }
+  ::selection { background: rgba(15, 118, 110, 0.18); }
+  /* 高亮：底色 + 细下划线，两重标记保证在深色和浅色下都看得见 */
+  mark.pb-hl {
+    background: rgba(250, 204, 21, 0.35);
+    color: inherit;
+    border-bottom: 2px solid rgba(234, 179, 8, 0.75);
+    border-radius: 2px;
+    padding: 0 1px;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  mark.pb-hl:hover { background: rgba(250, 204, 21, 0.55); }
   @media (prefers-color-scheme: dark) {
     body { color: #edeae4; }
     blockquote { border-left-color: #3a3733; color: #a29e96; }
@@ -261,6 +501,12 @@ function buildDoc(html: string): string {
     th, td { border-color: #3a3733; }
     hr { border-top-color: #2a2825; }
     a { color: #2dd4bf; }
+    ::selection { background: rgba(45, 212, 191, 0.25); }
+    mark.pb-hl {
+      background: rgba(250, 204, 21, 0.22);
+      border-bottom-color: rgba(250, 204, 21, 0.5);
+    }
+    mark.pb-hl:hover { background: rgba(250, 204, 21, 0.34); }
   }
 </style></head><body>${html}</body></html>`;
 }

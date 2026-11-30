@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { HighlightAnchor } from '@pb/core/highlight';
 import ReaderFrame from './ReaderFrame';
 
 const FONT_STEPS = [16, 18, 20, 22];
@@ -37,6 +38,8 @@ type Props = {
   nextTitle: string | null;
   /** 原文链接（速记为 null） */
   sourceUrl: string | null;
+  /** 已有高亮（服务端取来） */
+  highlights?: HighlightAnchor[];
 };
 
 /**
@@ -58,6 +61,7 @@ export default function ReaderBody({
   prevTitle,
   nextTitle,
   sourceUrl,
+  highlights,
 }: Props) {
   const router = useRouter();
   const [prefs, setPrefs] = useState<Prefs>({ font: 18, line: 1.85 });
@@ -164,7 +168,13 @@ export default function ReaderBody({
       </div>
 
       <div className="reader-body">
-        <ReaderFrame html={html} fontSize={prefs.font} lineHeight={prefs.line} />
+        <ReaderFrame
+          html={html}
+          fontSize={prefs.font}
+          lineHeight={prefs.line}
+          itemId={itemId}
+          highlights={highlights}
+        />
       </div>
 
       <div className="reader-fab" role="group" aria-label="阅读设置">

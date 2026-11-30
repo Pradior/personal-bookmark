@@ -60,6 +60,14 @@ export {
   type MatchSpec,
 } from './classify';
 
+export {
+  locateHighlights,
+  contextAround,
+  type HighlightAnchor,
+  type HighlightRange,
+  type LocateResult,
+} from './highlight';
+
 // 纯逻辑，不含 sharp —— web 可以安全引用
 export {
   DEFAULT_RENDER,

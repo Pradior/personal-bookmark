@@ -1,4 +1,4 @@
-import { DEFAULT_RULES } from '@pb/core';
+import { DEFAULT_RULES } from '@pb/core/classify';
 import { listTags } from '@/lib/taxonomy';
 
 /**

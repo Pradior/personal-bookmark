@@ -7,6 +7,8 @@ import RetryButton from '@/components/RetryButton';
 import { authenticate } from '@/lib/session';
 import { getItem, getNeighbors } from '@/lib/items';
 import { listCollections, tagsOf } from '@/lib/taxonomy';
+import HighlightList from '@/components/HighlightList';
+import { listHighlights } from '@/lib/highlights';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,10 +34,11 @@ export default async function ReaderPage({ params }: Props) {
     nextTitle: null,
   }));
 
-  // 分类相关的数据取不到就当空，不影响阅读
-  const [collections, tagMap] = await Promise.all([
+  // 分类与高亮的数据取不到就当空，不影响阅读
+  const [collections, tagMap, highlights] = await Promise.all([
     listCollections().catch(() => []),
     tagsOf([id]).catch(() => new Map<string, string[]>()),
+    listHighlights(id).catch(() => []),
   ]);
   const itemTags = tagMap.get(id) ?? [];
 
@@ -143,15 +146,19 @@ export default async function ReaderPage({ params }: Props) {
       />
 
       {row.contentHtml ? (
-        <ReaderBody
-          itemId={row.id}
-          html={row.contentHtml}
-          prevId={neighbors.prevId}
-          nextId={neighbors.nextId}
-          prevTitle={neighbors.prevTitle}
-          nextTitle={neighbors.nextTitle}
-          sourceUrl={row.url}
-        />
+        <>
+          <ReaderBody
+            itemId={row.id}
+            html={row.contentHtml}
+            prevId={neighbors.prevId}
+            nextId={neighbors.nextId}
+            prevTitle={neighbors.prevTitle}
+            nextTitle={neighbors.nextTitle}
+            sourceUrl={row.url}
+            highlights={highlights}
+          />
+          <HighlightList itemId={row.id} initial={highlights} />
+        </>
       ) : (
         <div className="reader-body">
           <p className="subtle">还没有正文内容。</p>
