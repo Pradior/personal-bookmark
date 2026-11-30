@@ -86,6 +86,9 @@ jobs:
       - name: 自检：LLM 打标解析
         run: pnpm check:llm
 
+      - name: 自检：企业微信回调参数解析
+        run: node node_modules/tsx/dist/cli.mjs scripts/check-wecom-query.mts
+
       - name: 自检：企业微信加解密与消息解析
         run: pnpm --filter @pb/core check:wecom
 

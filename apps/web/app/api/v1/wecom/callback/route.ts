@@ -14,6 +14,7 @@ import { detectQuickInput } from '@pb/core';
 import { getDb, item } from '@pb/db';
 import { saveLinkCapture } from '@/lib/captureSave';
 import { countWords, notePreview, textToHtml, titleFromText } from '@/lib/noteText';
+import { readCallbackParams } from '@/lib/wecomQuery';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,13 +57,19 @@ function extractEncrypt(xml: string): string | null {
 /** GET：配置「接收消息服务器」时的接入校验 */
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const config = readConfig();
-  if (!config) return new NextResponse('wecom bot not configured', { status: 503 });
+  if (!config) {
+    console.warn('[wecom] 收到接入校验，但 WECOM_* 还没配好（返回 503）');
+    return new NextResponse('wecom bot not configured', { status: 503 });
+  }
 
-  const params = req.nextUrl.searchParams;
-  const signature = params.get('msg_signature') ?? '';
-  const timestamp = params.get('timestamp') ?? '';
-  const nonce = params.get('nonce') ?? '';
-  const echostr = params.get('echostr') ?? '';
+  // 用原始 query 解析：避免 `+` 被当成空格导致签名对不上（见 lib/wecomQuery）
+  const { signature, timestamp, nonce, echostr } = readCallbackParams(req);
+
+  // 接入阶段最高频的失败原因就是参数没到齐，先把事实打出来
+  console.log(
+    `[wecom] 接入校验请求：token=${timestamp ? '有' : '无'} ` +
+      `echostr=${echostr.length}字符 signature=${signature ? `${signature.slice(0, 8)}…` : '缺失'}`,
+  );
 
   const material = deriveAesKey(config.aesKey);
   if (!material) {
@@ -70,8 +77,17 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return new NextResponse('bad aes key', { status: 500 });
   }
 
+  if (!echostr) {
+    console.warn('[wecom] 请求里没有 echostr —— URL 可能配错了路径');
+    return new NextResponse('missing echostr', { status: 400 });
+  }
+
+  const expected = computeSignature([config.token, timestamp, nonce, echostr]);
   if (!verifySignature(config.token, timestamp, nonce, echostr, signature)) {
-    console.warn('[wecom] 接入校验签名不匹配，检查 WECOM_TOKEN');
+    console.warn(
+      `[wecom] 接入校验签名不匹配：收到 ${signature.slice(0, 12)}…，` +
+        `期望 ${expected.slice(0, 12)}… —— 多半是 WECOM_TOKEN 与后台填的不一致`,
+    );
     return new NextResponse('invalid signature', { status: 403 });
   }
 
@@ -111,10 +127,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return new NextResponse('no encrypt', { status: 400 });
   }
 
-  const params = req.nextUrl.searchParams;
-  const signature = params.get('msg_signature') ?? '';
-  const timestamp = params.get('timestamp') ?? '';
-  const nonce = params.get('nonce') ?? '';
+  const { signature, timestamp, nonce } = readCallbackParams(req);
 
   // 1) 先验签（防线在这里，不在解密）
   if (!verifySignature(config.token, timestamp, nonce, encrypt, signature)) {
