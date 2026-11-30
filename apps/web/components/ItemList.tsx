@@ -21,10 +21,13 @@ export default function ItemList({
   items,
   mode,
   collections,
+  query,
 }: {
   items: ItemSummary[];
   mode: ListMode;
   collections?: Collection[];
+  /** 搜索词：透传给卡片做命中高亮 */
+  query?: string | null;
 }) {
   const router = useRouter();
   const workspace = useWorkspace();
@@ -118,6 +121,7 @@ export default function ItemList({
             selected={selected.has(item.id)}
             onToggle={toggle}
             previewing={workspace?.selectedId === item.id}
+            query={query}
           />
         ))}
       </div>

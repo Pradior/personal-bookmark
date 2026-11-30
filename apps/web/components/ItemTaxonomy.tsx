@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 type Collection = { id: string; name: string; parentId: string | null; count: number };
@@ -30,6 +30,23 @@ export default function ItemTaxonomy({
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 已有标签，用于输入框补全；第一次聚焦时拉一次 */
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const suggestionsLoaded = useRef(false);
+
+  const loadSuggestions = useCallback(() => {
+    if (suggestionsLoaded.current) return;
+    suggestionsLoaded.current = true;
+    fetch('/api/v1/tags')
+      .then((r) => (r.ok ? r.json() : { tags: [] }))
+      .then((data: { tags?: { name: string }[] }) => {
+        setSuggestions((data.tags ?? []).map((t) => t.name));
+      })
+      .catch(() => {
+        // 补全失败不影响手动输入
+        suggestionsLoaded.current = false;
+      });
+  }, []);
 
   async function addTag() {
     const name = draft.trim().replace(/^#+/, '');
@@ -131,6 +148,7 @@ export default function ItemTaxonomy({
             className="tag-input"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onFocus={loadSuggestions}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ',') {
                 e.preventDefault();
@@ -142,7 +160,18 @@ export default function ItemTaxonomy({
             }}
             placeholder={tags.length === 0 ? '加标签，回车确认' : '+ 标签'}
             aria-label="添加标签"
+            list="pb-tag-suggestions"
+            autoComplete="off"
           />
+          {/* 已有标签做补全：打过的标签没必要重新敲一遍，
+              也避免"Obsidian"和"obsidian"变成两个标签 */}
+          <datalist id="pb-tag-suggestions">
+            {suggestions
+              .filter((name) => !tags.includes(name))
+              .map((name) => (
+                <option key={name} value={name} />
+              ))}
+          </datalist>
         </div>
       </div>
 

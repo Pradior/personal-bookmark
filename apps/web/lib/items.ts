@@ -15,7 +15,33 @@ export type ListOptions = {
   source?: 'wechat' | 'xhs' | 'douyin' | 'web' | 'manual';
   /** 关键词：标题/正文/摘要，配合 FTS 与 trigram */
   search?: string;
+  /** keyset 分页游标；第一页不传 */
+  cursor?: string;
 };
+
+export type ItemsPage = {
+  items: ItemSummary[];
+  nextCursor: string | null;
+};
+
+/** 游标编解码与 API 路由保持一致（日期|id 的 base64url） */
+export function encodeCursor(when: Date, id: string): string {
+  return Buffer.from(`${when.toISOString()}|${id}`, 'utf8').toString('base64url');
+}
+
+export function decodeCursor(cursor: string): { when: Date; id: string } | null {
+  try {
+    const raw = Buffer.from(cursor, 'base64url').toString('utf8');
+    const idx = raw.lastIndexOf('|');
+    if (idx <= 0) return null;
+    const when = new Date(raw.slice(0, idx));
+    const id = raw.slice(idx + 1);
+    if (Number.isNaN(when.getTime()) || !id) return null;
+    return { when, id };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * 服务端列表查询（页面用）。
@@ -25,6 +51,18 @@ export type ListOptions = {
  * 这条规则放在这里统一兜住，避免每个页面都要记得加。
  */
 export async function listItems(options: ListOptions = {}): Promise<ItemSummary[] | null> {
+  const page = await listItemsPage(options);
+  return page ? page.items : null;
+}
+
+/**
+ * 带分页的列表查询。
+ *
+ * 用 keyset（游标）而不是 offset：按 savedAt 排序时，offset 分页在
+ * "翻页期间又存了新条目"的情况下会重复或漏掉条目。
+ * 游标是 (savedAt, id) 元组 —— 只比时间会在同一秒存两条时卡住。
+ */
+export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPage | null> {
   try {
     const db = getDb();
     const limit = options.limit ?? 50;
@@ -45,36 +83,53 @@ export async function listItems(options: ListOptions = {}): Promise<ItemSummary[
       where.push(searchFilter(options.search));
     }
 
+    if (options.cursor) {
+      const decoded = decodeCursor(options.cursor);
+      if (!decoded) return { items: [], nextCursor: null };
+      // 与排序一致：saved_at 倒序，同一时间按 id 倒序
+      where.push(
+        sql`(${item.savedAt}, ${item.id}) < (${decoded.when}::timestamptz, ${decoded.id}::uuid)`,
+      );
+    }
+
+    // 多取一条用来判断还有没有下一页
     const rows = await db
       .select()
       .from(item)
       .where(where.length > 0 ? and(...where) : undefined)
       .orderBy(desc(item.savedAt), desc(item.id))
-      .limit(limit);
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const last = page[page.length - 1];
 
     // 标签一次查完再按条目分组，避免 N+1
-    const tagMap = await tagsOf(rows.map((r) => r.id)).catch(() => new Map<string, string[]>());
+    const tagMap = await tagsOf(page.map((r) => r.id)).catch(() => new Map<string, string[]>());
 
-    return rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      source: r.source,
-      status: r.status,
-      url: r.url,
-      title: r.title,
-      author: r.author,
-      siteName: r.siteName,
-      excerpt: r.excerpt,
-      savedAt: r.savedAt.toISOString(),
-      publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
-      readAt: r.readAt ? r.readAt.toISOString() : null,
-      wordCount: r.wordCount,
-      collectionId: r.collectionId,
-      coverAssetId: r.coverAssetId,
-      tags: tagMap.get(r.id) ?? [],
-      fetchState: r.fetchState,
-      fetchError: r.fetchError,
-    }));
+    return {
+      items: page.map((r) => ({
+        id: r.id,
+        type: r.type,
+        source: r.source,
+        status: r.status,
+        url: r.url,
+        title: r.title,
+        author: r.author,
+        siteName: r.siteName,
+        excerpt: r.excerpt,
+        savedAt: r.savedAt.toISOString(),
+        publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
+        readAt: r.readAt ? r.readAt.toISOString() : null,
+        wordCount: r.wordCount,
+        collectionId: r.collectionId,
+        coverAssetId: r.coverAssetId,
+        tags: tagMap.get(r.id) ?? [],
+        fetchState: r.fetchState,
+        fetchError: r.fetchError,
+      })),
+      nextCursor: hasMore && last ? encodeCursor(last.savedAt, last.id) : null,
+    };
   } catch (err) {
     console.error('[pb] 列表加载失败', err);
     return null;

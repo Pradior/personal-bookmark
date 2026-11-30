@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ItemSummary } from '@pb/contract';
 import ItemActions from './ItemActions';
+import { highlightTerms } from '@/lib/searchHighlight';
 import { useWorkspace } from './WorkspaceContext';
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -41,6 +42,7 @@ export default function ItemCard({
   selected,
   onToggle,
   previewing,
+  query,
 }: {
   item: ItemSummary;
   /** 传了 onToggle 才显示勾选框 */
@@ -48,6 +50,8 @@ export default function ItemCard({
   onToggle?: (id: string, next: boolean) => void;
   /** 正在右栏预览的条目 */
   previewing?: boolean;
+  /** 搜索词：标题与摘要里命中的部分高亮 */
+  query?: string | null;
 }) {
   const processing = item.fetchState !== 'done' && item.fetchState !== 'failed';
   const failed = item.fetchState === 'failed';
@@ -109,7 +113,11 @@ export default function ItemCard({
 
         <div style={{ minWidth: 0 }}>
           <div className="card-title" style={read ? { opacity: 0.55 } : undefined}>
-            {item.title ?? (processing ? PROCESSING_LABEL[item.fetchState] : '（无标题）')}
+            {item.title
+              ? highlightTerms(item.title, query)
+              : processing
+                ? PROCESSING_LABEL[item.fetchState]
+                : '（无标题）'}
           </div>
 
           {failed ? (
@@ -118,7 +126,9 @@ export default function ItemCard({
             <div className="card-note is-working">{PROCESSING_LABEL[item.fetchState]}</div>
           ) : (
             <>
-              {item.excerpt ? <div className="card-excerpt">{item.excerpt}</div> : null}
+              {item.excerpt ? (
+                <div className="card-excerpt">{highlightTerms(item.excerpt, query)}</div>
+              ) : null}
               {/* 抓取成功但有警告（例如图片没抓到、只拿到 meta）时给个提示，
                   否则用户只会觉得"为什么没图" */}
               {item.fetchError ? (

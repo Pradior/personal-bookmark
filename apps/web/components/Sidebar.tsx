@@ -1,11 +1,9 @@
 import type { SidebarData } from '@/lib/queries';
-import Link from 'next/link';
 import BrandMark from './BrandMark';
-import CollectionCreate from './CollectionCreate';
+import CollectionNav from './CollectionNav';
 import NavItem from './NavItem';
 import {
   IconBookOpen,
-  IconFolder,
   IconInbox,
   IconLayers,
   IconPlus,
@@ -74,39 +72,7 @@ export default function Sidebar({ appName, data }: Props) {
           </NavItem>
         </div>
 
-        <div className="nav-section">
-          <div className="nav-label">
-            <span>集合</span>
-            <CollectionCreate />
-          </div>
-          {roots.length === 0 ? (
-            <p className="nav-empty">还没有集合</p>
-          ) : (
-            roots.map((root) => {
-              const children = all.filter((c) => c.parentId === root.id);
-              return (
-                <div key={root.id}>
-                  <NavItem href={`/collection/${root.id}`}>
-                    <IconFolder className="glyph" />
-                    <span className="label">{root.name}</span>
-                    <Count n={root.count} />
-                  </NavItem>
-                  {children.map((child) => (
-                    <Link
-                      key={child.id}
-                      href={`/collection/${child.id}`}
-                      className="nav-item"
-                      style={{ paddingLeft: 30 }}
-                    >
-                      <span className="label">{child.name}</span>
-                      <Count n={child.count} />
-                    </Link>
-                  ))}
-                </div>
-              );
-            })
-          )}
-        </div>
+        <CollectionNav collections={all} />
 
         {data && data.tags.length > 0 && (
           <div className="nav-section">

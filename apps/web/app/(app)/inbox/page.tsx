@@ -2,10 +2,11 @@ import AutoRefresh from '@/components/AutoRefresh';
 import EmptyState from '@/components/EmptyState';
 import InboxKeyboard from '@/components/InboxKeyboard';
 import ItemList from '@/components/ItemList';
+import LoadMore from '@/components/LoadMore';
 import ListPage from '@/components/ListPage';
 import SaveBox from '@/components/SaveBox';
 import { IconInbox } from '@/components/icons';
-import { hasProcessing, listItems } from '@/lib/items';
+import { hasProcessing, listItemsPage } from '@/lib/items';
 import { listCollections } from '@/lib/taxonomy';
 
 export const dynamic = 'force-dynamic';
@@ -30,14 +31,14 @@ export default async function InboxPage({ searchParams }: Props) {
   const source: SourceKey | undefined =
     matched && matched.key !== 'all' ? (matched.key as SourceKey) : undefined;
 
-  const [items, collections] = await Promise.all([
-    listItems({ status: 'inbox', source }),
+  const [page, collections] = await Promise.all([
+    listItemsPage({ status: 'inbox', source }),
     listCollections().catch(() => []),
   ]);
-  const list = items ?? [];
+  const list = page?.items ?? [];
 
   return (
-    <ListPage title="收件箱" dbReady={items !== null}>
+    <ListPage title="收件箱" dbReady={page !== null}>
       <AutoRefresh active={hasProcessing(list)} />
       <InboxKeyboard itemCount={list.length} />
       <SaveBox />
@@ -61,7 +62,13 @@ export default async function InboxPage({ searchParams }: Props) {
       </div>
 
       {list.length > 0 ? (
-        <ItemList items={list} mode="inbox" collections={collections} />
+        <>
+          <ItemList items={list} mode="inbox" collections={collections} />
+          <LoadMore
+            initialCursor={page?.nextCursor ?? null}
+            filters={{ status: 'inbox', source }}
+          />
+        </>
       ) : (
         <EmptyState
           mark={<IconInbox width={24} height={24} />}

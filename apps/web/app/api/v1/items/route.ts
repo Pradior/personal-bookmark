@@ -4,6 +4,8 @@ import { ItemListQuery, type ItemSummary, type Page } from '@pb/contract';
 import { getDb, item } from '@pb/db';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError, parseQuery } from '@/lib/api';
+import { searchFilter, tagExistsFilter } from '@/lib/sqlFragments';
+import { tagsOf } from '@/lib/taxonomy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,7 +52,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     if (q.type) conditions.push(eq(item.type, q.type));
     if (q.from) conditions.push(gte(item.savedAt, q.from));
     if (q.to) conditions.push(lte(item.savedAt, q.to));
-    // TODO(Sprint 3): q.q 走 tsvector FTS + pg_trgm
+    // 关键词：与页面列表共用同一套过滤（FTS + trigram 兜底），
+    // 否则"加载更多"会突然忽略搜索词，混进不相关的结果
+    if (q.q?.trim()) conditions.push(searchFilter(q.q));
+    // 契约里一直有 tag 字段但没实现；补上，否则按标签筛选的客户端行为是静默失效
+    if (q.tag) {
+      const names = Array.isArray(q.tag) ? q.tag : [q.tag];
+      for (const name of names) conditions.push(tagExistsFilter(name));
+    }
 
     if (q.cursor) {
       const decoded = decodeCursor(q.cursor);
@@ -102,6 +111,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const page = hasMore ? rows.slice(0, q.limit) : rows;
     const last = page[page.length - 1];
 
+    // 标签一次查完再分组，避免 N+1（列表卡片要显示标签）
+    const tagMap = await tagsOf(page.map((r) => r.id)).catch(
+      () => new Map<string, string[]>(),
+    );
+
     const items: ItemSummary[] = page.map((r) => ({
       id: r.id,
       type: r.type,
@@ -118,8 +132,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       wordCount: r.wordCount,
       collectionId: r.collectionId,
       coverAssetId: r.coverAssetId,
-      // TODO(Sprint 3): 与 item_tag 联表
-      tags: [],
+      tags: tagMap.get(r.id) ?? [],
       fetchState: r.fetchState,
       fetchError: r.fetchError,
     }));
