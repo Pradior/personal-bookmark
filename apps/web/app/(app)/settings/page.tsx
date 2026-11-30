@@ -55,7 +55,13 @@ export default async function SettingsPage() {
           title="自动分类"
           desc="L1 确定性规则：采集时按域名与关键词自动打标签。只加不删，最多 3 个。"
         >
-          <ClassifyPanel />
+          <ClassifyPanel
+            llm={{
+              enabled: process.env.LLM_CLASSIFY === 'true',
+              hasKey: Boolean(process.env.DEEPSEEK_API_KEY),
+              model: process.env.LLM_MODEL ?? 'deepseek-chat',
+            }}
+          />
         </Panel>
 
         <Panel

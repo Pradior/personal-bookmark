@@ -89,3 +89,54 @@ export async function existingRuleTags(itemId: string): Promise<string[]> {
     .where(and(eq(itemTag.itemId, itemId), inArray(itemTag.source, ['rule', 'manual', 'llm'])));
   return rows.map((r) => r.name);
 }
+
+/**
+ * 是否允许把这条内容送去云端 LLM。
+ *
+ * 隐私开关在**集合**上（ADR-010）：用户把某个集合设为 aiEnabled=false，
+ * 就该整组不发送。条目已归档到不该外发的集合里，就跳过 LLM。
+ */
+export async function aiAllowedForItem(itemId: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ collectionId: item.collectionId })
+    .from(item)
+    .where(eq(item.id, itemId))
+    .limit(1);
+
+  if (!row) return false;
+  if (row.collectionId === null) return true;
+
+  const [col] = await db
+    .select({ aiEnabled: collection.aiEnabled })
+    .from(collection)
+    .where(eq(collection.id, row.collectionId))
+    .limit(1);
+
+  return col?.aiEnabled ?? true;
+}
+
+/** 挂 LLM 给的标签（source='llm'，置信度低于规则） */
+export async function attachLlmTags(itemId: string, names: string[]): Promise<number> {
+  const db = getDb();
+  let added = 0;
+
+  for (const name of names) {
+    const [tagRow] = await db
+      .insert(tag)
+      .values({ name })
+      .onConflictDoUpdate({ target: tag.name, set: { name } })
+      .returning({ id: tag.id });
+    if (!tagRow) continue;
+
+    const inserted = await db
+      .insert(itemTag)
+      .values({ itemId, tagId: tagRow.id, source: 'llm', confidence: 0.7 })
+      .onConflictDoNothing({ target: [itemTag.itemId, itemTag.tagId] })
+      .returning({ tagId: itemTag.tagId });
+
+    if (inserted.length > 0) added += 1;
+  }
+
+  return added;
+}

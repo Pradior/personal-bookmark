@@ -2157,3 +2157,24 @@ button {
 .nav-drag:hover {
   background: var(--hover-surface, rgba(0, 0, 0, 0.03));
 }
+
+/* ── 自动分类面板：L3 状态 ──────────────────────────── */
+.classify-llm {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.classify-llm .badge {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--subtle-ink, #6b6a66);
+}
+
+.classify-llm .badge.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -19,7 +19,8 @@ import {
 import { ingestImage } from '../assets';
 import { findCredential, type SiteCredential } from '../credentials';
 import { browserEnabled, preferBrowser, renderWithBrowser } from '../browser';
-import { classifyAndTag } from '../classifyItem';
+import { classifyAndTag, aiAllowedForItem, attachLlmTags } from '../classifyItem';
+import { classifyWithLlm, readLlmConfig } from '../llmClient';
 
 export type CaptureJobData = {
   itemId: string;
@@ -334,6 +335,28 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       console.warn(
         `[capture] 自动分类失败（不影响抓取）：${err instanceof Error ? err.message : String(err)}`,
       );
+    }
+
+    // ── L3 LLM 打标（可选，默认关闭）────────────────────
+    // 只有显式 LLM_CLASSIFY=true 且配了 key 才会走，避免悄悄花钱
+    const llmConfig = readLlmConfig();
+    if (llmConfig && (await aiAllowedForItem(itemId).catch(() => false))) {
+      const suggestion = await classifyWithLlm(
+        {
+          title: result.title ?? null,
+          siteName: result.siteName ?? null,
+          author: result.author ?? null,
+          contentText,
+        },
+        llmConfig,
+      );
+      if (suggestion) {
+        const added = await attachLlmTags(itemId, suggestion.tags).catch(() => 0);
+        console.log(
+          `[capture] LLM 建议：${suggestion.tags.join(' / ')}` +
+            `${suggestion.reason ? `（${suggestion.reason}）` : ''}，新增 ${added} 个`,
+        );
+      }
     }
 
     console.log(

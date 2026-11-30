@@ -11,7 +11,11 @@ import { listTags } from '@/lib/taxonomy';
  * 那是独立一块工作。这里先让人能看清"到底有哪些规则、各自命中了多少"，
  * 出问题时至少能判断是规则不准还是标签没用起来。
  */
-export default async function ClassifyPanel() {
+export default async function ClassifyPanel({
+  llm,
+}: {
+  llm: { enabled: boolean; hasKey: boolean; model: string };
+}) {
   // 数据库不可用时不要整页崩，按空处理
   const tags = await listTags(200).catch(() => []);
   const countByTag = new Map(tags.map((t) => [t.name, t.count]));
@@ -67,6 +71,25 @@ export default async function ClassifyPanel() {
           /app/scripts/classify-existing.mts
         </span>
       </p>
+
+      <div className="classify-llm">
+        <div>
+          <strong style={{ fontSize: 13 }}>L3 · LLM 打标</strong>
+          <span className={`badge${llm.enabled && llm.hasKey ? ' is-on' : ''}`}>
+            {llm.enabled ? (llm.hasKey ? '已启用' : '缺 API Key') : '未启用'}
+          </span>
+        </div>
+        <p className="subtle" style={{ fontSize: 11.5, lineHeight: 1.7, margin: '4px 0 0' }}>
+          模型 <span className="mono">{llm.model}</span>，采集完成后对正文节选做一次分类，
+          只在词表内选 1–3 个标签。**默认关闭**——每次采集都会产生一次 API 调用。
+          <br />
+          开启方法：在 <span className="mono">.env</span> 里设{' '}
+          <span className="mono">LLM_CLASSIFY=true</span> 并填{' '}
+          <span className="mono">DEEPSEEK_API_KEY</span>，然后重启 pb-worker。
+          <br />
+          隐私：集合设了「不送云端」的内容不会被发送。
+        </p>
+      </div>
     </div>
   );
 }
