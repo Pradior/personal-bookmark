@@ -71,6 +71,11 @@ export default async function QuickSavePanel() {
       </p>
 
       <p className="subtle" style={{ fontSize: 12, lineHeight: 1.7 }}>
+        如果你有企业微信，还有个更省的办法：<strong>转发一次就存档</strong>——
+        把文章转发给一个自建应用即可。配置见 <span className="mono">docs/wecom-bot.md</span>。
+      </p>
+
+      <p className="subtle" style={{ fontSize: 12, lineHeight: 1.7 }}>
         也可以把令牌放到 URL 里省掉一个头部（<span className="mono">?token=</span>
         ），但 URL 会进访问日志和浏览器历史，<strong>只建议在内网/Tailscale 里这么用</strong>。
       </p>

@@ -18,6 +18,17 @@ const PUBLIC_ASSETS = [
   '/logo.png',
 ];
 
+/**
+ * 不需要登录 Cookie 的接口：由各自的凭证机制保护。
+ *
+ * - `capture/quick`：手机快捷指令带 PAT（header 或 ?token=），没有会话 Cookie
+ * - `wecom/callback`：企业微信服务器带 msg_signature，它不可能有我们的 Cookie
+ *
+ * 这两个如果被 middleware 拦掉，表现是"配置全对但一直 401"，
+ * 而且企业微信那边只会显示"服务器配置失败"，不给原因 —— 很难查。
+ */
+const PUBLIC_API = ['/api/v1/wecom/callback', '/api/v1/capture/quick'];
+
 /** public/ 下的静态图一律放行：登录页的 logo 也在里面，拦掉就是裂图 */
 const STATIC_IMAGE_RE = /^\/[\w.-]+\.(png|ico|svg|webp|jpe?g|gif)$/i;
 
@@ -39,6 +50,7 @@ export function middleware(req: NextRequest): NextResponse {
     pathname.startsWith('/api/v1/health') ||
     pathname.startsWith('/_next') ||
     pathname === '/icon.svg' ||
+    PUBLIC_API.some((p) => pathname.startsWith(p)) ||
     isPublicAsset(pathname)
   ) {
     return NextResponse.next();

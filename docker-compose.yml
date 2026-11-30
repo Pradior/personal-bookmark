@@ -92,6 +92,10 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
       # 启动时自动跑迁移；想手动控制就设 false
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      # 企业微信自建应用（可选）：填了才启用 /api/v1/wecom/callback
+      WECOM_TOKEN: ${WECOM_TOKEN:-}
+      WECOM_AES_KEY: ${WECOM_AES_KEY:-}
+      WECOM_CORP_ID: ${WECOM_CORP_ID:-}
       MAX_HTML_BYTES: ${MAX_HTML_BYTES:-8388608}
       MAX_SOURCE_BYTES: ${MAX_SOURCE_BYTES:-33554432}
       SOURCE_FETCH_TIMEOUT_MS: ${SOURCE_FETCH_TIMEOUT_MS:-15000}
