@@ -1,4 +1,5 @@
 import { ping } from '@pb/db';
+import ClassifyPanel from '@/components/ClassifyPanel';
 import CredentialManager from '@/components/CredentialManager';
 import LogoutButton from '@/components/LogoutButton';
 import PasswordManager from '@/components/PasswordManager';
@@ -48,6 +49,13 @@ export default async function SettingsPage() {
 
         <Panel title="登录密码" desc="修改管理员密码。改完所有设备都会退出登录。">
           <PasswordManager />
+        </Panel>
+
+        <Panel
+          title="自动分类"
+          desc="L1 确定性规则：采集时按域名与关键词自动打标签。只加不删，最多 3 个。"
+        >
+          <ClassifyPanel />
         </Panel>
 
         <Panel
