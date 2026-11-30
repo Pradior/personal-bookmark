@@ -16,7 +16,7 @@ import { enqueueCapture } from './queue';
 export type SaveLinkInput = {
   /** 用户/客户端给的原始文本，可能带分享文案 */
   raw: string;
-  /** 客户端路由提示（扩展 = 'extension'，快捷指令 = 'shortcut' …） */
+  /** 客户端路由提示（扩展 = 'extension'，快捷指令 = 'shortcut'，企业微信 = 'wecom'） */
   client?: string;
   hint?: Record<string, unknown>;
   /** 扩展抓到的整页 HTML */
@@ -24,6 +24,13 @@ export type SaveLinkInput = {
   /** 已存在时用新内容覆盖重抓 */
   overwrite?: boolean;
   collectionId?: string | null;
+  /**
+   * 额外写进 meta 的字段。
+   *
+   * 企业微信那侧要记下「是谁发的」，抓完才能主动回一条结果给他。
+   * 塞在 meta 里而不是新建列：这是客户端上下文，不是业务字段。
+   */
+  metaExtra?: Record<string, unknown>;
 };
 
 export type SaveLinkResult = {
@@ -102,9 +109,12 @@ export async function saveLinkCapture(input: SaveLinkInput): Promise<SaveLinkRes
       collectionId: input.collectionId ?? null,
       fetchState: 'queued',
       fetchedAt: null,
-      meta: hasClientHtml
-        ? { clientHtml: input.html, client: input.client, hint: input.hint }
-        : { client: input.client, hint: input.hint },
+      meta: {
+        ...(input.metaExtra ?? {}),
+        ...(hasClientHtml
+          ? { clientHtml: input.html, client: input.client, hint: input.hint }
+          : { client: input.client, hint: input.hint }),
+      },
     })
     .returning({ id: item.id });
 

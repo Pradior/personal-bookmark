@@ -155,7 +155,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   let content: string;
   try {
-    content = await handleMessage(message);
+    content = await handleMessage(message, message.fromUser || null);
   } catch (err) {
     console.error('[wecom] 处理失败', err);
     content = `保存失败：${err instanceof Error ? err.message : '未知错误'}`;
@@ -174,13 +174,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
  *
  * 文案要让用户在聊天里**立刻看到结果**，否则转发完不知道成没成。
  */
-async function handleMessage(message: {
-  msgType: string;
-  content: string | null;
-  url: string | null;
-  title: string | null;
-  description: string | null;
-}): Promise<string> {
+async function handleMessage(
+  message: {
+    msgType: string;
+    content: string | null;
+    url: string | null;
+    title: string | null;
+    description: string | null;
+  },
+  fromUser: string | null,
+): Promise<string> {
   // 转发的文章卡片
   if (message.msgType === 'link' || message.msgType === 'news') {
     if (!message.url) return '收到卡片但没带链接，没法保存';
@@ -191,6 +194,8 @@ async function handleMessage(message: {
         title: message.title ?? undefined,
         excerpt: message.description ?? undefined,
       },
+      // 记下发消息的人：抓完后 worker 要主动回一条结果给他
+      metaExtra: { wecomFromUser: fromUser ?? undefined },
     });
     return saved.duplicate
       ? '这篇已经收藏过了，没有重复保存'
@@ -207,6 +212,7 @@ async function handleMessage(message: {
         raw: detected.url,
         client: 'wecom',
         hint: detected.rest ? { excerpt: detected.rest.slice(0, 200) } : undefined,
+        metaExtra: { wecomFromUser: fromUser ?? undefined },
       });
       return saved.duplicate ? '这个链接已经收藏过了' : '已保存，正在抓取正文…';
     }

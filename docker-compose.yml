@@ -79,6 +79,15 @@ services:
     pull_policy: ${PULL_POLICY:-always}
     container_name: pb-web
     init: true
+    # 把 .env 整个注入容器。
+    #
+    # 为什么需要：`environment:` 是逐个白名单 —— 漏列一个变量就静默丢失
+    # （`.env` 里明明有值，容器里却是空的，报错还写着"未配置"）。
+    # 企业微信那三个变量就是这么丢的。有了 env_file，以后新增变量
+    # 不必再改 compose。
+    # 下面的 environment: 优先级更高，用于"必须存在、缺了就报错"的项（带 :? 语法的那些）。
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgres://bookmark:${DB_PASSWORD}@pb-db:5432/bookmark
       APP_NAME: ${APP_NAME:-个人bookmark}
@@ -96,6 +105,9 @@ services:
       WECOM_TOKEN: ${WECOM_TOKEN:-}
       WECOM_AES_KEY: ${WECOM_AES_KEY:-}
       WECOM_CORP_ID: ${WECOM_CORP_ID:-}
+      # 主动发消息用（抓取完成后回一条结果）；不填则只做被动回复
+      WECOM_AGENT_ID: ${WECOM_AGENT_ID:-}
+      WECOM_SECRET: ${WECOM_SECRET:-}
       MAX_HTML_BYTES: ${MAX_HTML_BYTES:-8388608}
       MAX_SOURCE_BYTES: ${MAX_SOURCE_BYTES:-33554432}
       SOURCE_FETCH_TIMEOUT_MS: ${SOURCE_FETCH_TIMEOUT_MS:-15000}
@@ -133,6 +145,9 @@ services:
     pull_policy: ${PULL_POLICY:-always}
     container_name: pb-worker
     init: true
+    # 同上：整个 .env 注入，避免逐个白名单漏掉新变量
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgres://bookmark:${DB_PASSWORD}@pb-db:5432/bookmark
       APP_NAME: ${APP_NAME:-个人bookmark}

@@ -21,6 +21,12 @@ import { findCredential, type SiteCredential } from '../credentials';
 import { browserEnabled, preferBrowser, renderWithBrowser } from '../browser';
 import { classifyAndTag, aiAllowedForItem, attachLlmTags } from '../classifyItem';
 import { classifyWithLlm, readLlmConfig } from '../llmClient';
+import {
+  buildDoneMessage,
+  buildFailMessage,
+  readNotifyConfig,
+  sendText,
+} from '../wecomNotify';
 
 export type CaptureJobData = {
   itemId: string;
@@ -66,11 +72,14 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
     await db.update(item).set(patch).where(eq(item.id, itemId));
   };
 
+  // 客户端上下文（哪个入口送的、企业微信是谁发的）。
+  // 提到 try 外面：catch 分支也要用它发失败通知。
+  const meta = (row.meta ?? {}) as Record<string, unknown>;
+
   try {
     await setState({ fetchState: 'fetching', fetchError: null });
 
     // 客户端（扩展 / 粘贴正文）送来的 HTML 优先 —— 这是绕开反爬的正路
-    const meta = (row.meta ?? {}) as Record<string, unknown>;
     const clientHtml = typeof meta.clientHtml === 'string' ? meta.clientHtml : undefined;
 
     // 站点凭据（Cookie）：未登录只给空壳的站点靠它拿内容
@@ -362,6 +371,16 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
     console.log(
       `[capture] 完成 ${itemId}：${contentText.length} 字 / ${okCount} 张图 / adapter=${tried[0]}`,
     );
+
+    // ── 企业微信主动通知 ────────────────────────────────
+    // 被动回复只能 5 秒内说话，那时还没抓完。抓完之后再发一条真实结果。
+    await notifyWecom(meta, {
+      title: result.title ?? null,
+      wordCount: countWords(contentText),
+      imageCount: okCount,
+      warnings: result.warnings,
+      url,
+    });
   } catch (err) {
     const message =
       err instanceof FetchError
@@ -377,6 +396,44 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       fetchedAt: new Date(),
       updatedAt: new Date(),
     }).catch((e: unknown) => console.error('[capture] 写失败状态也失败了', e));
+
+    // 企业微信来源的，也回一条失败通知 —— 否则用户以为存上了
+    await notifyWecom(meta, { error: message, url });
+  }
+}
+
+/**
+ * 给企业微信来源的条目发一条结果通知。
+ *
+ * 只有 meta.wecomFromUser 存在时才发（别的入口没有接收人）。
+ * 任何失败都只告警：通知是附加价值，不该影响抓取结果。
+ */
+async function notifyWecom(
+  meta: Record<string, unknown>,
+  payload:
+    | {
+        title: string | null;
+        wordCount: number;
+        imageCount: number;
+        warnings: string[];
+        url: string | null;
+      }
+    | { error: string | null; url: string | null },
+): Promise<void> {
+  const toUser = typeof meta.wecomFromUser === 'string' ? meta.wecomFromUser : null;
+  if (!toUser) return;
+
+  const config = readNotifyConfig();
+  if (!config) return;
+
+  const content =
+    'error' in payload
+      ? buildFailMessage(payload.error, payload.url)
+      : buildDoneMessage(payload);
+
+  const result = await sendText(config, toUser, content);
+  if (result.ok) {
+    console.log(`[capture] 已通知企业微信 ${toUser}`);
   }
 }
 
