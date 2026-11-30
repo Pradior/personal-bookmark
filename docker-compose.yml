@@ -149,6 +149,8 @@ services:
       # 无头浏览器：留空 = 不启用（行为与以前完全一致）
       # 启用：docker compose --profile browser up -d，并在 .env 里设
       #   BROWSER_URL=http://pb-browser:3001
+      # 回收站保留天数；0 = 永不自动清理
+      TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-30}
       BROWSER_URL: ${BROWSER_URL:-}
       BROWSER_TIMEOUT_MS: ${BROWSER_TIMEOUT_MS:-30000}
       TZ: ${TZ:-Asia/Shanghai}

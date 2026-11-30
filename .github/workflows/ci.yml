@@ -86,6 +86,9 @@ jobs:
       - name: 自检：通用站点的正文抽取
         run: pnpm --filter @pb/core check:sites
 
+      - name: 自检：回收站保留期边界
+        run: pnpm check:retention
+
       - name: 自检：无头浏览器调用与熔断
         run: pnpm check:browser
 

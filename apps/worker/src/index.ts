@@ -9,6 +9,7 @@ import { Pool } from 'pg';
 import PgBoss from 'pg-boss';
 import { getDb } from '@pb/db';
 import { runCapture, type CaptureJobData } from './jobs/capture';
+import { startTrashCleaner } from './jobs/purgeTrash';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -26,6 +27,8 @@ const env = {
   displayMaxEdge: Number(process.env.DISPLAY_MAX_EDGE ?? 2000),
   displayQuality: Number(process.env.DISPLAY_WEBP_QUALITY ?? 85),
   concurrency: Number(process.env.WORKER_CONCURRENCY ?? 3),
+  /** 回收站保留天数；0 = 永不清理 */
+  trashRetentionDays: Number(process.env.TRASH_RETENTION_DAYS ?? 30),
 };
 
 const QUEUES = ['capture'] as const;
@@ -93,8 +96,15 @@ async function main(): Promise<void> {
     `[${APP_SHORT}/worker] 就绪。并发=${env.concurrency}，图片目录=${env.assetsDir}`,
   );
 
+  // 回收站自动清理（默认保留 30 天；TRASH_RETENTION_DAYS=0 关闭）
+  const stopCleaner = startTrashCleaner(db, {
+    assetsDir: env.assetsDir,
+    retentionDays: env.trashRetentionDays,
+  });
+
   const shutdown = async (signal: string): Promise<void> => {
     console.log(`[${APP_SHORT}/worker] 收到 ${signal}，正在退出…`);
+    stopCleaner();
     try {
       await boss.stop({ graceful: true, timeout: 10_000 });
     } catch {
