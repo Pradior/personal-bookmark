@@ -328,3 +328,32 @@
     display: none;
   }
 }
+
+/* ── 数据与备份面板 ─────────────────────────────────── */
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.export-backup {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.export-backup .code-block {
+  margin: 8px 0;
+}
+
+@media (max-width: 1023px) {
+  .export-actions {
+    flex-direction: column;
+  }
+
+  .export-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

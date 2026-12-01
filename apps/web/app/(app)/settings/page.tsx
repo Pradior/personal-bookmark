@@ -3,12 +3,14 @@ import { ping } from '@pb/db';
 import AccentPicker from '@/components/AccentPicker';
 import ClassifyPanel from '@/components/ClassifyPanel';
 import CredentialManager from '@/components/CredentialManager';
+import ExportPanel from '@/components/ExportPanel';
 import LogoutButton from '@/components/LogoutButton';
 import PasswordManager from '@/components/PasswordManager';
 import QuickSavePanel from '@/components/QuickSavePanel';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import TokenManager from '@/components/TokenManager';
 import { APP_VERSION, env } from '@/lib/env';
+import { resolveBaseUrl } from '@/lib/baseUrl';
 import { authenticate } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +29,7 @@ const SECTIONS = [
   { id: 'security', label: '账户与安全' },
   { id: 'sources', label: '采集来源' },
   { id: 'classify', label: '自动分类' },
+  { id: 'export', label: '数据与备份' },
   { id: 'about', label: '系统信息' },
 ] as const;
 
@@ -56,6 +59,9 @@ export default async function SettingsPage({ searchParams }: Props) {
   const auth = await authenticate();
   const dbReady = await ping();
   const { tab } = await searchParams;
+  // 对外地址：优先用 PUBLIC_BASE_URL，否则按当前访问地址推断
+  // （默认值是 localhost:3000，直接显示会让人以为配错了）
+  const baseUrl = await resolveBaseUrl();
 
   const section: SectionId =
     SECTIONS.find((s) => s.id === tab)?.id ?? 'overview';
@@ -199,6 +205,15 @@ export default async function SettingsPage({ searchParams }: Props) {
           </Panel>
         ) : null}
 
+        {section === 'export' ? (
+          <Panel
+            title="导出"
+            desc="把内容变成能离开这个应用的文件。导出的是一份只读快照，不影响当前数据。"
+          >
+            <ExportPanel />
+          </Panel>
+        ) : null}
+
         {section === 'about' ? (
           <Panel title="系统信息">
             <dl className="kv">
@@ -215,7 +230,12 @@ export default async function SettingsPage({ searchParams }: Props) {
                 )}
               </dd>
               <dt>对外地址</dt>
-              <dd className="mono">{env.publicBaseUrl}</dd>
+              <dd className="mono">
+                {baseUrl.baseUrl}
+                <span className="subtle" style={{ marginLeft: 6, fontSize: 11.5 }}>
+                  {baseUrl.configured ? '（PUBLIC_BASE_URL）' : '（按当前访问地址推断）'}
+                </span>
+              </dd>
               <dt>配置目录</dt>
               <dd className="mono">{env.configDir}</dd>
               <dt>资源目录</dt>

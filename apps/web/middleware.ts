@@ -59,11 +59,20 @@ export function middleware(req: NextRequest): NextResponse {
   const hasSession = req.cookies.has(SESSION_COOKIE);
   if (hasSession) return NextResponse.next();
 
+  /**
+   * API 一律放行，交给各路由自己的 authenticate() 判断。
+   *
+   * 原来的写法在这里就直接 401 —— 但 API 有两种凭证：
+   * 会话 Cookie（浏览器）和 Authorization: Bearer pb_...（扩展/脚本/快捷指令）。
+   * middleware 跑在 Edge runtime，既没有数据库也验不了令牌，
+   * 一律要求 Cookie 会让所有 PAT 请求在门口就被拦掉
+   * （文档里的 curl 示例全是 Bearer，等于全都不能用）。
+   *
+   * 安全前提：**每个 API 路由都自己调用了 authenticate()**，
+   * 有自检脚本枚举 app/api 下所有 route.ts 来保证这一点。
+   */
   if (pathname.startsWith('/api/')) {
-    return NextResponse.json(
-      { error: { code: 'UNAUTHORIZED', message: '未登录' } },
-      { status: 401 },
-    );
+    return NextResponse.next();
   }
 
   const url = req.nextUrl.clone();

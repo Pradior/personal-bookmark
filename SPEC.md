@@ -2091,6 +2091,57 @@ iOS PWA 上暴露的四个问题，根因都是**只在桌面三列下调过**�
 文字列可收缩、安全区）+ 真机 HTTP 确认 `/inbox` 渲染出了 `nav-toggle` 与无障碍标签。
 这类"桌面正常、窄屏崩"的问题编译和类型都不会报，只能这样验。
 
+#### 导出与备份（v1.14）
+
+「数据主权」是这个项目的立项理由之一（SPEC §1：全本地、可导出 Markdown）。
+之前 README 写着"可导出"但**接口根本不存在**，这次补齐。
+
+**内容导出**：`GET/POST /api/v1/export` → zip
+
+| 包内路径 | 内容 |
+|---|---|
+| `items/*.md` | 每条一篇 Markdown + YAML front matter，Obsidian 可直接当库打开 |
+| `assets/` | 正文图片（display 档。原图本来就没落盘，ADR-013） |
+| `items.json` | 全字段快照 |
+| `highlights.md` | 高亮汇总 |
+| `README.md` | 说明包内结构 |
+
+| 决策 | 原因 |
+|---|---|
+| GET 也给（不只 POST） | 设置页那个导出是普通 `<a>` 链接：几百 MB 的包在手机浏览器里造 blob 会崩 |
+| 先写临时文件再流式返回 | 整包可能几百 MB，全读进内存会在 NAS 上吃满 |
+| HTML→MD 自己写，不引转换库 | 只需要阅读场景的几种结构；未知标签剥掉但**保留文字**（宁可丢样式，不能丢内容） |
+| 图片按 assetId 命名 | 正文里的 `/api/v1/assets/<id>` 能一一对应，重名也不会冲突 |
+| 先正序（时间升序） | 便于按年月归档 |
+
+**完整备份**：`scripts/backup.sh` / `scripts/restore.sh`
+
+- 数据库必须 `pg_dump`，**不能热拷目录**（运行中复制会得到损坏的 checkpoint）
+- 图片与 config 直接打包；产物带 sha256，恢复前先校验
+- 恢复脚本会要求输入 `yes`，并按 停容器 → DROP/CREATE DB → 灌 dump → 解包 → 启动 的顺序来
+- `docs/backup.md` 写了定时执行、迁移到新机器、只恢复图片、以及"怎么验证备份可用"
+
+> 迁移一定要带上 `.env`：`AUTH_SECRET` 是解密站点 Cookie 的密钥，
+> 不带的话条目都在、但需要凭据的站点会抓不到。
+
+#### API 鉴权收紧（v1.15）
+
+修一个真 bug：middleware 原本对 `/api/*` 一律要求**会话 Cookie**，
+而文档里所有 API 示例用的是 `Authorization: Bearer pb_...` ——
+那些请求在 middleware 就被 401 拦掉了，等于整个 API 只能从浏览器里用。
+
+改法：middleware 对 `/api/*` 放行，交由各路由自己的 `authenticate()` 判断
+（middleware 跑在 Edge runtime，既没数据库也验不了令牌）。
+
+代价是「每个路由自己验权限」变成隐式约定，所以补了两件事：
+
+1. 给原来靠 middleware 保护的两个资产路由（display/thumb、source）补上 `authenticate()`
+2. 新增 `scripts/check-api-auth.mts`：枚举 `app/api` 下所有 `route.ts`，
+   要求每个要么调用 `authenticate()`，要么在**有理由的白名单**里；
+   通过共享 helper 鉴权的（`respondWithVariant`）会去读 helper 源码确认真的验了
+
+「健康检查返回 503」是正确行为（数据库没连上），不是鉴权问题。
+
 #### 双栏预览（v1.0）
 
 宽屏（≥1280px，右栏存在）时：**单击卡片 → 右栏预览，双击 → 独立阅读页**。

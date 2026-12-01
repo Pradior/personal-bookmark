@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { asset, assetVariant, getDb } from '@pb/db';
+import { authenticate } from './session';
 import { readAsset } from './storage';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +15,16 @@ export async function respondWithVariant(
   variant: 'display' | 'thumb',
   req: Request,
 ): Promise<Response> {
+  /**
+   * 图片也要鉴权。
+   *
+   * middleware 现在对 /api/* 一律放行（只有路由自己知道用哪种凭证），
+   * 所以这里必须自己验 —— 否则知道 assetId 的任何人都能拉图。
+   * 阅读器里的 <img> 是同源请求，会带上会话 Cookie，不影响显示。
+   */
+  const auth = await authenticate(req);
+  if (!auth) return jsonError(401, 'UNAUTHORIZED', '未登录');
+
   if (!isUuid(assetId)) {
     return jsonError(400, 'BAD_REQUEST', 'assetId 不是合法 UUID');
   }

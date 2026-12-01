@@ -98,6 +98,12 @@ jobs:
       - name: 自检：手机快捷指令输入判定
         run: pnpm --filter @pb/core check:quick
 
+      - name: 自检：API 路由鉴权覆盖
+        run: pnpm check:api-auth
+
+      - name: 自检：导出 Markdown 转换
+        run: pnpm --filter @pb/web check:export
+
       - name: 自检：移动端适配
         run: pnpm check:mobile
 

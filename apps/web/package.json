@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "check:highlightdom": "node ../../node_modules/tsx/dist/cli.mjs ./test/highlight-dom.check.mts",
     "check:searchterms": "node ../../node_modules/tsx/dist/cli.mjs ./test/search-terms.check.mts",
-    "check:accent": "node ../../node_modules/tsx/dist/cli.mjs ./test/accent.check.mts"
+    "check:accent": "node ../../node_modules/tsx/dist/cli.mjs ./test/accent.check.mts",
+    "check:export": "node ../../node_modules/tsx/dist/cli.mjs ./test/export-md.check.mts"
   },
   "dependencies": {
     "@pb/contract": "workspace:*",
@@ -23,6 +24,7 @@
     "react-dom": "^19.0.0",
     "sharp": "^0.33.5",
     "styled-jsx": "^5.1.6",
+    "yazl": "^3.3.1",
     "zod": "^3.24.1"
   },
   "devDependencies": {
@@ -30,6 +32,7 @@
     "@types/node": "^22.10.5",
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
+    "@types/yazl": "^3.3.1",
     "jsdom": "^31.0.1",
     "typescript": "^5.7.2"
   }
