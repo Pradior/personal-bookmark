@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
+// 强调色与设置页布局单独一个文件：globals.css 已经 2200 行，
+// 再往里塞 300 行调色板会变得难找
+import './accent.css';
 import { env } from '@/lib/env';
 
 /**
@@ -41,8 +44,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * 主题必须在水合前落到 <html data-theme>，否则会闪一下白。
+ * 主题与强调色必须在水合前落到 <html>，否则会闪一下默认色。
  * 这段脚本刻意内联、极小、且用 try/catch 兜住 localStorage 被禁用的情况。
+ *
+ * 两个属性分开设：
+ *   data-theme  = light / dark / sepia（三档明暗）
+ *   data-accent = 强调色 id（teal / indigo / …）
+ * 两者组合决定最终配色，所以切换主题时强调色会自动跟着变一套深浅。
  */
 const themeInitScript = `
 (function(){
@@ -52,9 +60,15 @@ const themeInitScript = `
     var resolved = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
     document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.themePref = pref;
+
+    var accent = localStorage.getItem('pb-accent');
+    var allowed = ['teal','indigo','sky','violet','rose','amber','olive','graphite'];
+    document.documentElement.dataset.accent =
+      allowed.indexOf(accent) >= 0 ? accent : 'teal';
   } catch (e) {
     document.documentElement.dataset.theme = 'light';
     document.documentElement.dataset.themePref = 'system';
+    document.documentElement.dataset.accent = 'teal';
   }
 })();
 `.trim();

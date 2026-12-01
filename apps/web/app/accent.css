@@ -1,0 +1,368 @@
+/* ==========================================================================
+   强调色调色板
+   --------------------------------------------------------------------------
+   为什么用属性选择器而不是内联 CSS 变量：
+   同一套强调色在浅色 / 深色 / 护眼下要取不同的值（深色下必须提亮，
+   否则在深底上糊成一团）。属性 + 主题组合选择器能让切换主题时自动换一套，
+   内联变量会把它锁死在某一档。
+
+   默认（teal）已经写在 :root 里，这里仍然显式列一遍：
+   自检要求"每个 accent id 都有对应 CSS"，缺一条就说明色板与样式漂移了。
+   ========================================================================== */
+
+/* teal（石墨绿）：与 :root 一致，显式声明以防将来改 :root 时漏掉 */
+[data-accent='teal'],
+[data-theme='sepia'][data-accent='teal'] {
+  --accent: #0f766e;
+  --accent-hover: #0d6560;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(15, 118, 110, 0.1);
+  --bg-active: rgba(15, 118, 110, 0.09);
+  --blob-1: rgba(15, 118, 110, 0.28);
+}
+
+[data-theme='dark'][data-accent='teal'] {
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-fg: #062b28;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --bg-active: rgba(45, 212, 191, 0.12);
+  --blob-1: rgba(45, 212, 191, 0.22);
+}
+
+/* indigo（靛蓝） */
+[data-accent='indigo'],
+[data-theme='sepia'][data-accent='indigo'] {
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(79, 70, 229, 0.1);
+  --bg-active: rgba(79, 70, 229, 0.09);
+  --blob-1: rgba(79, 70, 229, 0.26);
+}
+
+[data-theme='dark'][data-accent='indigo'] {
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-fg: #12122b;
+  --accent-soft: rgba(129, 140, 248, 0.14);
+  --bg-active: rgba(129, 140, 248, 0.12);
+  --blob-1: rgba(129, 140, 248, 0.22);
+}
+
+/* sky（湖蓝） */
+[data-accent='sky'],
+[data-theme='sepia'][data-accent='sky'] {
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(3, 105, 161, 0.1);
+  --bg-active: rgba(3, 105, 161, 0.09);
+  --blob-1: rgba(3, 105, 161, 0.26);
+}
+
+[data-theme='dark'][data-accent='sky'] {
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-fg: #052033;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --bg-active: rgba(56, 189, 248, 0.12);
+  --blob-1: rgba(56, 189, 248, 0.22);
+}
+
+/* violet（紫罗兰） */
+[data-accent='violet'],
+[data-theme='sepia'][data-accent='violet'] {
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(124, 58, 237, 0.1);
+  --bg-active: rgba(124, 58, 237, 0.09);
+  --blob-1: rgba(124, 58, 237, 0.26);
+}
+
+[data-theme='dark'][data-accent='violet'] {
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-fg: #1e1033;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --bg-active: rgba(167, 139, 250, 0.12);
+  --blob-1: rgba(167, 139, 250, 0.22);
+}
+
+/* rose（玫红） */
+[data-accent='rose'],
+[data-theme='sepia'][data-accent='rose'] {
+  --accent: #be123c;
+  --accent-hover: #9f1239;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(190, 18, 60, 0.1);
+  --bg-active: rgba(190, 18, 60, 0.09);
+  --blob-1: rgba(190, 18, 60, 0.26);
+}
+
+[data-theme='dark'][data-accent='rose'] {
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-fg: #3b0713;
+  --accent-soft: rgba(251, 113, 133, 0.14);
+  --bg-active: rgba(251, 113, 133, 0.12);
+  --blob-1: rgba(251, 113, 133, 0.22);
+}
+
+/* amber（琥珀） */
+[data-accent='amber'],
+[data-theme='sepia'][data-accent='amber'] {
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(180, 83, 9, 0.1);
+  --bg-active: rgba(180, 83, 9, 0.09);
+  --blob-1: rgba(180, 83, 9, 0.26);
+}
+
+[data-theme='dark'][data-accent='amber'] {
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-fg: #2b1a02;
+  --accent-soft: rgba(251, 191, 36, 0.14);
+  --bg-active: rgba(251, 191, 36, 0.12);
+  --blob-1: rgba(251, 191, 36, 0.2);
+}
+
+/* olive（橄榄） */
+[data-accent='olive'],
+[data-theme='sepia'][data-accent='olive'] {
+  --accent: #4d7c0f;
+  --accent-hover: #3f6212;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(77, 124, 15, 0.1);
+  --bg-active: rgba(77, 124, 15, 0.09);
+  --blob-1: rgba(77, 124, 15, 0.26);
+}
+
+[data-theme='dark'][data-accent='olive'] {
+  --accent: #a3e635;
+  --accent-hover: #bef264;
+  --accent-fg: #1a2504;
+  --accent-soft: rgba(163, 230, 53, 0.14);
+  --bg-active: rgba(163, 230, 53, 0.12);
+  --blob-1: rgba(163, 230, 53, 0.18);
+}
+
+/* graphite（石墨） */
+[data-accent='graphite'],
+[data-theme='sepia'][data-accent='graphite'] {
+  --accent: #3f3d39;
+  --accent-hover: #2b2926;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(63, 61, 57, 0.1);
+  --bg-active: rgba(63, 61, 57, 0.08);
+  --blob-1: rgba(63, 61, 57, 0.24);
+}
+
+[data-theme='dark'][data-accent='graphite'] {
+  --accent: #a8a29e;
+  --accent-hover: #d6d3d1;
+  --accent-fg: #1c1b19;
+  --accent-soft: rgba(168, 162, 158, 0.14);
+  --bg-active: rgba(168, 162, 158, 0.12);
+  --blob-1: rgba(168, 162, 158, 0.18);
+}
+
+/* ── 强调色选择器 ──────────────────────────────────── */
+.accent-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.accent-swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: var(--bg-elev);
+  font-size: 12px;
+  color: var(--fg);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+.accent-swatch:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.accent-swatch.is-active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.accent-dot {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.accent-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   设置页：分区导航 + 卡片详情
+   --------------------------------------------------------------------------
+   原来的问题是设置页只渲染了一个 .list-pane，在宽屏三列里只占中间 400px，
+   右边全空、内容挤成一列。这里让它横跨"列表 + 详情"两列，
+   内部再分「导航 | 内容」。
+   ========================================================================== */
+.settings-shell {
+  /* 宽屏 shell 是 3 列，设置页从第 2 列一直占到最后 */
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* 窄屏（<1024px，与 .shell 的侧栏断点一致）：只剩一列，设置页占满 */
+@media (max-width: 1023px) {
+  .settings-shell {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr;
+  }
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-4) var(--space-3);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.settings-nav-title {
+  padding: 0 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--fg-subtle);
+  text-transform: uppercase;
+}
+
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-btn);
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-decoration: none;
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.settings-nav a:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.settings-nav a.is-active {
+  background: var(--bg-active);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 窄屏下导航变成横向滚动的一排 */
+@media (max-width: 1023px) {
+  .settings-nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 10px var(--space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .settings-nav-title {
+    display: none;
+  }
+
+  .settings-nav a {
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+}
+
+.settings-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-6) 64px;
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.settings-head h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+/* 卡片别拉太宽：一行 100+ 字符的说明几乎读不下去 */
+.settings-content .panel {
+  max-width: 720px;
+}
+
+.settings-content .panel + .panel {
+  margin-top: var(--space-4);
+}
+
+/* 概览里的快捷入口 */
+.settings-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.settings-links a::before {
+  content: '→';
+  color: var(--fg-subtle);
+}
+
+.settings-links a:hover {
+  text-decoration: underline;
+}

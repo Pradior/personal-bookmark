@@ -8,7 +8,8 @@
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
     "check:highlightdom": "node ../../node_modules/tsx/dist/cli.mjs ./test/highlight-dom.check.mts",
-    "check:searchterms": "node ../../node_modules/tsx/dist/cli.mjs ./test/search-terms.check.mts"
+    "check:searchterms": "node ../../node_modules/tsx/dist/cli.mjs ./test/search-terms.check.mts",
+    "check:accent": "node ../../node_modules/tsx/dist/cli.mjs ./test/accent.check.mts"
   },
   "dependencies": {
     "@pb/contract": "workspace:*",
