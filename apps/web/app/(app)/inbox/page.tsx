@@ -1,6 +1,7 @@
 import AutoRefresh from '@/components/AutoRefresh';
 import EmptyState from '@/components/EmptyState';
 import InboxKeyboard from '@/components/InboxKeyboard';
+import InstallHint from '@/components/InstallHint';
 import ItemList from '@/components/ItemList';
 import LoadMore from '@/components/LoadMore';
 import ListPage from '@/components/ListPage';
@@ -42,6 +43,7 @@ export default async function InboxPage({ searchParams }: Props) {
       <AutoRefresh active={hasProcessing(list)} />
       <InboxKeyboard itemCount={list.length} />
       <SaveBox />
+      <InstallHint />
 
       <div className="filter-tabs" role="tablist" aria-label="按来源筛选">
         {SOURCE_TABS.map((t) => {

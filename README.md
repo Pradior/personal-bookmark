@@ -10,10 +10,11 @@
 
 | 已完成 | 待验证 / 待补 |
 |---|---|
-| 11+2 张表迁移、登录、三栏界面 | 小红书图片（依赖浏览器扩展，服务端拿不到） |
-| 公众号 / 通用网页 adapter（62 项断言，含图片消息与空壳页识别） | 真机端到端（需要 NAS 上有 DB） |
-| 小红书 / 抖音 adapter（50 / 31 项断言） | L2 向量分类（需本地 embedding 模型） |
-| 图片两档变体（display/thumb，原图不落盘） | PWA 安装引导 |
+| 11+2 张表迁移、登录、三栏界面 | 小红书 / 抖音的服务端抓取（部分内容必须靠扩展） |
+| 公众号 / 通用网页 adapter（68 项断言，含图片消息与空壳页识别） | L2 向量分类（需本地 embedding 模型） |
+| 小红书 / 抖音 adapter（50 / 31 项断言） | 真机端到端（Windows 上无 Docker/DB，靠你在 NAS 上验） |
+| 图片两档变体（display/thumb，原图不落盘） | |
+| PWA 安装引导（窄屏未安装时出现一次） | |
 | 阅读页 + 全屏 lightbox + 「预览原图」 | |
 | 粘贴框保存 + 异步轮询进度 | |
 | **文字 / 图片速记**（粘贴截图直接入库） | |
@@ -128,6 +129,15 @@ ghcr.io/pradior/personal-bookmark-web:latest
 ghcr.io/pradior/personal-bookmark-worker:latest
 ```
 
+文档：
+
+| 文档 | 内容 |
+|---|---|
+| [docs/deploy-ugreen.md](docs/deploy-ugreen.md) | 绿联 NAS 部署、更新、排错 |
+| [docs/backup.md](docs/backup.md) | 备份 / 恢复 / 迁移到新机器 |
+| [docs/mobile-ios.md](docs/mobile-ios.md) | 手机上怎么最快存进来（快捷指令 + 轻点背面） |
+| [docs/wecom-bot.md](docs/wecom-bot.md) | 企业微信「转发即存档」（可选） |
+
 部署只要两个文件（`docker-compose.yml` + `.env.example`），详见 [docs/deploy-ugreen.md](docs/deploy-ugreen.md)。
 
 想从源码构建（改代码立刻生效 / 不依赖 GHCR）：
@@ -139,15 +149,16 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ## 目录
 
 ```
-apps/web            Next.js 15 — UI 与 /api/v1（Sprint 0 已就绪）
-apps/worker         队列消费者，pg-boss（Sprint 0 骨架，Sprint 1 填处理器）
-apps/extension      Chrome MV3 扩展（Sprint 2）
+apps/web            Next.js 15 — UI 与 /api/v1
+apps/worker         队列消费者（pg-boss）：抓取 / 转码 / 分类 / 清理
+apps/extension      Chrome MV3 扩展（渲染后 DOM + 按尺寸筛图）
 apps/browser        无头浏览器服务（可选容器，渲染 JS 页面）
-packages/core       URL 规范化（已实现）、adapter / 清洗 / 分词 / embedding（待做）
+packages/core       URL 规范化、adapter、清洗、分词、规则分类、高亮定位
 packages/db         Drizzle schema + 迁移 + 手写 SQL（扩展、函数索引）
 packages/contract   zod schema —— 扩展 / iOS / 第三方共用契约
-docker/             Dockerfile（web / worker 双 target）、entrypoint
-docs/               部署手册、API 文档
+docker/             Dockerfile（web / worker / browser 三个 target）、entrypoint
+docs/               部署 / 备份 / 手机入口 / 企业微信 bot
+assets/             icon 源图（scripts/build-icons.py 从这里生成整套图标）
 data/               运行时数据（gitignore）：db / assets / config
 ```
 
