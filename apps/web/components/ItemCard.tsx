@@ -144,6 +144,13 @@ export default function ItemCard({
             {item.siteName && item.source !== 'wechat' ? <span>{item.siteName}</span> : null}
             <span>{relativeTime(item.savedAt)}</span>
             {item.wordCount > 0 ? <span>{item.wordCount} 字</span> : null}
+            {/* 读到一半的给个进度：跨设备同步的意义就是"接着上次读"，
+                不给提示的话用户不知道该从哪篇继续 */}
+            {item.readProgress > 0.02 && item.readProgress < 0.98 ? (
+              <span className="card-progress" title="阅读进度">
+                读到 {Math.round(item.readProgress * 100)}%
+              </span>
+            ) : null}
           </div>
 
           {item.tags.length > 0 ? (

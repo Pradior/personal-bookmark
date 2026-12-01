@@ -1,0 +1,1 @@
+ALTER TABLE "item" ADD COLUMN "read_progress" real DEFAULT 0 NOT NULL;

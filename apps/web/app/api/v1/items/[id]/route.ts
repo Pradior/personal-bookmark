@@ -41,6 +41,7 @@ export async function GET(
       publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
       readAt: row.readAt ? row.readAt.toISOString() : null,
       wordCount: row.wordCount,
+      readProgress: row.readProgress,
       collectionId: row.collectionId,
       coverAssetId: row.coverAssetId,
       tags: [],
@@ -75,6 +76,8 @@ export async function PATCH(
       title?: string;
       /** null = 移出集合 */
       collectionId?: string | null;
+      /** 阅读进度 0~1，客户端滚动时定期上报 */
+      readProgress?: number;
     };
 
     const patch: Record<string, unknown> = { updatedAt: new Date() };
@@ -90,6 +93,17 @@ export async function PATCH(
       patch.collectionId = null;
     } else if (typeof raw.collectionId === 'string' && UUID_RE.test(raw.collectionId)) {
       patch.collectionId = raw.collectionId;
+    }
+
+    /**
+     * 阅读进度：clamp 到 0~1。
+     *
+     * 刻意**不**跟着写 readAt 或改 status —— 进度和"读完了"是两件事：
+     * 有人读到 80% 就归档，有人读完了也不归档。自动改状态会让人觉得
+     * 应用在替他做决定（SPEC 里那条"AI 不替用户拍板"同理）。
+     */
+    if (typeof raw.readProgress === 'number' && Number.isFinite(raw.readProgress)) {
+      patch.readProgress = Math.min(1, Math.max(0, raw.readProgress));
     }
 
     const db = getDb();

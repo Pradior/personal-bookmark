@@ -122,6 +122,7 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
         publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
         readAt: r.readAt ? r.readAt.toISOString() : null,
         wordCount: r.wordCount,
+        readProgress: r.readProgress,
         collectionId: r.collectionId,
         coverAssetId: r.coverAssetId,
         tags: tagMap.get(r.id) ?? [],

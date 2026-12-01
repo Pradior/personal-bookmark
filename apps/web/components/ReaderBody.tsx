@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HighlightAnchor } from '@pb/core/highlight';
 import ReaderFrame from './ReaderFrame';
+import { useReadingProgress } from '@/lib/useReadingProgress';
 
 const FONT_STEPS = [16, 18, 20, 22];
 const LINE_STEPS = [1.6, 1.85, 2.05];
@@ -40,6 +41,8 @@ type Props = {
   sourceUrl: string | null;
   /** 已有高亮（服务端取来） */
   highlights?: HighlightAnchor[];
+  /** 服务端存下来的阅读进度 0~1（跨设备同步） */
+  initialProgress?: number;
 };
 
 /**
@@ -62,12 +65,14 @@ export default function ReaderBody({
   nextTitle,
   sourceUrl,
   highlights,
+  initialProgress = 0,
 }: Props) {
   const router = useRouter();
   const [prefs, setPrefs] = useState<Prefs>({ font: 18, line: 1.85 });
-  const [progress, setProgress] = useState(0);
   const [archiving, setArchiving] = useState(false);
   const ready = useRef(false);
+  /** 正文 iframe 加载完（高度已撑开），进度恢复要等它 */
+  const [frameReady, setFrameReady] = useState(false);
 
   useEffect(() => {
     setPrefs(loadPrefs());
@@ -83,24 +88,16 @@ export default function ReaderBody({
     }
   }, [prefs]);
 
-  // 阅读进度
-  useEffect(() => {
-    const compute = () => {
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      if (scrollable <= 0) {
-        setProgress(0);
-        return;
-      }
-      setProgress(Math.min(1, Math.max(0, window.scrollY / scrollable)));
-    };
-    compute();
-    window.addEventListener('scroll', compute, { passive: true });
-    window.addEventListener('resize', compute);
-    return () => {
-      window.removeEventListener('scroll', compute);
-      window.removeEventListener('resize', compute);
-    };
-  }, []);
+  /**
+   * 阅读进度：读进度条 + 上报到服务端（跨设备同步）。
+   * 独立阅读页滚的是 window，所以 getScroller 返回 null。
+   */
+  const { progress } = useReadingProgress({
+    itemId,
+    initialProgress,
+    ready: frameReady,
+    getScroller: useCallback(() => null, []),
+  });
 
   const archive = useCallback(async () => {
     if (archiving) return;
@@ -174,6 +171,7 @@ export default function ReaderBody({
           lineHeight={prefs.line}
           itemId={itemId}
           highlights={highlights}
+          onReady={() => setFrameReady(true)}
         />
       </div>
 

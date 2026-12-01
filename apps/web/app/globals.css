@@ -2198,3 +2198,13 @@ button {
   line-height: 1.8;
   word-break: break-all;
 }
+
+/* 卡片上的「读到 62%」：和 meta 同一行，用强调色的浅底区分开 */
+.card-progress {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 16px;
+}

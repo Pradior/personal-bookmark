@@ -43,6 +43,13 @@
       "when": 1795670599733,
       "tag": "0005_thankful_the_hand",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796104778253,
+      "tag": "0006_friendly_electro",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ItemActions from './ItemActions';
 import ReaderFrame from './ReaderFrame';
+import { useReadingProgress } from '@/lib/useReadingProgress';
 import { IconLayers } from './icons';
 import { useWorkspace } from './WorkspaceContext';
 
@@ -16,6 +17,8 @@ type Preview = {
   status: 'inbox' | 'reading' | 'archived' | 'trashed';
   collectionId: string | null;
   wordCount: number;
+  /** 服务端存的阅读进度 0~1（跨设备同步） */
+  readProgress: number;
   contentHtml: string | null;
   fetchState: string;
   fetchError: string | null;
@@ -59,21 +62,35 @@ export default function DetailPane() {
   const [prefs, setPrefs] = useState({ font: 18, line: 1.85 });
   const abortRef = useRef<AbortController | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  /** 正文 iframe 加载完（高度撑开），进度恢复要等它 */
+  const [frameReady, setFrameReady] = useState(false);
+
+  // 滚动容器是右栏这一层，不是 window —— 所以要把 bodyRef 传给 hook
+  const getScroller = useCallback(() => bodyRef.current, []);
+  const { progress, flush } = useReadingProgress({
+    itemId: selectedId ?? '',
+    initialProgress: preview?.readProgress ?? 0,
+    ready: frameReady && Boolean(preview?.contentHtml),
+    getScroller,
+  });
 
   useEffect(() => {
     setPrefs(loadPrefs());
   }, []);
 
-  // 换条目时回到顶部：否则读到一半再点下一条，会落在上一篇的滚动位置
+  // 换条目先回到顶部；如果那条有存下来的进度，hook 会再把它恢复过去
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
   }, [selectedId]);
 
   const load = useCallback(async (id: string) => {
+    // 切走之前先把上一本的进度补发一次，否则快速翻条目会丢进度
+    flush();
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
+    setFrameReady(false);
     setLoading(true);
     setError(null);
     try {
@@ -185,7 +202,17 @@ export default function DetailPane() {
             </div>
           </div>
         ) : current?.contentHtml ? (
-          <ReaderFrame html={current.contentHtml} fontSize={prefs.font} lineHeight={prefs.line} />
+          <>
+            <div className="read-progress" aria-hidden>
+              <div className="read-progress-bar" style={{ transform: `scaleX(${progress})` }} />
+            </div>
+            <ReaderFrame
+              html={current.contentHtml}
+              fontSize={prefs.font}
+              lineHeight={prefs.line}
+              onReady={() => setFrameReady(true)}
+            />
+          </>
         ) : (
           <p className="subtle">还没有正文内容。</p>
         )}

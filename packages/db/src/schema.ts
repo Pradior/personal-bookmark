@@ -149,6 +149,15 @@ export const item = pgTable(
     lang: varchar('lang', { length: 16 }).default('zh'),
 
     /**
+     * 阅读进度 0~1（跨设备同步）
+     *
+     * 为什么存比例而不是像素：正文高度会随字号、屏幕宽度、图片加载而变，
+     * 存 scrollTop 换台设备就对不上了。比例是唯一稳定的量。
+     * 用 real 而不是 numeric：这是展示用的近似值，不需要精确到小数位。
+     */
+    readProgress: real('read_progress').notNull().default(0),
+
+    /**
      * 封面资源。刻意不加外键：item → asset（cover）与 asset → item（item_id）
      * 互相引用会成环；asset 的生命周期已由 asset.item_id 的 cascade 管住，
      * 这里按软引用处理，引用完整性由应用层保证。删除资源时记得置空。

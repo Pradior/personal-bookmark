@@ -37,6 +37,8 @@ export const ItemSummary = z.object({
   publishedAt: z.string().datetime().nullable(),
   readAt: z.string().datetime().nullable(),
   wordCount: z.number().int(),
+  /** 阅读进度 0~1（跨设备同步）；0 = 没读过 */
+  readProgress: z.number().min(0).max(1).default(0),
   collectionId: z.string().uuid().nullable(),
   coverAssetId: z.string().uuid().nullable(),
   tags: z.array(z.string()),

@@ -156,6 +156,7 @@ export default async function ReaderPage({ params }: Props) {
             nextTitle={neighbors.nextTitle}
             sourceUrl={row.url}
             highlights={highlights}
+            initialProgress={row.readProgress}
           />
           <HighlightList itemId={row.id} initial={highlights} />
         </>

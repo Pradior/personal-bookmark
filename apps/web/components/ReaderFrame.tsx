@@ -43,6 +43,11 @@ type Props = {
   itemId?: string;
   /** 已有高亮（服务端取来的） */
   highlights?: HighlightAnchor[];
+  /**
+   * 正文加载完成（iframe onLoad 且高度已算过）。
+   * 阅读进度恢复要靠它：在这之前 scrollHeight 还没撑开，scrollTo 会落错位置。
+   */
+  onReady?: () => void;
 };
 
 /**
@@ -65,6 +70,7 @@ export default function ReaderFrame({
   lineHeight = 1.85,
   itemId,
   highlights,
+  onReady,
 }: Props) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const [box, setBox] = useState<Lightbox | null>(null);
@@ -86,7 +92,7 @@ export default function ReaderFrame({
     if (!doc?.documentElement) return;
     doc.documentElement.style.setProperty('--pb-font-size', `${fontSize}px`);
     doc.documentElement.style.setProperty('--pb-line-height', String(lineHeight));
-  }, [fontSize, lineHeight]);
+  }, [fontSize, lineHeight, onReady]);
 
   const onFrameLoad = useCallback(() => {
     const doc = frameRef.current?.contentDocument;
@@ -105,6 +111,8 @@ export default function ReaderFrame({
       if (h > 0) frame.style.height = `${h + 24}px`;
     };
     resize();
+    // 高度算完才算"正文就绪"：阅读进度恢复要等这一刻
+    onReady?.();
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(resize);
       if (doc.body) ro.observe(doc.body);

@@ -101,6 +101,9 @@ jobs:
       - name: 自检：API 路由鉴权覆盖
         run: pnpm check:api-auth
 
+      - name: 自检：阅读进度换算
+        run: pnpm --filter @pb/web check:progress
+
       - name: 自检：导出 Markdown 转换
         run: pnpm --filter @pb/web check:export
 
