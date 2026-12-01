@@ -185,9 +185,64 @@
     display: none;
   }
 
-  /* 设置页的导航也要让位 */
+  /* ── 设置页顶部重排 ─────────────────────────────────
+     手机上的问题：一条很宽的空白带、tabs 被截断、标题与主题切换挤一行且和
+     tab 重复。重排成：
+       [☰]  设置
+       概览 | 外观 | 账户与安全 …（换行，不横向滚动）
+       ──────────────
+       卡片
+     顶部的分区标题与主题切换在手机上直接隐藏：tab 已经说明是哪个分区，
+     主题切换已经在抽屉里，留着只是占宽度。 */
   .settings-nav {
-    padding-left: 54px;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 10px 54px;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+
+  /* 关键：显式声明两行的高度。
+     不写的话 grid 的 align-content 默认是 stretch，会把容器多余高度
+     平均摊给 auto 行 —— 表现就是手机顶部出现一条很宽的空白带。 */
+  .settings-shell {
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+  }
+
+  /* 让「设置」这个小标题在手机上显示出来，作为顶部唯一标题 */
+  .settings-nav-title {
+    display: block;
+    flex: 0 0 100%;
+    padding: 0 0 4px;
+  }
+
+  .settings-nav a {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .settings-head {
+    display: none;
+  }
+
+  .settings-content {
+    padding: 14px 12px calc(env(safe-area-inset-bottom, 0px) + 64px);
+  }
+
+  /* 表格：窄屏下横向滚动，而不是把每列表头压成竖排字 */
+  .panel table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .panel th,
+  .panel td {
+    white-space: nowrap;
   }
 
   /* ── 卡片：meta 不再竖排 ─────────────────────────────

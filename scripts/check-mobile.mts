@@ -66,6 +66,22 @@ console.log('\n[阅读页顶栏]');
   ok('阅读页用了 reader-nav-label', reader.includes('reader-nav-label'));
 }
 
+console.log('\n[设置页顶部重排]');
+{
+  ok('分区 tab 换行不横向滚动', /\.settings-nav \{[\s\S]*?flex-wrap: wrap/.test(css));
+  ok(
+    '显式声明两行高度（否则顶部出现空白带）',
+    css.includes('grid-template-rows: auto minmax(0, 1fr)'),
+  );
+  ok('手机隐藏分区标题与主题切换', /\.settings-head \{\s*display: none/.test(css));
+  ok('手机显示「设置」小标题', /\.settings-nav-title \{\s*display: block/.test(css));
+  ok('表格窄屏横向滚动', /\.panel table \{[\s\S]*?overflow-x: auto/.test(css));
+  ok(
+    'nav 规则只有一条（重复规则会互相覆盖难排查）',
+    (css.match(/^\s*\.settings-nav \{/gm) ?? []).length === 1,
+  );
+}
+
 console.log('\n[iOS PWA 安全区]');
 {
   ok('顶栏避让刘海', css.includes('env(safe-area-inset-top'));
