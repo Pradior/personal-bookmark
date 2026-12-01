@@ -147,10 +147,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return reply(config, material, { timestamp, nonce, toUser: '', content: '消息解析失败' }, decrypted.receiveId);
   }
 
-  // 第一行日志是接入时最重要的东西：企业微信到底发来了什么类型
+  // 这行日志是接入阶段最重要的东西：企业微信到底发来了什么。
+  // 必须带 content —— 转发卡片有可能被转成纯文本，光看 type 分不出来。
   console.log(
     `[wecom] 收到 type=${message.msgType} from=${message.fromUser} ` +
-      `url=${message.url ?? '-'} title=${(message.title ?? '-').slice(0, 40)}`,
+      `url=${message.url ?? '-'} title=${(message.title ?? '-').slice(0, 40)} ` +
+      `content=${JSON.stringify((message.content ?? '').slice(0, 200))}`,
   );
 
   let content: string;
@@ -160,6 +162,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     console.error('[wecom] 处理失败', err);
     content = `保存失败：${err instanceof Error ? err.message : '未知错误'}`;
   }
+
+  // 把回复也打出来：用户看到的和我处理的是不是一回事，一眼能对
+  console.log(`[wecom] 处理完成，回复=${JSON.stringify(content.slice(0, 100))}`);
 
   return reply(
     config,
@@ -222,7 +227,7 @@ async function handleMessage(
     if (detected.text.length > 100_000) return '文字太长（上限 10 万字），没存';
 
     const db = getDb();
-    await db.insert(item).values({
+    const [note] = await db.insert(item).values({
       type: 'note',
       source: 'manual',
       status: 'inbox',
@@ -235,9 +240,12 @@ async function handleMessage(
       wordCount: countWords(detected.text),
       fetchState: 'done',
       fetchedAt: new Date(),
-      meta: { client: 'wecom' },
-    });
-    return '已存为速记 ✓';
+      meta: { client: 'wecom', wecomFromUser: fromUser ?? undefined },
+    }).returning({ id: item.id });
+
+    console.log(`[wecom] 已存为速记 ${note?.id ?? '(未返回 id)'}，${detected.text.length} 字`);
+    // 加一句提示：转发卡片如果被转成纯文本，用户以为存了文章，其实只存了标题
+    return '已存为速记 ✓（想存文章的话，复制链接直接发我）';
   }
 
   // 其它类型先明确说不支持，别静默失败
