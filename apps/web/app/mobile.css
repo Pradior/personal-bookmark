@@ -1,0 +1,275 @@
+/* ==========================================================================
+   移动端适配（窄屏 / iOS PWA）
+   --------------------------------------------------------------------------
+   iPhone 宽度约 390px。原来这套界面只在桌面三列下调过，手机上出现：
+
+   - 左侧导航彻底消失（.sidebar 在 <1024px 是 display:none，且没有替代入口）
+   - 卡片 meta 竖排成一列字（flex 不换行，5 个 item 被压到逐字折行）
+   - 阅读页顶栏把标题压到 0 宽，「公众号·320字」竖排、按钮挤成两行
+   - 主题切换 4 个标签常驻顶栏，占了半行
+
+   这里统一处理，并且都挂在断点上，桌面端不受影响。
+   ========================================================================== */
+
+/* ── 导航抽屉 ───────────────────────────────────────── */
+
+/* 汉堡按钮：只在窄屏出现，浮在顶栏左侧 */
+.nav-toggle {
+  display: none;
+}
+
+.nav-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+}
+
+.nav-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 19, 17, 0.42);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.nav-drawer-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(84vw, 300px);
+  height: 100%;
+  min-height: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-right: 1px solid var(--glass-border);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-pop);
+  animation: nav-drawer-in 160ms var(--ease);
+}
+
+@keyframes nav-drawer-in {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.nav-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 8px;
+}
+
+.nav-drawer-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--fg-subtle);
+  text-transform: uppercase;
+}
+
+.nav-drawer-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nav-drawer-close:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.nav-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+}
+
+/* 侧边栏在窄屏默认 display:none，抽屉里要强制显示，
+   并且去掉它自身的宽度/边框/毛玻璃（外面已经有面板了） */
+.nav-drawer-body .sidebar {
+  display: flex;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border-right: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* 抽屉里已经有标题和主题，侧栏自己的品牌行与底部设置就不再重复占位 */
+.nav-drawer-body .sidebar .brand {
+  display: none;
+}
+
+.nav-drawer-body .sidebar-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+.nav-drawer-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  border-top: 1px solid var(--border);
+}
+
+.nav-drawer-foot-label {
+  font-size: 11.5px;
+  color: var(--fg-subtle);
+  flex: none;
+}
+
+.nav-drawer-foot .theme-switch {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── 窄屏：真正的适配 ───────────────────────────────── */
+@media (max-width: 1023px) {
+  /* 汉堡按钮 */
+  .nav-toggle {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: 10px;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 34px;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-btn);
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(12px) saturate(var(--glass-saturate));
+    backdrop-filter: blur(12px) saturate(var(--glass-saturate));
+    box-shadow: var(--shadow-card);
+    cursor: pointer;
+  }
+
+  .nav-toggle span {
+    display: block;
+    height: 1.5px;
+    border-radius: 2px;
+    background: var(--fg);
+  }
+
+  /* 顶栏给汉堡按钮让出位置，并避让刘海 */
+  .topbar,
+  .reader-topbar {
+    padding-left: 54px;
+    padding-top: env(safe-area-inset-top, 0px);
+    height: auto;
+    min-height: var(--topbar-h);
+  }
+
+  /* 主题切换挪进抽屉，顶栏只留标题 + 搜索 */
+  .topbar .theme-switch {
+    display: none;
+  }
+
+  /* 设置页的导航也要让位 */
+  .settings-nav {
+    padding-left: 54px;
+  }
+
+  /* ── 卡片：meta 不再竖排 ─────────────────────────────
+     .card-meta 是 flex 且不换行，窄屏下 5 个 item 会被压到逐字折行。
+     正确的做法是让整行换行、每个 item 不拆字。 */
+  .card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: 10px;
+  }
+
+  .card-meta {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .card-meta > * {
+    white-space: nowrap;
+  }
+
+  .card-title {
+    -webkit-line-clamp: 3;
+  }
+
+  /* 卡片右上角的「⋯」在窄屏会压住标题，往内收一点 */
+  .card-wrap > .item-actions {
+    top: 6px;
+    right: 6px;
+  }
+
+  /* ── 阅读页顶栏 ───────────────────────────────────── */
+  .reader-topbar {
+    gap: var(--space-2);
+    padding: 8px 12px 8px 54px;
+  }
+
+  /* 标题只留一行，meta 直接不显示（正文里还有） */
+  .reader-title {
+    -webkit-line-clamp: 1;
+    font-size: 15px;
+  }
+
+  .reader-meta {
+    display: none;
+  }
+
+  /* 所有按钮都不许折字 */
+  .reader-topbar .btn {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* 返回/上下篇只留箭头，省出宽度给标题 */
+  .reader-back-label,
+  .reader-nav-label {
+    display: none;
+  }
+
+  .reader-body {
+    padding: var(--space-4) var(--space-3) 96px;
+  }
+
+  /* 阅读设置浮条别盖住正文最后一段 */
+  .reader-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    right: 10px;
+  }
+
+  /* 列表底部也给浮条留空间 */
+  .list-body {
+    padding-bottom: 88px;
+  }
+}
+
+/* 更窄（iPhone SE 之类）：卡片不再显示缩略图，把宽度全给文字 */
+@media (max-width: 380px) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-cover,
+  .card-cover-empty {
+    display: none;
+  }
+}

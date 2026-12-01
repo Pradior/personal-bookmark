@@ -4,6 +4,8 @@ import './globals.css';
 // 强调色与设置页布局单独一个文件：globals.css 已经 2200 行，
 // 再往里塞 300 行调色板会变得难找
 import './accent.css';
+// 窄屏 / iOS PWA 的适配集中在这里，避免和桌面规则互相打架
+import './mobile.css';
 import { env } from '@/lib/env';
 
 /**

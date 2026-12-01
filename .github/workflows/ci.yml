@@ -98,6 +98,9 @@ jobs:
       - name: 自检：手机快捷指令输入判定
         run: pnpm --filter @pb/core check:quick
 
+      - name: 自检：移动端适配
+        run: pnpm check:mobile
+
       - name: 自检：强调色与设置页布局
         run: pnpm --filter @pb/web check:accent
 

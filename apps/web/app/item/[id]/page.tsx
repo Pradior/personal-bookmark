@@ -55,8 +55,8 @@ export default async function ReaderPage({ params }: Props) {
   return (
     <main className="reader-page">
       <header className="reader-topbar">
-        <Link href="/inbox" className="btn btn-ghost">
-          ← 返回
+        <Link href="/inbox" className="btn btn-ghost reader-back" title="返回收件箱">
+          ←<span className="reader-back-label"> 返回</span>
         </Link>
         <div className="reader-head" style={{ flex: 1, minWidth: 0 }}>
           <h1 className="reader-title">{row.title ?? '（无标题）'}</h1>
@@ -69,7 +69,7 @@ export default async function ReaderPage({ params }: Props) {
               className="btn btn-ghost"
               title={neighbors.prevTitle ?? '上一篇'}
             >
-              ↑ 上一篇
+              ↑<span className="reader-nav-label"> 上一篇</span>
             </Link>
           ) : null}
           {neighbors.nextId ? (
@@ -78,7 +78,7 @@ export default async function ReaderPage({ params }: Props) {
               className="btn btn-ghost"
               title={neighbors.nextTitle ?? '下一篇'}
             >
-              下一篇 ↓
+              <span className="reader-nav-label">下一篇 </span>↓
             </Link>
           ) : null}
         </div>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
+import MobileNav from '@/components/MobileNav';
 import Sidebar from '@/components/Sidebar';
 import { authenticate } from '@/lib/session';
 import { getSidebarData } from '@/lib/queries';
@@ -17,6 +18,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <Sidebar appName={env.appName} data={data} />
+      {/* 窄屏没有侧边栏，用抽屉装同一份导航（服务端渲染好再传进去） */}
+      <MobileNav>
+        <Sidebar appName={env.appName} data={data} />
+      </MobileNav>
       {children}
     </div>
   );
