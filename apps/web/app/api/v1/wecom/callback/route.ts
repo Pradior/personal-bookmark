@@ -150,17 +150,26 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // 这行日志是接入阶段最重要的东西：企业微信到底发来了什么。
   // 必须带 content —— 转发卡片有可能被转成纯文本，光看 type 分不出来。
   console.log(
-    `[wecom] 收到 type=${message.msgType} from=${message.fromUser} ` +
-      `url=${message.url ?? '-'} title=${(message.title ?? '-').slice(0, 40)} ` +
+    `[wecom] 收到 type=${message.msgType}${message.event ? ` event=${message.event}` : ''} ` +
+      `from=${message.fromUser} url=${message.url ?? '-'} ` +
+      `title=${(message.title ?? '-').slice(0, 40)} ` +
       `content=${JSON.stringify((message.content ?? '').slice(0, 200))}`,
   );
 
-  let content: string;
+  let content: string | null;
   try {
     content = await handleMessage(message, message.fromUser || null);
   } catch (err) {
     console.error('[wecom] 处理失败', err);
     content = `保存失败：${err instanceof Error ? err.message : '未知错误'}`;
+  }
+
+  // 不需要回复（比如系统事件）时直接回 success，避免在聊天里刷无效气泡
+  if (content === null) {
+    return new NextResponse('success', {
+      status: 200,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
   }
 
   // 把回复也打出来：用户看到的和我处理的是不是一回事，一眼能对
@@ -186,9 +195,27 @@ async function handleMessage(
     url: string | null;
     title: string | null;
     description: string | null;
+    event: string | null;
   },
   fromUser: string | null,
-): Promise<string> {
+): Promise<string | null> {
+  /**
+   * 系统事件：邀请加入企业、进入应用、通讯录变更都会推一条。
+   * 这些不是"用户发来的内容"，回「不支持该类型」只是噪音。
+   *
+   * 只对"进入应用"和"关注"给一句用法提示，其它一律不回复。
+   */
+  if (message.msgType === 'event') {
+    if (message.event === 'enter_agent' || message.event === 'subscribe') {
+      return [
+        '我是个人bookmark的收集助手。',
+        '用法：把文章的「复制链接」发给我，或者直接转发文章。',
+        '发一段没有链接的文字，会存成速记。',
+      ].join('\n');
+    }
+    return null;
+  }
+
   // 转发的文章卡片
   if (message.msgType === 'link' || message.msgType === 'news') {
     if (!message.url) return '收到卡片但没带链接，没法保存';

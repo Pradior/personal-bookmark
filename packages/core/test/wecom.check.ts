@@ -235,6 +235,23 @@ console.log('\n[解析：不认识的消息类型也返回对象]');
   eq('没有 url', m?.url, null);
 }
 
+console.log('\n[解析：系统事件 event]');
+{
+  const xml = `<xml>
+    <ToUserName><![CDATA[corp]]></ToUserName>
+    <FromUserName><![CDATA[GuanLiZhang]]></FromUserName>
+    <CreateTime>1700000010</CreateTime>
+    <MsgType><![CDATA[event]]></MsgType>
+    <Event><![CDATA[enter_agent]]></Event>
+    <AgentID>1000002</AgentID>
+  </xml>`;
+
+  const m = parseMessage(xml);
+  eq('类型', m?.msgType, 'event');
+  eq('event 事件名', m?.event, 'enter_agent');
+  eq('事件没有 content', m?.content, null);
+}
+
 console.log('\n[解析：非 XML 不崩]');
 {
   eq('纯文本', parseMessage('hello'), null);

@@ -154,6 +154,13 @@ export type WecomMessage = {
   url: string | null;
   title: string | null;
   description: string | null;
+  /**
+   * event 消息的事件名（enter_agent / subscribe / change_contact …）。
+   *
+   * 系统事件不是用户"发来"的内容：邀请加入企业、进入应用都会推一条。
+   * 对这些回「不支持该类型」是噪音，应该单独处理。
+   */
+  event: string | null;
   /** 原始 XML，出问题时能看看到底收到了什么 */
   raw: string;
 };
@@ -196,6 +203,7 @@ export function parseMessage(xml: string): WecomMessage | null {
     url,
     title: textOf($, 'Title'),
     description: textOf($, 'Description'),
+    event: textOf($, 'Event'),
     raw: xml,
   };
 }
