@@ -214,7 +214,9 @@ async function handleMessage(
         hint: detected.rest ? { excerpt: detected.rest.slice(0, 200) } : undefined,
         metaExtra: { wecomFromUser: fromUser ?? undefined },
       });
-      return saved.duplicate ? '这个链接已经收藏过了' : '已保存，正在抓取正文…';
+      return saved.duplicate
+        ? '这个链接已经收藏过了'
+        : '已保存，正在抓取正文，抓好后可在「收件箱」看到。';
     }
 
     if (detected.text.length > 100_000) return '文字太长（上限 10 万字），没存';
