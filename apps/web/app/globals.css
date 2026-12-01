@@ -429,10 +429,8 @@ button {
   display: block;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
   flex: none;
-  /* 图标底色偏冷灰，在护眼米黄底上略显突兀，压一点点饱和度柔和些 */
-  filter: saturate(0.95);
+  /* 原图直接显示：不加圆角、不调饱和度 —— 用户明确要求"图标不要改" */
 }
 
 .brand-name {
