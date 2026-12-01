@@ -10,6 +10,7 @@ import PgBoss from 'pg-boss';
 import { getDb } from '@pb/db';
 import { runCapture, type CaptureJobData } from './jobs/capture';
 import { startTrashCleaner } from './jobs/purgeTrash';
+import { notifyChannel } from './wecomNotify';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -95,6 +96,16 @@ async function main(): Promise<void> {
   console.log(
     `[${APP_SHORT}/worker] 就绪。并发=${env.concurrency}，图片目录=${env.assetsDir}`,
   );
+
+  // 主动通知走哪个通道：启动时打一行，省得抓完了还得猜为什么没消息
+  const channel = notifyChannel();
+  if (channel === 'webhook') {
+    console.log(`[${APP_SHORT}/worker] 企业微信通知：群机器人 webhook`);
+  } else if (channel === 'app') {
+    console.log(
+      `[${APP_SHORT}/worker] 企业微信通知：应用消息（需要固定公网 IP 配「企业可信IP」）`,
+    );
+  }
 
   // 回收站自动清理（默认保留 30 天；TRASH_RETENTION_DAYS=0 关闭）
   const stopCleaner = startTrashCleaner(db, {

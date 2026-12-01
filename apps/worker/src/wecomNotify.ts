@@ -3,10 +3,17 @@
  *
  * 为什么需要它：被动回复必须在 5 秒内返回，那时正文还没抓完，
  * 只能回一句"正在抓取"。用户永远不知道到底存成什么样。
- * 主动消息（需要 agentid + secret）可以在抓完之后再发一条。
  *
- * 前提：企业微信后台要配「企业可信IP」= 这台 NAS 的**公网出口 IP**。
- * 否则调用会返回 60020（not allow to access from your ip）。
+ * 两个通道，按可用性自动选：
+ *
+ * 1. **群机器人 webhook**（推荐，尤其是动态 IP）
+ *    `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx`
+ *    不受「企业可信IP」限制——它本来就是给 CI/监控在任何机器上调用的。
+ *    缺点：发到群里，不能私聊。
+ *
+ * 2. **应用消息**（需要 agentid + secret）
+ *    能私聊给具体的人，但**必须配企业可信IP**，而可信IP只能填固定 IP。
+ *    公网出口 IP 会变的话这条路会时不时失败，所以优先级排在 webhook 之后。
  */
 
 export type WecomNotifyConfig = {
@@ -23,6 +30,12 @@ const TOKEN_SAFETY_MS = 120_000;
 type TokenCache = { token: string; expiresAt: number; key: string };
 let cache: TokenCache | null = null;
 
+/** 连续失败后暂停一段时间，避免每条抓取都白等一次网络往返 */
+const BREAKER_THRESHOLD = 3;
+const BREAKER_COOLDOWN_MS = 10 * 60_000;
+let failures = 0;
+let disabledUntil = 0;
+
 export function readNotifyConfig(): WecomNotifyConfig | null {
   const corpId = process.env.WECOM_CORP_ID?.trim();
   const secret = process.env.WECOM_SECRET?.trim();
@@ -31,9 +44,47 @@ export function readNotifyConfig(): WecomNotifyConfig | null {
   return { corpId, secret, agentId };
 }
 
-/** 仅供自检使用 */
+export function readWebhook(): string | null {
+  const url = process.env.WECOM_WEBHOOK?.trim();
+  if (!url) return null;
+  // 只接受企业微信官方的机器人地址，避免把消息发到别处
+  if (!/^https:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?key=[\w-]+$/.test(url)) {
+    console.warn('[wecom-notify] WECOM_WEBHOOK 格式不对，已忽略');
+    return null;
+  }
+  return url;
+}
+
+/** 仅供参考/自检 */
 export function resetTokenCache(): void {
   cache = null;
+}
+
+export function resetNotifyBreaker(): void {
+  failures = 0;
+  disabledUntil = 0;
+}
+
+function breakerOpen(): boolean {
+  if (disabledUntil === 0) return false;
+  if (Date.now() < disabledUntil) return true;
+  // 冷却结束，再给一次机会
+  disabledUntil = 0;
+  failures = 0;
+  return false;
+}
+
+function recordFailure(): void {
+  failures += 1;
+  if (failures >= BREAKER_THRESHOLD) {
+    disabledUntil = Date.now() + BREAKER_COOLDOWN_MS;
+    console.warn('[wecom-notify] 连续发送失败，暂停通知 10 分钟');
+  }
+}
+
+function recordSuccess(): void {
+  failures = 0;
+  disabledUntil = 0;
 }
 
 /**
@@ -133,6 +184,72 @@ export async function sendText(
     console.warn(`[wecom-notify] 发送异常：${error}`);
     return { ok: false, error };
   }
+}
+
+/**
+ * 通过群机器人 webhook 发一条文本。
+ *
+ * 群机器人不受「企业可信IP」限制 —— 这是动态 IP 环境下唯一能用的主动通道。
+ * 限制：只能发到群里（不能私聊），每分钟 20 条。
+ */
+export async function sendWebhook(webhookUrl: string, content: string): Promise<SendResult> {
+  try {
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ msgtype: 'text', text: { content } }),
+    });
+
+    const data = (await res.json()) as { errcode?: number; errmsg?: string };
+    if (data.errcode) {
+      const error = `${data.errcode} ${data.errmsg ?? ''}`;
+      console.warn(`[wecom-notify] webhook 发送失败：${error}`);
+      return { ok: false, error };
+    }
+    return { ok: true };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    console.warn(`[wecom-notify] webhook 异常：${error}`);
+    return { ok: false, error };
+  }
+}
+
+export type NotifyChannel = 'webhook' | 'app' | 'none';
+
+/** 当前会走哪个通道（用于启动时打印一行，省得猜） */
+export function notifyChannel(): NotifyChannel {
+  if (readWebhook()) return 'webhook';
+  if (readNotifyConfig()) return 'app';
+  return 'none';
+}
+
+/**
+ * 统一的"发一条通知"入口。
+ *
+ * 通道优先级：群机器人 > 应用消息。
+ * 理由：webhook 不依赖固定出口 IP，动态 IP 环境下只有它能长期工作。
+ *
+ * @param toUser 应用消息的接收人（webhook 不需要，传 null 也能发）
+ */
+export async function notifyUser(toUser: string | null, content: string): Promise<SendResult> {
+  if (breakerOpen()) return { ok: false, error: '通知已暂停（连续失败）' };
+
+  const webhook = readWebhook();
+  if (webhook) {
+    const result = await sendWebhook(webhook, content);
+    if (result.ok) recordSuccess();
+    else recordFailure();
+    return result;
+  }
+
+  const config = readNotifyConfig();
+  if (!config) return { ok: false, error: '没有可用的通知通道' };
+  if (!toUser) return { ok: false, error: '应用消息需要接收人' };
+
+  const result = await sendText(config, toUser, content);
+  if (result.ok) recordSuccess();
+  else recordFailure();
+  return result;
 }
 
 /** 抓取完成后的通知文案 */

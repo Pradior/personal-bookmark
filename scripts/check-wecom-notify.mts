@@ -11,7 +11,10 @@ import {
   buildDoneMessage,
   buildFailMessage,
   getAccessToken,
+  notifyChannel,
+  notifyUser,
   readNotifyConfig,
+  resetNotifyBreaker,
   resetTokenCache,
   sendText,
 } from '../apps/worker/src/wecomNotify.ts';
@@ -200,6 +203,81 @@ console.log('\n[文案：失败]');
   ok('说明没抓到', msg.includes('没抓到正文'));
   ok('说明链接已存', msg.includes('链接已经存下来了'));
   ok('带上链接', msg.includes('https://a.b/c'));
+}
+
+console.log('\n[通道选择：webhook 优先于应用消息]');
+{
+  // 前面的用例改过 env，这里先全部清掉再逐项加回来
+  delete process.env.WECOM_WEBHOOK;
+  delete process.env.WECOM_CORP_ID;
+  delete process.env.WECOM_SECRET;
+  delete process.env.WECOM_AGENT_ID;
+  eq('都没有 → none', notifyChannel(), 'none');
+
+  process.env.WECOM_AGENT_ID = '1000002';
+  process.env.WECOM_SECRET = 'secret-abc';
+  process.env.WECOM_CORP_ID = 'ww-corp';
+  eq('只有应用凭据 → app', notifyChannel(), 'app');
+
+  process.env.WECOM_WEBHOOK = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc-123';
+  eq('有 webhook → 优先 webhook', notifyChannel(), 'webhook');
+
+  // 只认官方机器人地址，避免把消息发到别处
+  process.env.WECOM_WEBHOOK = 'https://evil.example.com/cgi-bin/webhook/send?key=x';
+  eq('非官方地址被拒 → 回退 app', notifyChannel(), 'app');
+
+  delete process.env.WECOM_WEBHOOK;
+}
+
+console.log('\n[webhook 发送：不需要接收人]');
+{
+  resetNotifyBreaker();
+  process.env.WECOM_WEBHOOK = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc-123';
+  stubFetch();
+  responder = () => ({ errcode: 0, errmsg: 'ok' });
+
+  const result = await notifyUser(null, '已存好');
+  ok('没有接收人也能发（发到群里）', result.ok);
+
+  const body = calls[0]?.body as { msgtype?: string; text?: { content?: string } };
+  eq('消息类型', body?.msgtype, 'text');
+  eq('内容', body?.text?.content, '已存好');
+  ok('打到 webhook 地址', Boolean(calls[0]?.url.includes('/webhook/send?key=')));
+
+  delete process.env.WECOM_WEBHOOK;
+  restore();
+}
+
+console.log('\n[webhook 连续失败后熔断]');
+{
+  resetNotifyBreaker();
+  process.env.WECOM_WEBHOOK = 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc-123';
+  stubFetch();
+  responder = () => ({ errcode: 93000, errmsg: 'invalid webhook url' });
+
+  for (let i = 0; i < 3; i += 1) await notifyUser(null, 'x');
+  const before = calls.length;
+  const after = await notifyUser(null, 'y');
+
+  ok('熔断后返回失败', !after.ok);
+  ok('熔断后不再发请求', calls.length === before, { before, after: calls.length });
+
+  delete process.env.WECOM_WEBHOOK;
+  resetNotifyBreaker();
+  restore();
+}
+
+console.log('\n[应用消息需要接收人]');
+{
+  resetNotifyBreaker();
+  delete process.env.WECOM_WEBHOOK;
+  process.env.WECOM_AGENT_ID = '1000002';
+  process.env.WECOM_SECRET = 'secret-abc';
+  process.env.WECOM_CORP_ID = 'ww-corp';
+
+  const r = await notifyUser(null, 'x');
+  ok('没有接收人时失败而不是发错人', !r.ok);
+  eq('错误说明原因', r.error, '应用消息需要接收人');
 }
 
 console.log(`\n结果：${pass} 通过，${fail} 失败\n`);

@@ -108,6 +108,8 @@ services:
       # 主动发消息用（抓取完成后回一条结果）；不填则只做被动回复
       WECOM_AGENT_ID: ${WECOM_AGENT_ID:-}
       WECOM_SECRET: ${WECOM_SECRET:-}
+      # 群机器人 webhook：动态公网 IP 环境下唯一稳定的主动通知通道
+      WECOM_WEBHOOK: ${WECOM_WEBHOOK:-}
       MAX_HTML_BYTES: ${MAX_HTML_BYTES:-8388608}
       MAX_SOURCE_BYTES: ${MAX_SOURCE_BYTES:-33554432}
       SOURCE_FETCH_TIMEOUT_MS: ${SOURCE_FETCH_TIMEOUT_MS:-15000}

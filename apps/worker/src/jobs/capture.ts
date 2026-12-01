@@ -24,8 +24,8 @@ import { classifyWithLlm, readLlmConfig } from '../llmClient';
 import {
   buildDoneMessage,
   buildFailMessage,
-  readNotifyConfig,
-  sendText,
+  notifyChannel,
+  notifyUser,
 } from '../wecomNotify';
 
 export type CaptureJobData = {
@@ -405,7 +405,8 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
 /**
  * 给企业微信来源的条目发一条结果通知。
  *
- * 只有 meta.wecomFromUser 存在时才发（别的入口没有接收人）。
+ * 通道优先级在 notifyUser 里决定（群机器人 webhook > 应用消息）。
+ * webhook 模式下消息发到群里，不需要接收人；应用消息才需要 wecomFromUser。
  * 任何失败都只告警：通知是附加价值，不该影响抓取结果。
  */
 async function notifyWecom(
@@ -421,19 +422,19 @@ async function notifyWecom(
     | { error: string | null; url: string | null },
 ): Promise<void> {
   const toUser = typeof meta.wecomFromUser === 'string' ? meta.wecomFromUser : null;
-  if (!toUser) return;
 
-  const config = readNotifyConfig();
-  if (!config) return;
+  // 没有接收人、又没有 webhook 通道时直接跳过
+  if (!toUser && notifyChannel() !== 'webhook') return;
+  if (notifyChannel() === 'none') return;
 
   const content =
     'error' in payload
       ? buildFailMessage(payload.error, payload.url)
       : buildDoneMessage(payload);
 
-  const result = await sendText(config, toUser, content);
+  const result = await notifyUser(toUser, content);
   if (result.ok) {
-    console.log(`[capture] 已通知企业微信 ${toUser}`);
+    console.log(`[capture] 已发送企业微信通知（${notifyChannel()}）`);
   }
 }
 
