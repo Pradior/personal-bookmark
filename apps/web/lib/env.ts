@@ -35,14 +35,6 @@ export const env = {
   displayMaxEdge: Number(str('DISPLAY_MAX_EDGE', '2000')),
   displayWebpQuality: Number(str('DISPLAY_WEBP_QUALITY', '85')),
   showDevHints: bool('SHOW_DEV_HINTS', true),
-  /**
-   * EdgeEver 知识库地址（可选）
-   *
-   * EdgeEver 是 AGPL-3.0 的完整笔记产品，不能"嵌"进这个项目，
-   * 所以用并排部署：设了这个地址，侧栏就多一个「知识库」入口。
-   * 没设就不显示 —— 不装的人不会看到一个点了报错的链接。
-   */
-  edgeEverUrl: str('EDGE_EVER_URL', ''),
 } as const;
 
 /**

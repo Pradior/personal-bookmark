@@ -59,33 +59,6 @@ export default function ExportPanel() {
       </p>
 
       <div className="export-backup">
-        <strong style={{ fontSize: 13 }}>完整知识库（EdgeEver，可选）</strong>
-        <p className="subtle" style={{ fontSize: 11.5, lineHeight: 1.7, margin: '6px 0 8px' }}>
-          富文本所见即所得、多维表格、思维导图、画布海报、模板库、AI 写作、插件市场、MCP
-          都在{' '}
-          <a href="https://github.com/tianma-if/edgeever" target="_blank" rel="noopener noreferrer">
-            EdgeEver
-          </a>
-          。它按 AGPL-3.0 发布，<strong>不能嵌进本项目</strong>
-          ，所以用并排部署：跑官方镜像，这边只放入口。
-        </p>
-        <pre className="code-block">{`# 1. 设密码（32 位以上）
-echo 'EDGE_EVER_AUTH_PASSWORD=改成你的密码' >> .env
-echo 'EDGE_EVER_URL=http://192.168.x.x:8788' >> .env
-
-# 2. 起服务（只起 EdgeEver，不动 bookmark）
-sudo docker compose -f docker-compose.yml \\
-  -f docker-compose.edgeever.yml --profile kb up -d
-
-# 3. 打开 http://NAS地址:8788 登录
-# 4. 把这里的导出包导进 EdgeEver（它支持 Markdown / Obsidian 格式迁入）`}</pre>
-        <p className="subtle" style={{ fontSize: 11.5, lineHeight: 1.7, margin: 0 }}>
-          数据在 <span className="mono">./data/edgeever</span>，备份它即可。
-          设了 <span className="mono">EDGE_EVER_URL</span> 后，侧栏会出现「知识库 ↗」入口。
-        </p>
-      </div>
-
-      <div className="export-backup">
         <strong style={{ fontSize: 13 }}>备份到 NAS 上</strong>
         <pre className="code-block">{`# 每天 3 点跑一次，保留 14 份
 sudo ./scripts/backup.sh`}</pre>
