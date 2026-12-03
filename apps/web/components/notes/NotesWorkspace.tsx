@@ -724,6 +724,10 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
           <div className="notes-editor-empty">
             <p>选一条笔记开始写，或者点「+ 新笔记」。</p>
             <p className="subtle">支持 Markdown：# 标题、**粗体**、- 列表、&gt; 引用、``` 代码块</p>
+            <p className="subtle" style={{ marginTop: 10, fontSize: 12, lineHeight: 1.8 }}>
+              打开一条笔记后：标题右边有 🗺 导图、☰ 目录、🕘 历史、📌 置顶、🗄 归档；
+              格式栏右边有 📎 附件、分享、模板、AI。
+            </p>
           </div>
         ) : (
           <>
@@ -746,6 +750,25 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                         ? '保存失败'
                         : ''}
                 </span>
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-sm${mindmapOpen ? ' is-on' : ''}`}
+                  onClick={() => {
+                    setMindmapOpen((v) => !v);
+                    setPanel(null);
+                  }}
+                  title="思维导图（只读，由标题与列表生成）"
+                >
+                  🗺 导图
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-ghost btn-sm${panel === 'toc' ? ' is-on' : ''}`}
+                  onClick={() => setPanel(panel === 'toc' ? null : 'toc')}
+                  title="章节导航（点标题跳转）"
+                >
+                  ☰ 目录
+                </button>
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
@@ -809,25 +832,6 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                   {label}
                 </button>
               ))}
-              <button
-                type="button"
-                className={`btn btn-ghost btn-sm${mindmapOpen ? ' is-on' : ''}`}
-                onClick={() => {
-                  setMindmapOpen((v) => !v);
-                  setPanel(null);
-                }}
-                title="思维导图（只读）"
-              >
-                导图
-              </button>
-              <button
-                type="button"
-                className={`btn btn-ghost btn-sm${panel === 'toc' ? ' is-on' : ''}`}
-                onClick={() => setPanel(panel === 'toc' ? null : 'toc')}
-                title="章节导航"
-              >
-                目录
-              </button>
               <button
                 type="button"
                 className={`btn btn-ghost btn-sm${panel === 'share' ? ' is-on' : ''}`}
