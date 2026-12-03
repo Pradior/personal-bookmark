@@ -11,6 +11,9 @@ export const ErrorCode = z.enum([
   'FETCH_FAILED',
   'DB_UNAVAILABLE',
   'RATE_LIMITED',
+  /** 依赖的外部服务没配或挂了（如 AI 写作没开） */
+  'SERVICE_DISABLED',
+  'UPSTREAM_FAILED',
   'INTERNAL',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

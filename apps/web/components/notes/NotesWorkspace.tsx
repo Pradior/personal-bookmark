@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { mdToHtml } from '@pb/core/markdown';
 import { mdToMindmap, outlineOf } from '@pb/core/outline';
 import { NOTE_TEMPLATES } from '@/lib/noteTemplates';
+import { AI_ACTIONS } from '@/lib/aiWriting';
 import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
 import { describeRevision } from '@/lib/noteRevisions';
 import RichEditor from './RichEditor';
@@ -63,7 +64,9 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   /** 右侧面板：历史 / 目录 / 分享 / 模板，同一时间只开一个 */
-  const [panel, setPanel] = useState<'history' | 'toc' | 'share' | 'templates' | null>(null);
+  const [panel, setPanel] = useState<
+    'history' | 'toc' | 'share' | 'templates' | 'ai' | null
+  >(null);
   const [revisions, setRevisions] = useState<
     { id: string; title: string; contentMd: string; wordCount: number; createdAt: string }[]
   >([]);
@@ -443,6 +446,69 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
     router.push(`/notes?note=${created.id}`);
     router.refresh();
   }
+
+  /* ── AI 写作 ────────────────────────────────────── */
+  const [aiBusy, setAiBusy] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiPreview, setAiPreview] = useState<{
+    action: string;
+    model: string;
+    result: string;
+    nextContent: string;
+  } | null>(null);
+
+  /** 取当前选中的文字（Markdown 模式下读 textarea） */
+  function currentSelection(): string | null {
+    const el = textareaRef.current;
+    if (!el) return null;
+    const { selectionStart, selectionEnd } = el;
+    if (selectionStart === selectionEnd) return null;
+    const text = content.slice(selectionStart, selectionEnd).trim();
+    return text.length > 0 ? text : null;
+  }
+
+  async function runAi(action: string) {
+    if (!currentId || aiBusy) return;
+    setAiBusy(action);
+    setAiError(null);
+    setAiPreview(null);
+    try {
+      const res = await fetch(`/api/v1/notes/${currentId}/ai`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, selection: currentSelection() ?? undefined }),
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setAiError(body?.error?.message ?? `失败（HTTP ${res.status}）`);
+        return;
+      }
+
+      const body = (await res.json()) as {
+        action: string;
+        model: string;
+        result: string;
+        nextContent: string;
+      };
+      setAiPreview(body);
+    } catch {
+      setAiError('请求失败，检查网络或模型配置');
+    } finally {
+      setAiBusy(null);
+    }
+  }
+
+  /** 应用 AI 结果：改本地内容 → 自动保存（会触发版本快照） */
+  function applyAiPreview() {
+    if (!aiPreview) return;
+    setContent(aiPreview.nextContent);
+    setAiPreview(null);
+    setPanel(null);
+  }
+
   /* ── 渲染 ───────────────────────────────────────── */
   const roots = notebooks.filter((n) => n.parentId === null);
   const childrenOf = (id: string) => notebooks.filter((n) => n.parentId === id);
@@ -847,6 +913,67 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                     </button>
                   </span>
                 ))}
+              </div>
+            ) : null}
+
+            {panel === 'ai' ? (
+              <div className="notes-history" role="dialog" aria-label="AI 写作">
+                <div className="notes-history-head">
+                  <strong>AI 写作</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setPanel(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="notes-ai">
+                  <p className="subtle" style={{ fontSize: 12, lineHeight: 1.7 }}>
+                    选中正文里的一段，就只处理那一段；没选就处理全文。
+                    结果先预览，点「应用」才写进笔记（会自动存一版历史）。
+                  </p>
+
+                  <div className="notes-ai-actions">
+                    {AI_ACTIONS.map((action) => (
+                      <button
+                        key={action.id}
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={aiBusy !== null}
+                        onClick={() => void runAi(action.id)}
+                        title={action.hint}
+                      >
+                        {aiBusy === action.id ? '处理中…' : action.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {aiError ? (
+                    <p className="form-error" role="alert" style={{ fontSize: 12 }}>
+                      {aiError}
+                    </p>
+                  ) : null}
+
+                  {aiPreview ? (
+                    <div className="notes-ai-preview">
+                      <div className="notes-ai-meta subtle">{aiPreview.model}</div>
+                      <pre className="notes-ai-text">{aiPreview.result}</pre>
+                      <div className="notes-share-actions">
+                        <button type="button" className="btn btn-primary btn-sm" onClick={applyAiPreview}>
+                          应用
+                        </button>
+                        <button type="button" className="btn btn-sm" onClick={() => setAiPreview(null)}>
+                          放弃
+                        </button>
+                      </div>
+                      <p className="subtle" style={{ fontSize: 11, lineHeight: 1.6 }}>
+                        应用后会走正常保存流程，改动前进度会存一版历史，可在 🕘 里回退。
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 

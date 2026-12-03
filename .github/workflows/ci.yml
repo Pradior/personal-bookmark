@@ -104,6 +104,9 @@ jobs:
       - name: 自检：API 路由鉴权覆盖
         run: pnpm check:api-auth
 
+      - name: 自检：AI 写作提示与结果落地
+        run: pnpm --filter @pb/web check:ai
+
       - name: 自检：富文本往返
         run: pnpm --filter @pb/web check:rich
 

@@ -908,3 +908,45 @@
 .rich-content ::selection {
   background: var(--accent-soft);
 }
+
+/* ── AI 写作面板 ────────────────────────────────────── */
+.notes-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.notes-ai-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.notes-ai-meta {
+  font-size: 11px;
+}
+
+.notes-ai-text {
+  margin: 0;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-sunken);
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
