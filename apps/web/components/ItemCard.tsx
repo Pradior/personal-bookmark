@@ -109,9 +109,13 @@ export default function ItemCard({
           ) : (
             <div className="card-cover-empty">{SOURCE_LABEL[item.source] ?? '—'}</div>
           )}
+          {/* 阅读进度画成封面底部的一条细线，比"读到 62%"更不吵 */}
+          {item.readProgress > 0.02 && item.readProgress < 0.98 ? (
+            <span className="card-read-bar" style={{ width: `${Math.round(item.readProgress * 100)}%` }} />
+          ) : null}
         </div>
 
-        <div style={{ minWidth: 0 }}>
+        <div className="card-text">
           <div className="card-title" style={read ? { opacity: 0.55 } : undefined}>
             {item.title
               ? highlightTerms(item.title, query)
@@ -124,51 +128,19 @@ export default function ItemCard({
             <div className="card-note is-error">⚠ {item.fetchError ?? '抓取失败'}</div>
           ) : processing ? (
             <div className="card-note is-working">{PROCESSING_LABEL[item.fetchState]}</div>
-          ) : (
-            <>
-              {item.excerpt ? (
-                <div className="card-excerpt">{highlightTerms(item.excerpt, query)}</div>
-              ) : null}
-              {/* 抓取成功但有警告（例如图片没抓到、只拿到 meta）时给个提示，
-                  否则用户只会觉得"为什么没图" */}
-              {item.fetchError ? (
-                <div className="card-note subtle" title={item.fetchError}>
-                  ⚠ 内容不完整
-                </div>
-              ) : null}
-            </>
-          )}
-
-          <div className="card-meta">
-            <span>{SOURCE_LABEL[item.source] ?? item.source}</span>
-            {item.siteName && item.source !== 'wechat' ? <span>{item.siteName}</span> : null}
-            <span>{relativeTime(item.savedAt)}</span>
-            {item.wordCount > 0 ? <span>{item.wordCount} 字</span> : null}
-            {/* 读到一半的给个进度：跨设备同步的意义就是"接着上次读"，
-                不给提示的话用户不知道该从哪篇继续 */}
-            {item.readProgress > 0.02 && item.readProgress < 0.98 ? (
-              <span className="card-progress" title="阅读进度">
-                读到 {Math.round(item.readProgress * 100)}%
-              </span>
-            ) : null}
-          </div>
-
-          {item.tags.length > 0 ? (
-            <div className="card-tags">
-              {item.tags.slice(0, 4).map((t) => (
-                <span className="tag is-small" key={t}>
-                  {t}
-                </span>
-              ))}
-              {item.tags.length > 4 ? (
-                <span className="subtle" style={{ fontSize: 11 }}>
-                  +{item.tags.length - 4}
-                </span>
-              ) : null}
+          ) : item.fetchError ? (
+            <div className="card-note subtle" title={item.fetchError}>
+              ⚠ 内容不完整
             </div>
           ) : null}
+
+          <div className="card-meta">
+            <span className="card-source">{SOURCE_LABEL[item.source] ?? item.source}</span>
+            {item.siteName && item.source !== 'wechat' ? <span>{item.siteName}</span> : null}
+            <span>{relativeTime(item.savedAt)}</span>
+          </div>
         </div>
-        </article>
+                </article>
       </Link>
 
       <ItemActions

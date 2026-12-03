@@ -1,11 +1,19 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import DetailPane from './DetailPane';
-import ThemeSwitch from './ThemeSwitch';
-import ViewOptionsBar from './ViewOptionsBar';
 import { WorkspaceProvider } from './WorkspaceContext';
-import type { ViewOptions } from '@/lib/viewOptions';
+import {
+  LAYOUT_OPTIONS,
+  SORT_OPTIONS,
+  SOURCE_OPTIONS,
+  buildViewHref,
+  type ListLayout,
+  type ListSort,
+  type ListSource,
+  type ViewOptions,
+} from '@/lib/viewOptions';
 
 type Props = {
   title: string;
@@ -15,28 +23,87 @@ type Props = {
   basePath?: string;
   /** 视图选项（排序 / 类别 / 布局） */
   view?: ViewOptions;
-  /** 非列表页（如搜索结果、设置）不显示视图按钮 */
-  hideViewOptions?: boolean;
 };
 
 /**
- * 列表区 + 阅读区骨架（SPEC §9.2 / §9.4 / §9.9）。
- * 三栏断点由 .shell 的 grid 决定，这里只负责两栏的内容。
+ * 列表区骨架
  *
- * 是客户端组件的唯一原因：右栏预览需要"当前选中哪一条"这个状态，
- * 而选中来自列表点击。状态必须活在两栏的共同祖先里。
+ * 顶栏只有三样：**当前在哪**（标题）、**怎么排**、**怎么显示**。
+ * 类别做成标题下面的一排 chip —— 全部摊在外面，不用点开面板找。
+ *
+ * 之前试过「一个按钮弹出面板装三个下拉 + 两张布局卡片」，太绕：
+ * 要改排序得先点按钮、再点下拉、再选，而且面板会把列表挡一半。
+ *
+ * 是客户端组件的唯一原因：右栏预览需要「当前选中哪一条」这个状态。
  */
-export default function ListPage({ title, dbReady, children, basePath, view, hideViewOptions }: Props) {
+export default function ListPage({ title, dbReady, children, basePath, view }: Props) {
+  const path = basePath ?? '/';
+
   return (
     <WorkspaceProvider>
-      <main className="list-pane" data-layout={view?.layout ?? "grid"}>
+      <main className="list-pane" data-layout={view?.layout ?? 'grid'}>
         <div className="topbar">
           <h1 className="topbar-title">{title}</h1>
-          <div className="topbar-tools">
-            {view && !hideViewOptions ? <ViewOptionsBar basePath={basePath ?? '/'} view={view} /> : null}
-            <ThemeSwitch />
-          </div>
+
+          {view ? (
+            <div className="topbar-tools">
+              <select
+                className="sort-select"
+                value={view.sort}
+                onChange={(e) => {
+                  window.location.href = buildViewHref(path, {
+                    ...view,
+                    sort: e.target.value as ListSort,
+                  });
+                }}
+                aria-label="排序"
+                title="排序"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="layout-toggle" role="group" aria-label="布局">
+                {LAYOUT_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    className={`layout-btn${view.layout === o.value ? ' is-on' : ''}`}
+                    onClick={() => {
+                      window.location.href = buildViewHref(path, {
+                        ...view,
+                        layout: o.value as ListLayout,
+                      });
+                    }}
+                    aria-pressed={view.layout === o.value}
+                    title={o.label}
+                    aria-label={o.label}
+                  >
+                    <span className={`layout-glyph is-${o.value}`} aria-hidden />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
+
+        {view ? (
+          <div className="source-chips" role="group" aria-label="类别">
+            {SOURCE_OPTIONS.map((o) => (
+              <Link
+                key={o.value}
+                href={buildViewHref(path, { ...view, source: o.value as ListSource })}
+                className={`source-chip${view.source === o.value ? ' is-on' : ''}`}
+                aria-current={view.source === o.value ? 'true' : undefined}
+              >
+                {o.label}
+              </Link>
+            ))}
+          </div>
+        ) : null}
 
         {!dbReady && (
           <div className="banner is-warn" role="status">
