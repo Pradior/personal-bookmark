@@ -1,5 +1,28 @@
 'use client';
 
+import {
+  IconArchive,
+  IconBold,
+  IconClock,
+  IconCode,
+  IconCodeBlock,
+  IconEye,
+  IconHeading1,
+  IconImage,
+  IconItalic,
+  IconLink,
+  IconList,
+  IconListOrdered,
+  IconMindmap,
+  IconPin,
+  IconQuote,
+  IconShare,
+  IconSparkle,
+  IconStrike,
+  IconTemplate,
+  IconToc,
+  IconTrash,
+} from '@/components/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { mdToHtml } from '@pb/core/markdown';
@@ -515,7 +538,10 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
 
   /* ── 新建菜单（对齐 EdgeEver 的「更多类型」） ─────── */
   const [moreOpen, setMoreOpen] = useState(false);
+  /** 菜单用 fixed 定位：父级是 overflow:auto 的滚动容器，absolute 会被裁切 */
+  const [morePos, setMorePos] = useState<{ top: number; right: number } | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
 
   // 点外面或按 Esc 关掉下拉
   useEffect(() => {
@@ -533,6 +559,31 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
       document.removeEventListener('keydown', onKey);
     };
   }, [moreOpen]);
+
+  // 滚动或缩放时位置就失效了，直接关掉比错位好
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = () => setMoreOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [moreOpen]);
+
+  /** 打开菜单前先量按钮位置；滚动/缩放时关掉（否则位置会错） */
+  function toggleMore() {
+    if (moreOpen) {
+      setMoreOpen(false);
+      return;
+    }
+    const rect = moreBtnRef.current?.getBoundingClientRect();
+    if (rect) {
+      setMorePos({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+    }
+    setMoreOpen(true);
+  }
 
   /** 新建一张多维表格并跳过去 */
   async function createTableAndGo() {
@@ -668,9 +719,10 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
             新建笔记
           </button>
           <button
+            ref={moreBtnRef}
             type="button"
             className={`tree-more${moreOpen ? ' is-open' : ''}`}
-            onClick={() => setMoreOpen((v) => !v)}
+            onClick={toggleMore}
             aria-expanded={moreOpen}
           >
             更多类型
@@ -678,7 +730,11 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
           </button>
 
           {moreOpen ? (
-            <ul className="tree-menu" role="menu">
+            <ul
+              className="tree-menu"
+              role="menu"
+              style={morePos ? { top: morePos.top, right: morePos.right } : undefined}
+            >
               {noteTypes.map((type) => (
                 <li key={type.id}>
                   <button
@@ -929,110 +985,113 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                 </span>
                 <button
                   type="button"
-                  className={`btn btn-ghost btn-sm${mindmapOpen ? ' is-on' : ''}`}
+                  className={`tb-btn${mindmapOpen ? ' is-on' : ''}`}
                   onClick={() => {
                     setMindmapOpen((v) => !v);
                     setPanel(null);
                   }}
-                  title="思维导图（只读，由标题与列表生成）"
+                  title="思维导图（只读）"
+                  aria-label="思维导图"
                 >
-                  🗺 导图
+                  <IconMindmap />
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-ghost btn-sm${panel === 'toc' ? ' is-on' : ''}`}
+                  className={`tb-btn${panel === 'toc' ? ' is-on' : ''}`}
                   onClick={() => setPanel(panel === 'toc' ? null : 'toc')}
-                  title="章节导航（点标题跳转）"
+                  title="章节导航"
+                  aria-label="章节导航"
                 >
-                  ☰ 目录
+                  <IconToc />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="tb-btn"
                   onClick={() => setPreview((v) => !v)}
-                  title="切换预览"
+                  title={preview ? '回到编辑' : '预览'}
+                  aria-label="预览"
                 >
-                  {preview ? '编辑' : '预览'}
+                  <IconEye />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="tb-btn"
                   onClick={() => void openHistory()}
                   title="版本历史"
+                  aria-label="版本历史"
                 >
-                  🕘
+                  <IconClock />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className={`tb-btn${selected.pinned ? ' is-on' : ''}`}
                   onClick={() => void patchNote(selected.id, { pinned: !selected.pinned })}
                   title={selected.pinned ? '取消置顶' : '置顶'}
+                  aria-label="置顶"
                 >
-                  {selected.pinned ? '📌' : '📍'}
+                  <IconPin />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className={`tb-btn${selected.archived ? ' is-on' : ''}`}
                   onClick={() => void patchNote(selected.id, { archived: !selected.archived })}
                   title={selected.archived ? '取消归档' : '归档'}
+                  aria-label="归档"
                 >
-                  🗄
+                  <IconArchive />
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="tb-btn is-danger"
                   onClick={() => void removeNote(selected.id)}
-                  title="删除"
+                  title="删除笔记"
+                  aria-label="删除笔记"
                 >
-                  🗑
+                  <IconTrash />
                 </button>
-              </div>
+            </div>
             </div>
 
-            <div className="notes-toolbar" role="group" aria-label="格式">
-              {[
-                ['# ', '标题'],
-                ['**', '粗体'],
-                ['*', '斜体'],
-                ['- ', '列表'],
-                ['> ', '引用'],
-                ['`', '代码'],
-                ['[](https://)', '链接'],
-              ].map(([insert, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => insertAtCursor(insert ?? '', textareaRef.current, content, setContent)}
-                  title={label}
-                >
-                  {label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`btn btn-ghost btn-sm${panel === 'share' ? ' is-on' : ''}`}
-                onClick={() => setPanel(panel === 'share' ? null : 'share')}
-                title="生成公开只读链接"
-              >
-                分享
-              </button>
-              <button
-                type="button"
-                className={`btn btn-ghost btn-sm${panel === 'templates' ? ' is-on' : ''}`}
-                onClick={() => setPanel(panel === 'templates' ? null : 'templates')}
-                title="从模板新建"
-              >
-                模板
-              </button>              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => fileInputRef.current?.click()}
+            <div className="notes-toolbar" role="toolbar" aria-label="格式">
+              <ToolButton label="一级标题" onClick={() => insertAtCursor('# ', textareaRef.current, content, setContent)}>
+                <IconHeading1 />
+              </ToolButton>
+              <ToolButton label="粗体" onClick={() => insertAtCursor('**', textareaRef.current, content, setContent)}>
+                <IconBold />
+              </ToolButton>
+              <ToolButton label="斜体" onClick={() => insertAtCursor('*', textareaRef.current, content, setContent)}>
+                <IconItalic />
+              </ToolButton>
+              <ToolButton label="删除线" onClick={() => insertAtCursor('~~', textareaRef.current, content, setContent)}>
+                <IconStrike />
+              </ToolButton>
+              <span className="tb-sep" aria-hidden />
+              <ToolButton label="无序列表" onClick={() => insertAtCursor('- ', textareaRef.current, content, setContent)}>
+                <IconList />
+              </ToolButton>
+              <ToolButton label="有序列表" onClick={() => insertAtCursor('1. ', textareaRef.current, content, setContent)}>
+                <IconListOrdered />
+              </ToolButton>
+              <ToolButton label="引用" onClick={() => insertAtCursor('> ', textareaRef.current, content, setContent)}>
+                <IconQuote />
+              </ToolButton>
+              <ToolButton label="行内代码" onClick={() => insertAtCursor('`', textareaRef.current, content, setContent)}>
+                <IconCode />
+              </ToolButton>
+              <ToolButton label="代码块" onClick={() => insertAtCursor('```', textareaRef.current, content, setContent)}>
+                <IconCodeBlock />
+              </ToolButton>
+              <span className="tb-sep" aria-hidden />
+              <ToolButton label="链接" onClick={() => insertAtCursor('[](https://)', textareaRef.current, content, setContent)}>
+                <IconLink />
+              </ToolButton>
+              <ToolButton
+                label="附件（图片 / PDF / 任意文件）"
                 disabled={uploading}
-                title="添加附件（图片 / PDF / 任意文件）"
+                onClick={() => fileInputRef.current?.click()}
               >
-                {uploading ? '上传中…' : '📎 附件'}
-              </button>
+                {uploading ? <span className="tb-loading" /> : <IconImage />}
+              </ToolButton>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1043,6 +1102,27 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                   e.target.value = '';
                 }}
               />
+              <ToolButton
+                label="从模板新建"
+                onClick={() => setPanel(panel === 'templates' ? null : 'templates')}
+              >
+                <IconTemplate />
+              </ToolButton>
+              <ToolButton
+                label="生成公开只读链接"
+                onClick={() => setPanel(panel === 'share' ? null : 'share')}
+              >
+                <IconShare />
+              </ToolButton>
+              <ToolButton
+                label="AI 写作（润色 / 摘要 / 续写 / 翻译 / 待办）"
+                onClick={() => {
+                  setPanel(panel === 'ai' ? null : 'ai');
+                  setAiError(null);
+                }}
+              >
+                <IconSparkle />
+              </ToolButton>
             </div>
 
             <div className="notes-editor-meta">
@@ -1456,5 +1536,31 @@ function MindmapBranch({ node }: { node: import('@pb/core').MindmapNode }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** 工具栏按钮：只有图标，靠 title/aria-label 说明（和 EdgeEver 一致） */
+function ToolButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="tb-btn"
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+    >
+      {children}
+    </button>
   );
 }

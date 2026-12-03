@@ -1,5 +1,4 @@
 import type { SidebarData } from '@/lib/queries';
-import Link from 'next/link';
 import BrandMark from './BrandMark';
 import CollectionNav from './CollectionNav';
 import NavItem from './NavItem';
@@ -8,7 +7,6 @@ import {
   IconInbox,
   IconLayers,
   IconPen,
-  IconPlus,
   IconSettings,
   IconTag,
   IconTrash,
@@ -35,19 +33,6 @@ export default function Sidebar({ appName, data }: Props) {
         <span className="brand-name" title={appName}>
           {appName}
         </span>
-      </div>
-
-      {/*
-        这里本来有两个 disabled 的占位按钮（「保存」「搜索」），
-        是 Sprint 1/3 的预留位置，一直没接功能 —— 按下去没反应，还和
-        顶栏的搜索框、收件箱的保存框重复。现在只留一个真能用的入口：
-        「新建」跳到收件箱并把保存框聚焦（/inbox#save）。
-      */}
-      <div className="sidebar-actions">
-        <Link className="btn btn-primary sidebar-new" href="/inbox#save">
-          <IconPlus />
-          新建
-        </Link>
       </div>
 
       <div className="sidebar-scroll">

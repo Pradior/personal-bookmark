@@ -1217,3 +1217,77 @@
   font-size: 12px;
   color: var(--fg-subtle);
 }
+
+/* ── 工具栏图标按钮（参考 EdgeEver：只有图标 + tooltip） ── */
+.tb-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  flex: none;
+}
+
+.tb-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.tb-btn.is-on {
+  background: var(--bg-active);
+  color: var(--accent);
+}
+
+.tb-btn.is-danger:hover {
+  color: var(--danger);
+}
+
+.tb-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tb-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 分组之间的细竖线 */
+.tb-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+  flex: none;
+}
+
+.tb-loading {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: tb-spin 0.8s linear infinite;
+}
+
+@keyframes tb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 标题栏那一排图标更紧凑 */
+.notes-editor-actions {
+  gap: 1px;
+}
+
+/* 菜单改成 fixed 定位后不再被滚动容器裁切 */
+.tree-menu {
+  position: fixed;
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+}
