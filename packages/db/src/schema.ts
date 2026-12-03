@@ -555,3 +555,33 @@ export const noteTableRow = pgTable(
   },
   (t) => [index('note_table_row_table_idx').on(t.tableId, t.sort)],
 );
+
+/* ── 画布（白板 / 流程图 / 架构图 / 信息图 / 海报） ─── *
+ *
+ * 五种"画布类"共用一张表，靠 kind 区分：它们的数据都是 Excalidraw 场景，
+ * 差别只在初始模板与默认画布尺寸。分成五张表只会让代码重复四遍。
+ *
+ * 存 Excalidraw 的 { elements, appState } 原始 JSON —— 不自造格式，
+ * 这样导出/迁移都能直接用 Excalidraw 自己的工具。
+ */
+export const canvasKindEnum = pgEnum('canvas_kind', [
+  'whiteboard',
+  'flow',
+  'arch',
+  'chart',
+  'poster',
+]);
+
+export const canvas = pgTable(
+  'canvas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 120 }).notNull(),
+    kind: canvasKindEnum('kind').notNull().default('whiteboard'),
+    /** { elements: [...], appState: {...} } */
+    data: jsonb('data').notNull().default(sql`'{"elements":[],"appState":{}}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('canvas_updated_idx').on(t.updatedAt)],
+);

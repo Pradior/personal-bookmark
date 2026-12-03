@@ -10,6 +10,8 @@ import './mobile.css';
 import './notes.css';
 // 多维表格
 import './tables.css';
+// 画布（Excalidraw）
+import './canvas.css';
 import { env } from '@/lib/env';
 
 /**

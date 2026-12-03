@@ -547,6 +547,20 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
     router.push(`/tables/${table.id}`);
   }
 
+
+  /** 新建一块画布并跳过去（流程图/架构图/信息图/海报/白板） */
+  async function createCanvasAndGo(kind: 'whiteboard' | 'flow' | 'arch' | 'chart' | 'poster') {
+    const res = await fetch('/api/v1/canvases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind }),
+    });
+    if (!res.ok) return;
+    const created = (await res.json()) as { id: string };
+    setMoreOpen(false);
+    router.push(`/canvas/${created.id}`);
+  }
+
   /** 菜单项：只放真能用的，未实现的明确标「待做」 */
   const noteTypes: {
     id: string;
@@ -594,11 +608,46 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
         setMoreOpen(false);
       },
     },
-    { id: 'flow', label: '流程图', icon: '🔀', hint: '还没做', enabled: false },
-    { id: 'arch', label: '架构图', icon: '🧩', hint: '还没做', enabled: false },
-    { id: 'chart', label: '信息图', icon: '🥧', hint: '还没做', enabled: false },
-    { id: 'poster', label: '海报', icon: '🖼', hint: '还没做', enabled: false },
-    { id: 'whiteboard', label: '白板（Excalidraw）', icon: '🎨', hint: '还没做', enabled: false },
+    {
+      id: 'flow',
+      label: '流程图',
+      icon: '🔀',
+      hint: '三个框 + 箭头起步',
+      enabled: true,
+      run: () => void createCanvasAndGo('flow'),
+    },
+    {
+      id: 'arch',
+      label: '架构图',
+      icon: '🧩',
+      hint: '分层：接入 / 服务 / 存储',
+      enabled: true,
+      run: () => void createCanvasAndGo('arch'),
+    },
+    {
+      id: 'chart',
+      label: '信息图',
+      icon: '🥧',
+      hint: '标题 + 三个数据块',
+      enabled: true,
+      run: () => void createCanvasAndGo('chart'),
+    },
+    {
+      id: 'poster',
+      label: '海报',
+      icon: '🖼',
+      hint: '竖版画框，可导出图片',
+      enabled: true,
+      run: () => void createCanvasAndGo('poster'),
+    },
+    {
+      id: 'whiteboard',
+      label: '白板',
+      icon: '🎨',
+      hint: '自由画，支持手绘与图形',
+      enabled: true,
+      run: () => void createCanvasAndGo('whiteboard'),
+    },
   ];
 
   const renderedPreview = useMemo(() => mdToHtml(content), [content]);
