@@ -466,3 +466,26 @@ export const note = pgTable(
     index('note_pinned_idx').on(t.pinned, t.updatedAt),
   ],
 );
+
+/* ── 笔记版本历史 ───────────────────────────────────── *
+ *
+ * 每次正文变化留一版快照。存的是**保存前的那一版**，
+ * 所以历史列表回答的是"我都写过什么"，而不是"我将要写什么"。
+ *
+ * 为什么要节流：正文是逐字输入的，不节流的话每按一次删除键就是一条，
+ * 几百条垃圾既占空间也让界面没法看。节流规则见 lib/noteRevisions.ts。
+ */
+export const noteRevision = pgTable(
+  'note_revision',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    noteId: uuid('note_id')
+      .notNull()
+      .references(() => note.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    contentMd: text('content_md').notNull().default(''),
+    wordCount: integer('word_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('note_revision_note_idx').on(t.noteId, t.createdAt)],
+);

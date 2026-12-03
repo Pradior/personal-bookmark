@@ -9,7 +9,13 @@
  */
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { countMdWords, extractInlineTags, mdExcerpt, mdToHtml, mdToText } from '@pb/core';
-import { getDb, note, notebook } from '@pb/db';
+import { getDb, note, notebook, noteRevision } from '@pb/db';
+import {
+  MAX_REVISIONS,
+  revisionsToPrune,
+  shouldSnapshot,
+  type Snapshot,
+} from './noteRevisions';
 
 export type NotebookRow = {
   id: string;
@@ -284,6 +290,8 @@ export async function updateNote(
 
   if (typeof patch.title === 'string') values.title = patch.title.slice(0, 300);
   if (typeof patch.contentMd === 'string') {
+    // 快照要保存"改之前的版本"，所以先按当前库里的内容拍一版
+    await maybeSnapshot(id, patch.contentMd);
     const d = derive(patch.contentMd);
     values.contentMd = patch.contentMd;
     values.contentHtml = d.contentHtml;
@@ -366,4 +374,139 @@ function dedupeTags(tags: string[]): string[] {
     if (out.length >= 30) break;
   }
   return out;
+}
+
+/* ── 版本历史 ───────────────────────────────────────── */
+
+export type RevisionRow = {
+  id: string;
+  title: string;
+  contentMd: string;
+  wordCount: number;
+  createdAt: string;
+};
+
+/**
+ * 按节流规则给当前内容拍一版快照。
+ *
+ * 注意语义：调用时机是"即将写入新内容"，所以快照存的是**库里的旧内容**，
+ * 而不是传进来的新内容。这样历史列表 = 我写过的每一版。
+ */
+async function maybeSnapshot(noteId: string, nextContent: string): Promise<void> {
+  const db = getDb();
+
+  const [current] = await db
+    .select({
+      title: note.title,
+      contentMd: note.contentMd,
+      wordCount: note.wordCount,
+    })
+    .from(note)
+    .where(eq(note.id, noteId))
+    .limit(1);
+  if (!current) return;
+
+  const [last] = await db
+    .select({ createdAt: noteRevision.createdAt, contentMd: noteRevision.contentMd })
+    .from(noteRevision)
+    .where(eq(noteRevision.noteId, noteId))
+    .orderBy(desc(noteRevision.createdAt))
+    .limit(1);
+
+  const previous: Snapshot = {
+    lastAt: last?.createdAt ?? null,
+    lastContent: last?.contentMd ?? null,
+  };
+
+  // 库里还是空的，没东西可存
+  if (current.contentMd.trim().length === 0) return;
+  if (!shouldSnapshot(previous, nextContent)) return;
+
+  await db.insert(noteRevision).values({
+    noteId,
+    title: current.title,
+    contentMd: current.contentMd,
+    wordCount: current.wordCount,
+  });
+
+  // 超出上限就删最旧的
+  const all = await db
+    .select({ id: noteRevision.id, createdAt: noteRevision.createdAt })
+    .from(noteRevision)
+    .where(eq(noteRevision.noteId, noteId));
+
+  const doomed = revisionsToPrune(all, MAX_REVISIONS);
+  if (doomed.length > 0) {
+    await db.delete(noteRevision).where(inArray(noteRevision.id, doomed));
+  }
+}
+
+export async function listRevisions(noteId: string, limit = MAX_REVISIONS): Promise<RevisionRow[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: noteRevision.id,
+      title: noteRevision.title,
+      contentMd: noteRevision.contentMd,
+      wordCount: noteRevision.wordCount,
+      createdAt: noteRevision.createdAt,
+    })
+    .from(noteRevision)
+    .where(eq(noteRevision.noteId, noteId))
+    .orderBy(desc(noteRevision.createdAt))
+    .limit(limit);
+
+  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+}
+
+/**
+ * 恢复到某一版。
+ *
+ * 恢复前先把**当前**内容拍一版 —— 恢复错了还能再回来。
+ * 这一步是强制的，不看节流规则。
+ */
+export async function restoreRevision(
+  noteId: string,
+  revisionId: string,
+): Promise<NoteDetail | null> {
+  const db = getDb();
+
+  const [rev] = await db
+    .select()
+    .from(noteRevision)
+    .where(and(eq(noteRevision.id, revisionId), eq(noteRevision.noteId, noteId)))
+    .limit(1);
+  if (!rev) return null;
+
+  const [current] = await db
+    .select({ title: note.title, contentMd: note.contentMd, wordCount: note.wordCount })
+    .from(note)
+    .where(eq(note.id, noteId))
+    .limit(1);
+  if (!current) return null;
+
+  // 恢复前先保底
+  if (current.contentMd.trim().length > 0) {
+    await db.insert(noteRevision).values({
+      noteId,
+      title: current.title,
+      contentMd: current.contentMd,
+      wordCount: current.wordCount,
+    });
+  }
+
+  const d = derive(rev.contentMd);
+  await db
+    .update(note)
+    .set({
+      title: rev.title,
+      contentMd: rev.contentMd,
+      contentHtml: d.contentHtml,
+      excerpt: d.excerpt,
+      wordCount: d.wordCount,
+      updatedAt: new Date(),
+    })
+    .where(eq(note.id, noteId));
+
+  return getNote(noteId);
 }

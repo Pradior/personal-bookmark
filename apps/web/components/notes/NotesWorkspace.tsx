@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { mdToHtml } from '@pb/core/markdown';
 import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
+import { describeRevision } from '@/lib/noteRevisions';
 
 /**
  * 笔记本工作区：目录树 · 笔记列表 · 编辑器
@@ -47,6 +48,14 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [preview, setPreview] = useState(false);
   const [search, setSearch] = useState(filter.q);
+
+  /* ── 版本历史 ───────────────────────────────────── */
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisions, setRevisions] = useState<
+    { id: string; title: string; contentMd: string; wordCount: number; createdAt: string }[]
+  >([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -211,6 +220,55 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
     if (!confirm(`删除笔记本「${name}」？里面的笔记会移到上一级，不会被删。`)) return;
     await fetch(`/api/v1/notebooks?id=${id}`, { method: 'DELETE' });
     router.refresh();
+  }
+
+  /** 打开/刷新版本历史 */
+  async function openHistory() {
+    if (!currentId) return;
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    try {
+      // 先把未保存的改动落盘，否则历史里缺最新一版
+      await saveNow();
+      const res = await fetch(`/api/v1/notes/${currentId}/revisions`, { cache: 'no-store' });
+      if (res.ok) {
+        const body = (await res.json()) as { revisions: typeof revisions };
+        setRevisions(body.revisions);
+      }
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  async function restoreRevision(revisionId: string) {
+    if (!currentId || restoring) return;
+    if (!confirm('恢复到这个版本？当前内容会先存一版历史，可以再回来。')) return;
+
+    setRestoring(revisionId);
+    try {
+      const res = await fetch(`/api/v1/notes/${currentId}/revisions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'restore', revisionId }),
+      });
+      if (!res.ok) return;
+
+      const restored = (await res.json()) as NoteDetail;
+      // 直接把内容换掉，不等 router.refresh（否则编辑区会闪一下）
+      setTitle(restored.title);
+      setContent(restored.contentMd);
+      setTags(restored.tags.join(' '));
+      savedSnapshot.current = {
+        title: restored.title,
+        content: restored.contentMd,
+        tags: restored.tags.join(' '),
+      };
+      setSaveState('saved');
+      setHistoryOpen(false);
+      router.refresh();
+    } finally {
+      setRestoring(null);
+    }
   }
 
   /* ── 渲染 ───────────────────────────────────────── */
@@ -462,6 +520,14 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
+                  onClick={() => void openHistory()}
+                  title="版本历史"
+                >
+                  🕘
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
                   onClick={() => void patchNote(selected.id, { pinned: !selected.pinned })}
                   title={selected.pinned ? '取消置顶' : '置顶'}
                 >
@@ -534,6 +600,56 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
                 </select>
               </label>
             </div>
+
+            {historyOpen ? (
+              <div className="notes-history" role="dialog" aria-label="版本历史">
+                <div className="notes-history-head">
+                  <strong>版本历史</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setHistoryOpen(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {historyLoading ? (
+                  <p className="notes-history-empty">读取中…</p>
+                ) : revisions.length === 0 ? (
+                  <p className="notes-history-empty">
+                    还没有历史版本。
+                    <br />
+                    <span className="subtle">
+                      改动间隔超过 2 分钟或改得多，才会存一版。
+                    </span>
+                  </p>
+                ) : (
+                  <ul className="notes-history-list">
+                    {revisions.map((rev) => (
+                      <li key={rev.id} className="notes-history-item">
+                        <div className="notes-history-meta">
+                          <span>{describeRevision(new Date(rev.createdAt))}</span>
+                          <span className="subtle">{rev.wordCount} 字</span>
+                        </div>
+                        <div className="notes-history-title">{rev.title || '（无标题）'}</div>
+                        <div className="notes-history-snippet">
+                          {rev.contentMd.replace(/\s+/g, ' ').slice(0, 90) || '（空）'}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={restoring !== null}
+                          onClick={() => void restoreRevision(rev.id)}
+                        >
+                          {restoring === rev.id ? '恢复中…' : '恢复这一版'}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
 
             {preview ? (
               <div
