@@ -5,7 +5,6 @@ import InstallHint from '@/components/InstallHint';
 import ItemList from '@/components/ItemList';
 import LoadMore from '@/components/LoadMore';
 import ListPage from '@/components/ListPage';
-import SaveBox from '@/components/SaveBox';
 import { IconInbox } from '@/components/icons';
 import { hasProcessing, listItemsPage } from '@/lib/items';
 import { listCollections } from '@/lib/taxonomy';
@@ -42,7 +41,6 @@ export default async function InboxPage({ searchParams }: Props) {
     <ListPage title="收件箱" dbReady={page !== null}>
       <AutoRefresh active={hasProcessing(list)} />
       <InboxKeyboard itemCount={list.length} />
-      <SaveBox />
       <InstallHint />
 
       <div className="filter-tabs" role="tablist" aria-label="按来源筛选">

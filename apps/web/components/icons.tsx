@@ -346,3 +346,26 @@ export function IconSparkle(props: Props) {
     </svg>
   );
 }
+
+/** 画布：画框 + 两个图形 */
+export function IconCanvas(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8" cy="10" r="1.6" />
+      <path d="m4 18 5-5 3 3 3-3 5 5" />
+    </svg>
+  );
+}
+
+/** 表格：网格 */
+export function IconGrid(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M3 15h18" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}

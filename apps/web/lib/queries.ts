@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { eq, sql } from 'drizzle-orm';
-import { collection, getDb, item, tag } from '@pb/db';
+import { collection, getDb, item, note, notebook, tag } from '@pb/db';
 
 export type SidebarCounts = {
   inbox: number;
@@ -17,16 +17,30 @@ export type CollectionNode = {
   count: number;
 };
 
+export type NotebookNavItem = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  count: number;
+  emoji: string | null;
+};
+
 export type SidebarData = {
   counts: SidebarCounts;
   collections: CollectionNode[];
   tags: string[];
+  /** 笔记本树（全局侧栏第二个分组用） */
+  notebooks: NotebookNavItem[];
+  /** 未归入任何笔记本的笔记数 */
+  looseNotes: number;
 };
 
 const EMPTY: SidebarData = {
   counts: { inbox: 0, reading: 0, all: 0, archived: 0, trashed: 0 },
   collections: [],
   tags: [],
+  notebooks: [],
+  looseNotes: 0,
 };
 
 /**
@@ -76,7 +90,32 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
       if (row.collectionId) countMap.set(row.collectionId, Number(row.n));
     }
 
-    const tagRows = await db
+    const notebookRows = await db
+      .select({
+        id: notebook.id,
+        name: notebook.name,
+        parentId: notebook.parentId,
+        emoji: notebook.emoji,
+        sort: notebook.sort,
+      })
+      .from(notebook)
+      .orderBy(notebook.sort, notebook.name);
+
+    const notesPerNotebook = await db
+      .select({ notebookId: note.notebookId, n: sql<number>`count(*)::int` })
+      .from(note)
+      .where(eq(note.archived, false))
+      .groupBy(note.notebookId);
+
+    const notebookCount = new Map<string, number>();
+    let looseNotes = 0;
+    for (const row of notesPerNotebook) {
+      const n = Number(row.n);
+      if (row.notebookId) notebookCount.set(row.notebookId, n);
+      else looseNotes += n;
+    }
+
+    const tags2 = await db
       .select({ name: tag.name })
       .from(tag)
       .orderBy(tag.name)
@@ -90,7 +129,15 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
         parentId: c.parentId,
         count: countMap.get(c.id) ?? 0,
       })),
-      tags: tagRows.map((t) => t.name),
+      tags: tags2.map((t) => t.name),
+      notebooks: notebookRows.map((n) => ({
+        id: n.id,
+        name: n.name,
+        parentId: n.parentId,
+        emoji: n.emoji,
+        count: notebookCount.get(n.id) ?? 0,
+      })),
+      looseNotes,
     };
   } catch (err) {
     console.error('[pb] 侧栏数据加载失败（数据库可能未就绪）', err);

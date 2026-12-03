@@ -706,9 +706,10 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   return (
     <div className="notes-shell">
       {/* ① 目录树 */}
-      <nav className="notes-tree" aria-label="笔记本">
-        {/* 顶部：新建笔记 + 更多类型（对齐 EdgeEver 的布局） */}
-        <div className="tree-top" ref={moreRef}>
+
+      {/* ② 笔记列表 */}
+      <section className="notes-list" aria-label="笔记列表">
+        <div className="notes-create-bar" ref={moreRef}>
           <button
             type="button"
             className="tree-new"
@@ -755,142 +756,6 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
           ) : null}
         </div>
 
-        <button
-          type="button"
-          className={`tree-item${filter.scope !== 'all' || filter.notebookId ? '' : ' is-active'}`}
-          onClick={() => navigate({ scope: null, nb: null })}
-        >
-          <span className="tree-icon">☰</span>
-          <span className="tree-name">全部笔记</span>
-          <span className="tree-count">{notes.length}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`tree-item${filter.scope === 'pinned' ? ' is-active' : ''}`}
-          onClick={() => navigate({ scope: 'pinned', nb: null })}
-        >
-          <span className="tree-icon">📌</span>
-          <span className="tree-name">置顶</span>
-        </button>
-
-        <button
-          type="button"
-          className={`tree-item${filter.scope === 'archived' ? ' is-active' : ''}`}
-          onClick={() => navigate({ scope: 'archived', nb: null })}
-        >
-          <span className="tree-icon">🗄</span>
-          <span className="tree-name">归档</span>
-        </button>
-
-        <div className="tree-section">
-          <span>笔记本</span>
-          <button
-            type="button"
-            className="tree-section-add"
-            onClick={() => setCreating(true)}
-            title="新建笔记本"
-          >
-            +
-          </button>
-        </div>
-
-        {creating ? (
-          <form
-            className="tree-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void createNotebook();
-            }}
-          >
-            <input
-              className="input"
-              autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="笔记本名，回车创建"
-              onBlur={() => setCreating(false)}
-            />
-          </form>
-        ) : null}
-
-        {roots.length === 0 ? (
-          <p className="tree-empty">还没有笔记本</p>
-        ) : (
-          roots.map((nb) => (
-            <div key={nb.id}>
-              <div className={`tree-item${filter.notebookId === nb.id ? ' is-active' : ''}`}>
-                <button
-                  type="button"
-                  className="tree-toggle"
-                  onClick={() => setCollapsed((c) => ({ ...c, [nb.id]: !c[nb.id] }))}
-                  aria-label={collapsed[nb.id] ? '展开' : '收起'}
-                >
-                  {childrenOf(nb.id).length > 0 ? (collapsed[nb.id] ? '▸' : '▾') : ' '}
-                </button>
-                <button
-                  type="button"
-                  className="tree-main"
-                  onClick={() => navigate({ nb: nb.id, scope: null })}
-                  onDoubleClick={() => {
-                    setRenaming(nb.id);
-                    setRenameValue(nb.name);
-                  }}
-                  title="双击改名"
-                >
-                  <span className="tree-icon">📓</span>
-                  <span className="tree-name">{nb.name}</span>
-                  <span className="tree-count">{nb.noteCount}</span>
-                </button>
-                <button
-                  type="button"
-                  className="tree-del"
-                  title="删除笔记本（笔记会移到上一级）"
-                  onClick={() => void deleteNotebook(nb.id, nb.name)}
-                >
-                  ×
-                </button>
-              </div>
-
-              {renaming === nb.id ? (
-                <form
-                  className="tree-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void renameNotebook(nb.id);
-                  }}
-                >
-                  <input
-                    className="input"
-                    autoFocus
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onBlur={() => setRenaming(null)}
-                  />
-                </form>
-              ) : null}
-
-              {collapsed[nb.id]
-                ? null
-                : childrenOf(nb.id).map((child) => (
-                    <button
-                      key={child.id}
-                      type="button"
-                      className={`tree-item is-child${filter.notebookId === child.id ? ' is-active' : ''}`}
-                      onClick={() => navigate({ nb: child.id, scope: null })}
-                    >
-                      <span className="tree-icon">📄</span>
-                      <span className="tree-name">{child.name}</span>
-                      <span className="tree-count">{child.noteCount}</span>
-                    </button>
-                  ))}
-            </div>
-          ))
-        )}
-      </nav>
-
-      {/* ② 笔记列表 */}
-      <section className="notes-list" aria-label="笔记列表">
         <div className="notes-list-head">
           <form
             className="notes-search"

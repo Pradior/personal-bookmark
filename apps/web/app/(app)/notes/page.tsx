@@ -25,15 +25,17 @@ export default async function NotesPage({ searchParams }: Props) {
 
   const scope =
     params.scope === 'pinned' || params.scope === 'archived' ? params.scope : 'all';
-  const notebookId = params.nb ?? null;
+  // nb=none 表示「未分类」；其它值当 UUID 用
+  const onlyUnfiled = params.nb === 'none';
+  const notebookId = onlyUnfiled ? null : (params.nb ?? null);
   const q = (params.q ?? '').slice(0, 120);
   const tag = params.tag ?? null;
 
   const notebooks = await listNotebooks().catch(() => []);
 
   const notes = await listNotes({
-    // 指定了笔记本就按笔记本查，否则按 scope（全部/置顶/归档）
-    scope: notebookId ? 'notebook' : scope,
+    // 指定了笔记本（或「未分类」）就按笔记本查，否则按 scope（全部/置顶/归档）
+    scope: notebookId || onlyUnfiled ? 'notebook' : scope,
     notebookId,
     search: q,
     tag,

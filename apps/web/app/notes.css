@@ -8,7 +8,8 @@
 .notes-shell {
   grid-column: 2 / -1;
   display: grid;
-  grid-template-columns: 200px 300px minmax(0, 1fr);
+  /* 笔记本树已挪到全局侧栏，这里只剩「列表 | 编辑器」两栏 */
+  grid-template-columns: 320px minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -19,7 +20,7 @@
 
 @media (max-width: 1279px) {
   .notes-shell {
-    grid-template-columns: 180px 260px minmax(0, 1fr);
+    grid-template-columns: 280px minmax(0, 1fr);
   }
 }
 
@@ -31,10 +32,6 @@
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
     overflow-y: auto;
-  }
-
-  .notes-tree {
-    display: none;
   }
 }
 
@@ -1290,4 +1287,22 @@
   position: fixed;
   max-height: min(70vh, 420px);
   overflow-y: auto;
+}
+
+/* ── 新建栏（原目录树顶部那两个按钮，随树一起搬到列表栏） ── */
+.notes-create-bar {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding: var(--space-3) var(--space-2) 0;
+}
+
+.notes-create-bar .tree-new {
+  height: 32px;
+  font-size: 12.5px;
+}
+
+.notes-create-bar .tree-more {
+  height: 32px;
+  font-size: 12px;
 }

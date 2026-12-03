@@ -2199,3 +2199,209 @@ button {
   font-size: 11px;
   line-height: 16px;
 }
+
+/* ── 品牌：放大（用户要求 logo 与名字更醒目） ───────── */
+.brand.is-large {
+  gap: 10px;
+  padding: var(--space-3) var(--space-2) var(--space-4);
+}
+
+.brand.is-large .brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* brand-mark-img 是 26px，这里放大到 34px */
+.brand.is-large img,
+.brand.is-large .brand-mark-img {
+  width: 34px;
+  height: 34px;
+}
+
+/* ── 侧栏两个大类 ──────────────────────────────────── */
+.nav-group + .nav-group {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.nav-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px var(--space-2) 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--fg-subtle);
+}
+
+.nav-notebooks {
+  margin-top: 2px;
+}
+
+.nb-emoji {
+  flex: none;
+  width: 16px;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.nb-emoji.is-child {
+  padding-left: 10px;
+}
+
+.nav-hint {
+  padding: 2px var(--space-2);
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+/* ── 新增链接弹窗 ──────────────────────────────────── */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 20, 24, 0.42);
+  backdrop-filter: blur(2px);
+}
+
+.modal {
+  width: min(520px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.modal-close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.modal-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.7;
+  resize: vertical;
+  outline: none;
+}
+
+.modal-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.modal-hint {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--fg-subtle);
+}
+
+.modal-rows {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.modal-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  font-size: 11.5px;
+}
+
+.modal-row-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+
+.modal-row-state {
+  flex: none;
+  color: var(--fg-subtle);
+}
+
+.modal-row.is-ok .modal-row-state {
+  color: var(--accent);
+}
+
+.modal-row.is-dup .modal-row-state {
+  color: var(--fg-subtle);
+}
+
+.modal-row.is-fail .modal-row-state {
+  color: var(--danger);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.modal-submit {
+  min-width: 132px;
+}
+
+@media (max-width: 640px) {
+  .modal {
+    padding: 14px 14px 12px;
+  }
+
+  .modal-actions .btn {
+    flex: 1;
+    justify-content: center;
+  }
+}
