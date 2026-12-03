@@ -64,6 +64,13 @@
       "when": 1796260016583,
       "tag": "0008_cold_bloodaxe",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796260335176,
+      "tag": "0009_striped_phalanx",
+      "breakpoints": true
     }
   ]
 }

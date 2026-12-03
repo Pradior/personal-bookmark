@@ -49,7 +49,14 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
   const [preview, setPreview] = useState(false);
   const [search, setSearch] = useState(filter.q);
 
-  /* ── 版本历史 ───────────────────────────────────── */
+  /* ── 附件 ───────────────────────────────────────── */
+  const [attachments, setAttachments] = useState<
+    { assetId: string; name: string; mime: string; bytes: number; kind: string }[]
+  >([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [historyOpen, setHistoryOpen] = useState(false);
   const [revisions, setRevisions] = useState<
     { id: string; title: string; contentMd: string; wordCount: number; createdAt: string }[]
@@ -76,6 +83,24 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
     setSaveState('idle');
     setPreview(false);
   }, [selected?.id, selected?.title, selected?.contentMd, selected?.tags]);
+
+  // 附件列表跟着当前笔记走
+  useEffect(() => {
+    if (!currentId) {
+      setAttachments([]);
+      return;
+    }
+    let alive = true;
+    void fetch(`/api/v1/notes/${currentId}/attachments`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body: { attachments?: typeof attachments } | null) => {
+        if (alive && body?.attachments) setAttachments(body.attachments);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [currentId]);
 
   const navigate = useCallback(
     (patch: Record<string, string | null>) => {
@@ -271,8 +296,67 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
     }
   }
 
-  /* ── 渲染 ───────────────────────────────────────── */
+  /** 上传文件并插入 Markdown 片段 */
+  async function uploadFiles(files: FileList | File[]) {
+    if (!currentId) return;
+    const list = Array.from(files);
+    if (list.length === 0) return;
 
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const form = new FormData();
+      for (const file of list) form.append('file', file);
+
+      const res = await fetch(`/api/v1/notes/${currentId}/attachments`, {
+        method: 'POST',
+        body: form,
+      });
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setUploadError(body?.error?.message ?? `上传失败（HTTP ${res.status}）`);
+        return;
+      }
+
+      const body = (await res.json()) as {
+        saved: { attachment: { assetId: string; name: string; mime: string; bytes: number; kind: string }; markdown: string }[];
+      };
+
+      // 插入到光标处；没有光标就追加到末尾
+      const snippets = body.saved.map((s) => s.markdown).join('\n');
+      const el = textareaRef.current;
+      if (el) {
+        const start = el.selectionStart;
+        const next = `${content.slice(0, start)}${snippets}\n${content.slice(start)}`;
+        setContent(next);
+        requestAnimationFrame(() => {
+          el.focus();
+          const caret = start + snippets.length + 1;
+          el.setSelectionRange(caret, caret);
+        });
+      } else {
+        setContent(`${content}${snippets}\n`);
+      }
+
+      setAttachments((prev) => [...body.saved.map((s) => s.attachment), ...prev]);
+    } catch {
+      setUploadError('上传失败，请重试');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removeAttachment(assetId: string) {
+    if (!currentId) return;
+    if (!confirm('删除这个附件？正文里的引用会变成裂图。')) return;
+    await fetch(`/api/v1/notes/${currentId}/attachments?assetId=${assetId}`, { method: 'DELETE' });
+    setAttachments((prev) => prev.filter((a) => a.assetId !== assetId));
+  }
+
+  /* ── 渲染 ───────────────────────────────────────── */
   const roots = notebooks.filter((n) => n.parentId === null);
   const childrenOf = (id: string) => notebooks.filter((n) => n.parentId === id);
   const renderedPreview = useMemo(() => mdToHtml(content), [content]);
@@ -572,6 +656,25 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
                   {label}
                 </button>
               ))}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                title="添加附件（图片 / PDF / 任意文件）"
+              >
+                {uploading ? '上传中…' : '📎 附件'}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  if (e.target.files) void uploadFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
             </div>
 
             <div className="notes-editor-meta">
@@ -600,6 +703,31 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
                 </select>
               </label>
             </div>
+
+            {uploadError ? (
+              <p className="form-error" role="alert" style={{ padding: '0 16px' }}>
+                {uploadError}
+              </p>
+            ) : null}
+
+            {attachments.length > 0 ? (
+              <div className="notes-attachments">
+                <span className="notes-attachments-label">附件 {attachments.length}</span>
+                {attachments.map((att) => (
+                  <span key={att.assetId} className="notes-attachment" title={att.name}>
+                    <span className="notes-attachment-name">{att.name}</span>
+                    <button
+                      type="button"
+                      className="notes-attachment-del"
+                      onClick={() => void removeAttachment(att.assetId)}
+                      aria-label={`删除附件 ${att.name}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
 
             {historyOpen ? (
               <div className="notes-history" role="dialog" aria-label="版本历史">
@@ -663,9 +791,28 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
                 className="notes-textarea"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder={'开始写…\n\n# 标题\n- 列表\n**粗体**'}
+                placeholder={'开始写…\n\n# 标题\n- 列表\n**粗体**\n\n图片可以直接粘贴或拖进来'}
                 spellCheck={false}
                 aria-label="笔记正文"
+                onPaste={(e) => {
+                  // 截图直接粘贴：有文件就上传，不拦普通文本
+                  const files = Array.from(e.clipboardData.files);
+                  if (files.length > 0) {
+                    e.preventDefault();
+                    void uploadFiles(files);
+                  }
+                }}
+                onDrop={(e) => {
+                  const files = Array.from(e.dataTransfer.files);
+                  if (files.length > 0) {
+                    e.preventDefault();
+                    void uploadFiles(files);
+                  }
+                }}
+                onDragOver={(e) => {
+                  // 不 preventDefault 的话浏览器会直接打开文件
+                  if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+                }}
               />
             )}
           </>

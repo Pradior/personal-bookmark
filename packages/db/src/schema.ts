@@ -84,6 +84,8 @@ export const assetKindEnum = pgEnum('asset_kind', [
   'video',
   'audio',
   'cover',
+  /** 笔记附件：除图片外的任意文件（zip、docx、txt…） */
+  'file',
 ]);
 
 /** 只有两档：原图不落盘（ADR-013） */
@@ -206,7 +208,11 @@ export const asset = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     itemId: uuid('item_id').references(() => item.id, { onDelete: 'cascade' }),
+    /** 笔记附件；与 itemId 互斥（一个是抓来的，一个是自己传的） */
+    noteId: uuid('note_id').references(() => note.id, { onDelete: 'cascade' }),
     kind: assetKindEnum('kind').notNull().default('image'),
+    /** 用户上传时的原始文件名（展示与导出用；不参与磁盘路径） */
+    fileName: varchar('file_name', { length: 200 }),
 
     /** 源文件字节的哈希：下载瞬间算出，用于去重与缓存键；文件本身不留 */
     sha256: varchar('sha256', { length: 64 }).notNull(),

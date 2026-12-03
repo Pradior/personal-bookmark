@@ -12,7 +12,8 @@
     "check:accent": "node ../../node_modules/tsx/dist/cli.mjs ./test/accent.check.mts",
     "check:export": "node ../../node_modules/tsx/dist/cli.mjs ./test/export-md.check.mts",
     "check:progress": "node ../../node_modules/tsx/dist/cli.mjs ./test/reading-progress.check.mts",
-    "check:revisions": "node ../../node_modules/tsx/dist/cli.mjs ./test/revisions.check.mts"
+    "check:revisions": "node ../../node_modules/tsx/dist/cli.mjs ./test/revisions.check.mts",
+    "check:attachments": "node ../../node_modules/tsx/dist/cli.mjs ./test/attachments.check.mts"
   },
   "dependencies": {
     "@pb/contract": "workspace:*",
