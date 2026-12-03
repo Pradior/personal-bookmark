@@ -950,3 +950,270 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ── 笔记本侧栏（对齐 EdgeEver 式样） ──────────────── *
+ * 顶部：绿色主按钮「+ 新建笔记」+「更多类型」下拉
+ * 下方：全部笔记 / 置顶 / 归档 / 笔记本树（图标 + 计数）
+ */
+.tree-top {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding: 8px 8px 10px;
+}
+
+.tree-new {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tree-new:hover {
+  filter: brightness(1.06);
+}
+
+.tree-new-plus {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tree-more {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tree-more:hover,
+.tree-more.is-open {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+.tree-more-caret {
+  font-size: 9px;
+  color: var(--fg-subtle);
+}
+
+/* 下拉菜单 */
+.tree-menu {
+  position: absolute;
+  top: calc(100% - 2px);
+  right: 4px;
+  z-index: 40;
+  min-width: 208px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+}
+
+.tree-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tree-menu-item:hover:not(.is-disabled) {
+  background: var(--bg-hover);
+}
+
+.tree-menu-item.is-disabled {
+  color: var(--fg-subtle);
+  cursor: not-allowed;
+}
+
+.tree-menu-icon {
+  width: 18px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.tree-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-menu-tag {
+  flex: none;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  color: var(--fg-subtle);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+/* 树行 */
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tree-item:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.tree-item.is-active {
+  background: var(--bg-active);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tree-item.is-child {
+  padding-left: 30px;
+}
+
+.tree-icon {
+  flex: none;
+  width: 16px;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--fg-subtle);
+}
+
+.tree-toggle {
+  flex: none;
+  width: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.tree-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tree-del {
+  flex: none;
+  width: 18px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tree-item:hover .tree-del {
+  opacity: 1;
+}
+
+.tree-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 4px;
+  font-size: 11px;
+  color: var(--fg-subtle);
+}
+
+.tree-section-add {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tree-section-add:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+.tree-form {
+  padding: 4px 8px;
+}
+
+.tree-form .input {
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.tree-empty {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--fg-subtle);
+}

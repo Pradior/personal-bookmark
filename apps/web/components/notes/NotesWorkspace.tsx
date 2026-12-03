@@ -512,18 +512,178 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   /* ── 渲染 ───────────────────────────────────────── */
   const roots = notebooks.filter((n) => n.parentId === null);
   const childrenOf = (id: string) => notebooks.filter((n) => n.parentId === id);
+
+  /* ── 新建菜单（对齐 EdgeEver 的「更多类型」） ─────── */
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  // 点外面或按 Esc 关掉下拉
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
+
+  /** 新建一张多维表格并跳过去 */
+  async function createTableAndGo() {
+    const res = await fetch('/api/v1/tables', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: '未命名表格' }),
+    });
+    if (!res.ok) return;
+    const table = (await res.json()) as { id: string };
+    setMoreOpen(false);
+    router.push(`/tables/${table.id}`);
+  }
+
+  /** 菜单项：只放真能用的，未实现的明确标「待做」 */
+  const noteTypes: {
+    id: string;
+    label: string;
+    icon: string;
+    hint: string;
+    enabled: boolean;
+    run?: () => void;
+  }[] = [
+    {
+      id: 'note',
+      label: '普通笔记',
+      icon: '📄',
+      hint: '空白笔记',
+      enabled: true,
+      run: () => void createNote(filter.notebookId ?? null),
+    },
+    {
+      id: 'mindmap',
+      label: '思维导图',
+      icon: '🧠',
+      hint: selected ? '用当前笔记的标题生成（只读）' : '先选一条笔记',
+      enabled: Boolean(selected),
+      run: () => {
+        setMindmapOpen(true);
+        setMoreOpen(false);
+      },
+    },
+    {
+      id: 'table',
+      label: '多维表格',
+      icon: '📊',
+      hint: '新建一张表：书单、待购、任务都行',
+      enabled: true,
+      run: () => void createTableAndGo(),
+    },
+    {
+      id: 'template',
+      label: '从模板新建笔记',
+      icon: '📋',
+      hint: '会议纪要 / 读书 / 周报 / 复盘…',
+      enabled: true,
+      run: () => {
+        setPanel('templates');
+        setMoreOpen(false);
+      },
+    },
+    { id: 'flow', label: '流程图', icon: '🔀', hint: '还没做', enabled: false },
+    { id: 'arch', label: '架构图', icon: '🧩', hint: '还没做', enabled: false },
+    { id: 'chart', label: '信息图', icon: '🥧', hint: '还没做', enabled: false },
+    { id: 'poster', label: '海报', icon: '🖼', hint: '还没做', enabled: false },
+    { id: 'whiteboard', label: '白板（Excalidraw）', icon: '🎨', hint: '还没做', enabled: false },
+  ];
+
   const renderedPreview = useMemo(() => mdToHtml(content), [content]);
 
   return (
     <div className="notes-shell">
       {/* ① 目录树 */}
       <nav className="notes-tree" aria-label="笔记本">
-        <div className="notes-tree-head">
+        {/* 顶部：新建笔记 + 更多类型（对齐 EdgeEver 的布局） */}
+        <div className="tree-top" ref={moreRef}>
+          <button
+            type="button"
+            className="tree-new"
+            onClick={() => void createNote(filter.notebookId ?? null)}
+            title="新建一条笔记"
+          >
+            <span className="tree-new-plus">+</span>
+            新建笔记
+          </button>
+          <button
+            type="button"
+            className={`tree-more${moreOpen ? ' is-open' : ''}`}
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+          >
+            更多类型
+            <span className="tree-more-caret">{moreOpen ? '▴' : '▾'}</span>
+          </button>
+
+          {moreOpen ? (
+            <ul className="tree-menu" role="menu">
+              {noteTypes.map((type) => (
+                <li key={type.id}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`tree-menu-item${type.enabled ? '' : ' is-disabled'}`}
+                    disabled={!type.enabled}
+                    onClick={() => type.run?.()}
+                    title={type.hint}
+                  >
+                    <span className="tree-menu-icon">{type.icon}</span>
+                    <span className="tree-menu-label">{type.label}</span>
+                    {type.enabled ? null : <span className="tree-menu-tag">待做</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          className={`tree-item${filter.scope !== 'all' || filter.notebookId ? '' : ' is-active'}`}
+          onClick={() => navigate({ scope: null, nb: null })}
+        >
+          <span className="tree-icon">☰</span>
+          <span className="tree-name">全部笔记</span>
+          <span className="tree-count">{notes.length}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`tree-item${filter.scope === 'pinned' ? ' is-active' : ''}`}
+          onClick={() => navigate({ scope: 'pinned', nb: null })}
+        >
+          <span className="tree-icon">📌</span>
+          <span className="tree-name">置顶</span>
+        </button>
+
+        <button
+          type="button"
+          className={`tree-item${filter.scope === 'archived' ? ' is-active' : ''}`}
+          onClick={() => navigate({ scope: 'archived', nb: null })}
+        >
+          <span className="tree-icon">🗄</span>
+          <span className="tree-name">归档</span>
+        </button>
+
+        <div className="tree-section">
           <span>笔记本</span>
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setCreating((v) => !v)}
+            className="tree-section-add"
+            onClick={() => setCreating(true)}
             title="新建笔记本"
           >
             +
@@ -532,7 +692,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
 
         {creating ? (
           <form
-            className="notes-tree-form"
+            className="tree-form"
             onSubmit={(e) => {
               e.preventDefault();
               void createNotebook();
@@ -549,47 +709,15 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
           </form>
         ) : null}
 
-        <button
-          type="button"
-          className={`notes-tree-item${filter.scope !== 'all' ? '' : ' is-active'}`}
-          onClick={() => navigate({ scope: null, nb: null })}
-        >
-          <span className="notes-tree-emoji">📚</span>
-          <span className="notes-tree-name">全部笔记</span>
-          <span className="notes-tree-count">{notes.length}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`notes-tree-item${filter.scope === 'pinned' ? ' is-active' : ''}`}
-          onClick={() => navigate({ scope: 'pinned', nb: null })}
-        >
-          <span className="notes-tree-emoji">📌</span>
-          <span className="notes-tree-name">置顶</span>
-        </button>
-
-        <button
-          type="button"
-          className={`notes-tree-item${filter.scope === 'archived' ? ' is-active' : ''}`}
-          onClick={() => navigate({ scope: 'archived', nb: null })}
-        >
-          <span className="notes-tree-emoji">🗄</span>
-          <span className="notes-tree-name">归档</span>
-        </button>
-
-        <div className="notes-tree-divider" />
-
         {roots.length === 0 ? (
-          <p className="notes-tree-empty">还没有笔记本</p>
+          <p className="tree-empty">还没有笔记本</p>
         ) : (
           roots.map((nb) => (
             <div key={nb.id}>
-              <div
-                className={`notes-tree-item${filter.notebookId === nb.id ? ' is-active' : ''}`}
-              >
+              <div className={`tree-item${filter.notebookId === nb.id ? ' is-active' : ''}`}>
                 <button
                   type="button"
-                  className="notes-tree-toggle"
+                  className="tree-toggle"
                   onClick={() => setCollapsed((c) => ({ ...c, [nb.id]: !c[nb.id] }))}
                   aria-label={collapsed[nb.id] ? '展开' : '收起'}
                 >
@@ -597,7 +725,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                 </button>
                 <button
                   type="button"
-                  className="notes-tree-main"
+                  className="tree-main"
                   onClick={() => navigate({ nb: nb.id, scope: null })}
                   onDoubleClick={() => {
                     setRenaming(nb.id);
@@ -605,13 +733,13 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                   }}
                   title="双击改名"
                 >
-                  <span className="notes-tree-emoji">{nb.emoji ?? '📓'}</span>
-                  <span className="notes-tree-name">{nb.name}</span>
-                  <span className="notes-tree-count">{nb.noteCount}</span>
+                  <span className="tree-icon">📓</span>
+                  <span className="tree-name">{nb.name}</span>
+                  <span className="tree-count">{nb.noteCount}</span>
                 </button>
                 <button
                   type="button"
-                  className="notes-tree-del"
+                  className="tree-del"
                   title="删除笔记本（笔记会移到上一级）"
                   onClick={() => void deleteNotebook(nb.id, nb.name)}
                 >
@@ -621,7 +749,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
 
               {renaming === nb.id ? (
                 <form
-                  className="notes-tree-form"
+                  className="tree-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void renameNotebook(nb.id);
@@ -643,12 +771,12 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                     <button
                       key={child.id}
                       type="button"
-                      className={`notes-tree-item is-child${filter.notebookId === child.id ? ' is-active' : ''}`}
+                      className={`tree-item is-child${filter.notebookId === child.id ? ' is-active' : ''}`}
                       onClick={() => navigate({ nb: child.id, scope: null })}
                     >
-                      <span className="notes-tree-emoji">{child.emoji ?? '📄'}</span>
-                      <span className="notes-tree-name">{child.name}</span>
-                      <span className="notes-tree-count">{child.noteCount}</span>
+                      <span className="tree-icon">📄</span>
+                      <span className="tree-name">{child.name}</span>
+                      <span className="tree-count">{child.noteCount}</span>
                     </button>
                   ))}
             </div>
