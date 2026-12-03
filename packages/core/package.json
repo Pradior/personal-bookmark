@@ -11,7 +11,8 @@
     "./highlight": "./src/highlight.ts",
     "./classify": "./src/classify.ts",
     "./wecomCrypto": "./src/wecomCrypto.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown.ts",
+    "./outline": "./src/outline.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -27,7 +28,8 @@
     "check:highlight": "tsx ./test/highlight.check.ts",
     "check:quick": "tsx ./test/quick-input.check.ts",
     "check:wecom": "tsx ./test/wecom.check.ts",
-    "check:markdown": "tsx ./test/markdown.check.ts"
+    "check:markdown": "tsx ./test/markdown.check.ts",
+    "check:outline": "tsx ./test/outline.check.ts"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

@@ -10,6 +10,7 @@
  * 分割线、链接、图片、自动换行。
  * 不支持：表格、脚注、嵌套列表、HTML 内联 —— 见 docs/notebook.md 的差异表。
  */
+import { slugify, uniqueSlug } from './slug';
 
 function escapeHtml(input: string): string {
   return input
@@ -92,6 +93,8 @@ export function mdToHtml(md: string): string {
 
   const lines = src.split('\n');
   const out: string[] = [];
+  /** 标题锚点去重：同名标题不能都指向第一个 */
+  const usedSlugs = new Set<string>();
 
   // 列表状态：连续的行要合进同一个 <ul>/<ol>
   let listType: 'ul' | 'ol' | null = null;
@@ -149,12 +152,14 @@ export function mdToHtml(md: string): string {
       continue;
     }
 
-    // 标题
+    // 标题（带 id：章节导航点一下就能跳过去）
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       closeBlocks();
       const level = heading[1]?.length ?? 1;
-      out.push(`<h${level}>${inline(heading[2] ?? '')}</h${level}>`);
+      const text = (heading[2] ?? '').replace(/\s*#+\s*$/, '').trim();
+      const id = uniqueSlug(slugify(text), usedSlugs);
+      out.push(`<h${level} id="${id}">${inline(text)}</h${level}>`);
       continue;
     }
 

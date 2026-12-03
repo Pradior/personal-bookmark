@@ -495,3 +495,24 @@ export const noteRevision = pgTable(
   },
   (t) => [index('note_revision_note_idx').on(t.noteId, t.createdAt)],
 );
+
+/* ── 笔记的公开分享（短链） ─────────────────────────── *
+ *
+ * 一条笔记最多一个分享链接。token 是随机串，删掉就等于取消公开。
+ * 只读页面在 /s/<token>，不经过登录（middleware 放行），
+ * 但**必须 noindex**：否则搜索引擎会把私人笔记爬走。
+ */
+export const noteShare = pgTable(
+  'note_share',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    noteId: uuid('note_id')
+      .notNull()
+      .references(() => note.id, { onDelete: 'cascade' }),
+    /** 短链 token（22 字符 base62，够随机） */
+    token: varchar('token', { length: 32 }).notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('note_share_note_idx').on(t.noteId), uniqueIndex('note_share_token_idx').on(t.token)],
+);

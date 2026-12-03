@@ -583,3 +583,212 @@
 .notes-editor:focus-within .notes-textarea {
   outline: none;
 }
+/* ── 目录 / 模板 / 分享 / 导图（右侧面板共用 .notes-history 外壳） ─── */
+.btn.is-on {
+  background: var(--bg-active);
+  color: var(--accent);
+}
+
+.notes-toc {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.notes-toc button {
+  display: block;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-toc button:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.notes-templates {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notes-templates button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--fg);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-templates button:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+
+.notes-share {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notes-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── 思维导图 ──────────────────────────────────────── */
+.notes-mindmap {
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-elev);
+}
+
+.notes-mindmap-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 40px;
+}
+
+.mm-node {
+  position: relative;
+  padding-left: 14px;
+}
+
+.mm-children {
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px dashed var(--border-strong);
+}
+
+.mm-label {
+  display: inline-block;
+  margin: 3px 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.mm-d1 {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.mm-d2 {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ── 公开分享页（/s/<token>） ───────────────────────── */
+.share-page {
+  min-height: 100vh;
+  padding: 48px 16px 80px;
+  background: var(--bg);
+}
+
+.share-card {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 36px 32px 28px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-card);
+}
+
+.share-head h1 {
+  margin: 0 0 6px;
+  font-size: 25px;
+  line-height: 1.35;
+}
+
+.share-head p {
+  margin: 0 0 20px;
+  font-size: 12px;
+}
+
+.share-body {
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+.share-body h1,
+.share-body h2,
+.share-body h3 {
+  line-height: 1.4;
+  margin: 1.4em 0 0.5em;
+}
+
+.share-body img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.share-body pre {
+  overflow-x: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-sunken);
+}
+
+.share-body blockquote {
+  margin: 1em 0;
+  padding: 0.2em 0.9em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-muted);
+}
+
+.share-foot {
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+}
+
+@media (max-width: 640px) {
+  .share-card {
+    padding: 24px 18px 20px;
+  }
+
+  .share-head h1 {
+    font-size: 21px;
+  }
+}

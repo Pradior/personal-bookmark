@@ -46,6 +46,8 @@ export function middleware(req: NextRequest): NextResponse {
 
   if (
     pathname === '/login' ||
+    // 公开分享的笔记：靠 URL 里的随机 token 授权，不需要登录
+    pathname.startsWith('/s/') ||
     pathname.startsWith('/api/v1/auth/login') ||
     pathname.startsWith('/api/v1/health') ||
     pathname.startsWith('/_next') ||

@@ -42,9 +42,10 @@ function eq(label: string, actual: unknown, expected: unknown): void {
 
 console.log('\n[标题]');
 {
-  eq('h1', mdToHtml('# 标题'), '<h1>标题</h1>');
-  eq('h3', mdToHtml('### 小节'), '<h3>小节</h3>');
-  ok('h6', mdToHtml('###### 六级').startsWith('<h6>'));
+  // 标题带 id（章节导航靠它跳转），id 由 slugify 生成
+  eq('h1', mdToHtml('# 标题'), '<h1 id="标题">标题</h1>');
+  eq('h3', mdToHtml('### 小节'), '<h3 id="小节">小节</h3>');
+  ok('h6', /^<h6 id="[^"]+">六级<\/h6>$/.test(mdToHtml('###### 六级')));
 }
 
 console.log('\n[行内样式]');

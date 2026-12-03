@@ -78,6 +78,16 @@ export {
   extractInlineTags,
 } from './markdown';
 
+export {
+  outlineOf,
+  mdToMindmap,
+  countMindmapNodes,
+  type OutlineItem,
+  type MindmapNode,
+} from './outline';
+
+export { slugify, uniqueSlug } from './slug';
+
 // 纯逻辑，不含 sharp —— web 可以安全引用
 export {
   DEFAULT_RENDER,

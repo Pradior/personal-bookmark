@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { mdToHtml } from '@pb/core/markdown';
+import { mdToMindmap, outlineOf } from '@pb/core/outline';
+import { NOTE_TEMPLATES } from '@/lib/noteTemplates';
 import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
 import { describeRevision } from '@/lib/noteRevisions';
 
@@ -57,7 +59,8 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [historyOpen, setHistoryOpen] = useState(false);
+  /** 右侧面板：历史 / 目录 / 分享 / 模板，同一时间只开一个 */
+  const [panel, setPanel] = useState<'history' | 'toc' | 'share' | 'templates' | null>(null);
   const [revisions, setRevisions] = useState<
     { id: string; title: string; contentMd: string; wordCount: number; createdAt: string }[]
   >([]);
@@ -250,7 +253,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
   /** 打开/刷新版本历史 */
   async function openHistory() {
     if (!currentId) return;
-    setHistoryOpen(true);
+    setPanel('history');
     setHistoryLoading(true);
     try {
       // 先把未保存的改动落盘，否则历史里缺最新一版
@@ -289,7 +292,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
         tags: restored.tags.join(' '),
       };
       setSaveState('saved');
-      setHistoryOpen(false);
+      setPanel(null);
       router.refresh();
     } finally {
       setRestoring(null);
@@ -356,6 +359,87 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
     setAttachments((prev) => prev.filter((a) => a.assetId !== assetId));
   }
 
+  /* ── 目录 / 导图 / 分享 / 模板 ─────────────────── */
+  const [mindmapOpen, setMindmapOpen] = useState(false);
+  const [share, setShare] = useState<{ enabled: boolean; url: string | null }>({
+    enabled: false,
+    url: null,
+  });
+  const [shareBusy, setShareBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const outline = useMemo(() => outlineOf(content), [content]);
+  const mindmap = useMemo(() => mdToMindmap(content, title || '笔记'), [content, title]);
+
+  /** 点目录：预览态滚到锚点，编辑态把光标移到那一行 */
+  function jumpTo(item: { id: string; line: number }) {
+    if (preview) {
+      const el = document.getElementById(item.id);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const el = textareaRef.current;
+    if (!el) return;
+    const offset = content.split('\n').slice(0, item.line).join('\n').length;
+    el.focus();
+    el.setSelectionRange(offset, offset);
+  }
+
+  /** 打开/关闭公开链接 */
+  async function toggleShare() {
+    if (!currentId || shareBusy) return;
+    setShareBusy(true);
+    try {
+      const next = !share.enabled;
+      const res = await fetch(`/api/v1/notes/${currentId}/share`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { enabled: boolean; url: string | null };
+        setShare(body);
+      }
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function copyShareUrl() {
+    if (!share.url) return;
+    try {
+      await navigator.clipboard.writeText(share.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // 剪贴板被拒（非 https）时选中让用户自己复制
+      window.prompt('复制这个链接：', share.url);
+    }
+  }
+
+  /** 从模板新建笔记 */
+  async function createFromTemplate(templateId: string) {
+    const template = NOTE_TEMPLATES.find((t) => t.id === templateId);
+    if (!template) return;
+    await saveNow();
+
+    const res = await fetch('/api/v1/notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        notebookId: filter.notebookId,
+        title: template.name,
+        contentMd: template.content,
+        tags: template.tags,
+      }),
+    });
+    if (!res.ok) return;
+
+    const created = (await res.json()) as NoteDetail;
+    setPanel(null);
+    router.push(`/notes?note=${created.id}`);
+    router.refresh();
+  }
   /* ── 渲染 ───────────────────────────────────────── */
   const roots = notebooks.filter((n) => n.parentId === null);
   const childrenOf = (id: string) => notebooks.filter((n) => n.parentId === id);
@@ -658,6 +742,40 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
               ))}
               <button
                 type="button"
+                className={`btn btn-ghost btn-sm${mindmapOpen ? ' is-on' : ''}`}
+                onClick={() => {
+                  setMindmapOpen((v) => !v);
+                  setPanel(null);
+                }}
+                title="思维导图（只读）"
+              >
+                导图
+              </button>
+              <button
+                type="button"
+                className={`btn btn-ghost btn-sm${panel === 'toc' ? ' is-on' : ''}`}
+                onClick={() => setPanel(panel === 'toc' ? null : 'toc')}
+                title="章节导航"
+              >
+                目录
+              </button>
+              <button
+                type="button"
+                className={`btn btn-ghost btn-sm${panel === 'share' ? ' is-on' : ''}`}
+                onClick={() => setPanel(panel === 'share' ? null : 'share')}
+                title="生成公开只读链接"
+              >
+                分享
+              </button>
+              <button
+                type="button"
+                className={`btn btn-ghost btn-sm${panel === 'templates' ? ' is-on' : ''}`}
+                onClick={() => setPanel(panel === 'templates' ? null : 'templates')}
+                title="从模板新建"
+              >
+                模板
+              </button>              <button
+                type="button"
                 className="btn btn-ghost btn-sm"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
@@ -729,14 +847,157 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
               </div>
             ) : null}
 
-            {historyOpen ? (
+            {panel === 'toc' ? (
+              <div className="notes-history" role="dialog" aria-label="章节导航">
+                <div className="notes-history-head">
+                  <strong>目录</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setPanel(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+                {outline.length === 0 ? (
+                  <p className="notes-history-empty">
+                    还没有标题。
+                    <br />
+                    <span className="subtle">用 # 开头写一行就是标题。</span>
+                  </p>
+                ) : (
+                  <ul className="notes-toc">
+                    {outline.map((item) => (
+                      <li
+                        key={`${item.id}-${item.line}`}
+                        style={{ paddingLeft: (item.level - 1) * 12 }}
+                      >
+                        <button type="button" onClick={() => jumpTo(item)}>
+                          {item.text}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+
+            {panel === 'share' ? (
+              <div className="notes-history" role="dialog" aria-label="分享">
+                <div className="notes-history-head">
+                  <strong>公开链接</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setPanel(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="notes-share">
+                  <p className="subtle" style={{ fontSize: 12, lineHeight: 1.7 }}>
+                    打开后，任何拿到链接的人都能只读查看这条笔记。链接带随机 token，关掉即失效。
+                    页面带 noindex，不会被搜索引擎收录。
+                  </p>
+                  {share.enabled && share.url ? (
+                    <>
+                      <input
+                        className="input"
+                        readOnly
+                        value={share.url}
+                        onFocus={(e) => e.target.select()}
+                      />
+                      <div className="notes-share-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => void copyShareUrl()}
+                        >
+                          {copied ? '已复制' : '复制链接'}
+                        </button>
+                        <a
+                          className="btn btn-sm"
+                          href={share.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          打开
+                        </a>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          disabled={shareBusy}
+                          onClick={() => void toggleShare()}
+                        >
+                          关闭分享
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={shareBusy}
+                      onClick={() => void toggleShare()}
+                    >
+                      {shareBusy ? '生成中…' : '生成公开链接'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : null}
+
+            {panel === 'templates' ? (
+              <div className="notes-history" role="dialog" aria-label="模板">
+                <div className="notes-history-head">
+                  <strong>从模板新建</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setPanel(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <ul className="notes-templates">
+                  {NOTE_TEMPLATES.map((tpl) => (
+                    <li key={tpl.id}>
+                      <button type="button" onClick={() => void createFromTemplate(tpl.id)}>
+                        <strong>{tpl.name}</strong>
+                        <span className="subtle">{tpl.desc}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {mindmapOpen ? (
+              <div className="notes-mindmap" role="dialog" aria-label="思维导图">
+                <div className="notes-history-head">
+                  <strong>导图（只读）</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setMindmapOpen(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="notes-mindmap-body">
+                  <MindmapBranch node={mindmap} />
+                </div>
+              </div>
+            ) : null}
+
+            {panel === 'history' ? (
               <div className="notes-history" role="dialog" aria-label="版本历史">
                 <div className="notes-history-head">
                   <strong>版本历史</strong>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => setHistoryOpen(false)}
+                    onClick={() => setPanel(null)}
                   >
                     ×
                   </button>
@@ -863,4 +1124,19 @@ function formatWhen(iso: string): string {
   if (day < 30) return `${day} 天前`;
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** 导图分支（只读）：缩进 + 竖线表示层级 */
+function MindmapBranch({ node }: { node: import('@pb/core').MindmapNode }) {
+  return (
+    <div className="mm-node">
+      <span className={`mm-label mm-d${Math.min(node.depth, 4)}`}>{node.text}</span>
+      {node.children.length > 0 ? (
+        <div className="mm-children">
+          {node.children.map((child, i) => (
+            <MindmapBranch key={`${child.text}-${i}`} node={child} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
