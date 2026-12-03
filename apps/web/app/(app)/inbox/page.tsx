@@ -18,7 +18,7 @@ const SOURCE_TABS = [
   { key: 'xhs', label: '小红书' },
   { key: 'douyin', label: '抖音' },
   { key: 'web', label: '网页' },
-  { key: 'manual', label: '速记' },
+  { key: 'manual', label: '手动' },
 ] as const;
 
 type SourceKey = Exclude<(typeof SOURCE_TABS)[number]['key'], 'all'>;

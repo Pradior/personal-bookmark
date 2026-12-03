@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { IconPen } from './icons';
@@ -28,6 +28,20 @@ export default function SaveBox() {
   const [message, setMessage] = useState('');
   const [itemId, setItemId] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  /**
+   * 从侧栏「新建」跳过来时是 /inbox#save —— 把光标直接放进输入框，
+   * 用户不用再点一次。这是那个全局入口唯一有价值的部分。
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash !== '#save') return;
+    const el = inputRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+  }, []);
 
   const poll = useCallback(
     async (id: string, deadline: number) => {
@@ -113,9 +127,10 @@ export default function SaveBox() {
   }
 
   return (
-    <div className="savebox">
+    <div className="savebox" id="save">
       <div className="savebox-row">
         <input
+          ref={inputRef}
           className="input"
           placeholder="粘贴公众号 / 小红书 / 抖音链接，回车保存"
           value={value}

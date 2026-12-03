@@ -450,6 +450,13 @@ button {
 
 .sidebar-actions .btn {
   flex: 1;
+  text-decoration: none;
+  justify-content: center;
+}
+
+/* 全局唯一的「新建」入口：跳收件箱并聚焦保存框 */
+.sidebar-new {
+  height: 32px;
 }
 
 .sidebar-scroll {
