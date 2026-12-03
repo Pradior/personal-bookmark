@@ -1,5 +1,6 @@
 'use client';
 
+import Count from './Count';
 import { useEffect, useState } from 'react';
 import NavItem from './NavItem';
 import type { NotebookNavItem } from '@/lib/queries';
@@ -14,9 +15,6 @@ import type { NotebookNavItem } from '@/lib/queries';
  */
 const STORAGE_KEY = 'pb-nb-collapsed';
 
-function Count({ n }: { n: number }) {
-  return <span className={`count${n === 0 ? ' is-zero' : ''}`}>{n}</span>;
-}
 
 type Props = {
   notebooks: NotebookNavItem[];

@@ -75,9 +75,6 @@ importers:
       sharp:
         specifier: ^0.33.5
         version: 0.33.5
-      styled-jsx:
-        specifier: ^5.1.6
-        version: 5.1.6(react@19.3.1)
       yazl:
         specifier: ^3.3.1
         version: 3.3.1

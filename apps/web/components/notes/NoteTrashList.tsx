@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { relativeTime } from '@/lib/time';
 
 type Row = {
   id: string;
@@ -39,7 +40,7 @@ export default function NoteTrashList({ notes }: { notes: Row[] }) {
             <div className="trash-title">{note.title.trim() || '（无标题）'}</div>
             <div className="trash-excerpt">{note.excerpt || '空笔记'}</div>
             <div className="trash-meta">
-              {note.trashedAt ? `删除于 ${formatWhen(note.trashedAt)}` : ''}
+              {note.trashedAt ? `删除于 ${relativeTime(note.trashedAt)}` : ''}
             </div>
           </div>
           <div className="trash-actions">
@@ -66,14 +67,3 @@ export default function NoteTrashList({ notes }: { notes: Row[] }) {
   );
 }
 
-function formatWhen(iso: string): string {
-  const d = new Date(iso);
-  const diff = Date.now() - d.getTime();
-  const min = Math.round(diff / 60_000);
-  if (min < 60) return '刚刚';
-  const hour = Math.round(min / 60);
-  if (hour < 24) return `${hour} 小时前`;
-  const day = Math.round(hour / 24);
-  if (day < 30) return `${day} 天前`;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}

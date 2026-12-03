@@ -159,15 +159,3 @@ export async function tagsOf(itemIds: string[]): Promise<Map<string, string[]>> 
   return out;
 }
 
-export async function setItemCollection(
-  itemId: string,
-  collectionId: string | null,
-): Promise<boolean> {
-  const db = getDb();
-  const rows = await db
-    .update(item)
-    .set({ collectionId, updatedAt: new Date() })
-    .where(eq(item.id, itemId))
-    .returning({ id: item.id });
-  return rows.length > 0;
-}

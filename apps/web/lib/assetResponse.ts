@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { asset, assetVariant, getDb } from '@pb/db';
+import { ApiError } from './api';
 import { authenticate } from './session';
 import { readAsset } from './storage';
 
@@ -23,10 +24,10 @@ export async function respondWithVariant(
    * 阅读器里的 <img> 是同源请求，会带上会话 Cookie，不影响显示。
    */
   const auth = await authenticate(req);
-  if (!auth) return jsonError(401, 'UNAUTHORIZED', '未登录');
+  if (!auth) throw new ApiError(401, 'UNAUTHORIZED', '未登录');
 
   if (!isUuid(assetId)) {
-    return jsonError(400, 'BAD_REQUEST', 'assetId 不是合法 UUID');
+    throw new ApiError(400, 'BAD_REQUEST', 'assetId 不是合法 UUID');
   }
 
   const db = getDb();
@@ -38,7 +39,7 @@ export async function respondWithVariant(
 
   const row = rows[0];
   if (!row) {
-    return jsonError(404, 'NOT_FOUND', `该资源没有 ${variant} 变体`);
+    throw new ApiError(404, 'NOT_FOUND', `该资源没有 ${variant} 变体`);
   }
 
   try {
@@ -60,12 +61,8 @@ export async function respondWithVariant(
     });
   } catch (err) {
     console.error('[assets] 读文件失败', err);
-    return jsonError(404, 'NOT_FOUND', '资源文件不存在（可能尚未转码完成）');
+    throw new ApiError(404, 'NOT_FOUND', '资源文件不存在（可能尚未转码完成）');
   }
-}
-
-export function jsonError(status: number, code: string, message: string): Response {
-  return Response.json({ error: { code, message } }, { status });
 }
 
 export { asset };

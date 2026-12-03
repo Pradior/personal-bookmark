@@ -4,31 +4,12 @@ import { ItemListQuery, type ItemSummary, type Page } from '@pb/contract';
 import { getDb, item } from '@pb/db';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError, parseQuery } from '@/lib/api';
+import { decodeCursor, encodeCursor } from '@/lib/items';
 import { searchFilter, tagExistsFilter } from '@/lib/sqlFragments';
 import { tagsOf } from '@/lib/taxonomy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-/* ── cursor：keyset 分页（SPEC §5.6），不用 offset ─── */
-
-function encodeCursor(when: Date, id: string): string {
-  return Buffer.from(`${when.toISOString()}|${id}`, 'utf8').toString('base64url');
-}
-
-function decodeCursor(cursor: string): { when: Date; id: string } | null {
-  try {
-    const raw = Buffer.from(cursor, 'base64url').toString('utf8');
-    const idx = raw.lastIndexOf('|');
-    if (idx <= 0) return null;
-    const when = new Date(raw.slice(0, idx));
-    const id = raw.slice(idx + 1);
-    if (Number.isNaN(when.getTime()) || !id) return null;
-    return { when, id };
-  } catch {
-    return null;
-  }
-}
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {

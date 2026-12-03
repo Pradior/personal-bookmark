@@ -40,7 +40,7 @@ export function isWorthSaving(next: number, lastSaved: number, minDelta = 0.02):
   return Math.abs(clamp01(next) - clamp01(lastSaved)) >= minDelta;
 }
 
-function clamp01(value: number): number {
+export function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, value));
 }

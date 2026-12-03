@@ -8,7 +8,6 @@
 import * as cheerio from 'cheerio';
 import { detectBlock, fetchHtml, FetchError, DESKTOP_UA } from '../fetcher';
 import type { Adapter, CaptureContext, CaptureResult } from './types';
-import { countWords } from './types';
 import { harvestImages, metaContent, normalizeText } from './shared';
 
 /**

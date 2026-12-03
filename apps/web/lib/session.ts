@@ -88,7 +88,3 @@ export async function authenticate(req?: Request): Promise<AuthContext | null> {
   return { method: 'session', scopes: ['capture', 'read', 'write'] };
 }
 
-export function hasScope(ctx: AuthContext | null, scope: string): boolean {
-  if (!ctx) return false;
-  return ctx.scopes.includes(scope);
-}

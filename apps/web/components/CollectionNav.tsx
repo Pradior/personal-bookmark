@@ -1,5 +1,6 @@
 'use client';
 
+import Count from './Count';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,9 +15,6 @@ export type NavCollection = {
   count: number;
 };
 
-function Count({ n }: { n: number }) {
-  return <span className={`count${n === 0 ? ' is-zero' : ''}`}>{n}</span>;
-}
 
 /**
  * 侧边栏的集合列表（可拖拽排序）

@@ -158,7 +158,7 @@ export default async function ReaderPage({ params }: Props) {
             highlights={highlights}
             initialProgress={row.readProgress}
           />
-          <HighlightList itemId={row.id} initial={highlights} />
+          <HighlightList initial={highlights} />
         </>
       ) : (
         <div className="reader-body">

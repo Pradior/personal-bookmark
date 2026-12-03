@@ -1,4 +1,4 @@
-import { jsonError } from '@/lib/assetResponse';
+import { ApiError, jsonError } from '@/lib/api';
 import { authenticate } from '@/lib/session';
 import { proxySource } from '@/lib/sourceProxy';
 
@@ -13,12 +13,12 @@ export async function GET(
   try {
     // middleware 对 /api/* 放行，所以这里自己验权限（回源是会打到原站的）
     const auth = await authenticate(req);
-    if (!auth) return jsonError(401, 'UNAUTHORIZED', '未登录');
+    if (!auth) throw new ApiError(401, 'UNAUTHORIZED', '未登录');
 
     const { id } = await ctx.params;
     return await proxySource(id);
   } catch (err) {
     console.error('[assets] source 失败', err);
-    return jsonError(500, 'INTERNAL', '获取原图失败');
+    return jsonError(err);
   }
 }

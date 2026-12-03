@@ -31,14 +31,6 @@ export function IconTrash(props: Props) {
   );
 }
 
-export function IconX(props: Props) {
-  return (
-    <svg {...base(props)}>
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  );
-}
 
 export function IconPen(props: Props) {
   return (
@@ -102,14 +94,6 @@ export function IconSearch(props: Props) {
   );
 }
 
-export function IconPlus(props: Props) {
-  return (
-    <svg {...base(props)}>
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
-    </svg>
-  );
-}
 
 export function IconSettings(props: Props) {
   return (
@@ -161,16 +145,6 @@ export function IconHeading1(props: Props) {
   );
 }
 
-export function IconHeading2(props: Props) {
-  return (
-    <svg {...base(props)}>
-      <path d="M4 6v12" />
-      <path d="M12 6v12" />
-      <path d="M4 12h8" />
-      <path d="M17 18h4l-4-5h4" />
-    </svg>
-  );
-}
 
 export function IconList(props: Props) {
   return (

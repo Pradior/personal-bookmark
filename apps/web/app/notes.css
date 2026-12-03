@@ -36,43 +36,8 @@
 }
 
 /* ── 目录树 ─────────────────────────────────────────── */
-.notes-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) var(--space-2);
-  border-right: 1px solid var(--border);
-  overflow-y: auto;
-  min-height: 0;
-}
 
-.notes-tree-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 6px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--fg-subtle);
-  text-transform: uppercase;
-}
 
-.notes-tree-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: 30px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-btn);
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
 
 .notes-tree-item:hover {
   background: var(--bg-hover);
@@ -89,83 +54,21 @@
   padding-left: 22px;
 }
 
-.notes-tree-toggle {
-  width: 14px;
-  flex: none;
-  border: 0;
-  background: transparent;
-  color: var(--fg-subtle);
-  font-size: 10px;
-  cursor: pointer;
-}
 
-.notes-tree-main {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 
-.notes-tree-emoji {
-  flex: none;
-  font-size: 13px;
-}
 
-.notes-tree-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.notes-tree-count {
-  flex: none;
-  font-size: 11px;
-  color: var(--fg-subtle);
-}
 
-.notes-tree-del {
-  flex: none;
-  width: 18px;
-  border: 0;
-  background: transparent;
-  color: var(--fg-subtle);
-  cursor: pointer;
-  opacity: 0;
-}
 
-.notes-tree-item:hover .notes-tree-del {
-  opacity: 1;
-}
+.notes-tree-item:hover 
 
-.notes-tree-form {
-  padding: 4px 6px;
-}
 
 .notes-tree-form .input {
   height: 28px;
   font-size: 12px;
 }
 
-.notes-tree-divider {
-  height: 1px;
-  margin: 6px 6px;
-  background: var(--border);
-}
 
-.notes-tree-empty {
-  padding: 4px 8px;
-  font-size: 12px;
-  color: var(--fg-subtle);
-}
 
 /* ── 笔记列表 ───────────────────────────────────────── */
 .notes-list {
@@ -433,9 +336,7 @@
 }
 
 @media (max-width: 1023px) {
-  .notes-tree {
-    display: none;
-  }
+  
 
   .notes-list {
     max-height: 42vh;
@@ -952,12 +853,6 @@
  * 顶部：绿色主按钮「+ 新建笔记」+「更多类型」下拉
  * 下方：全部笔记 / 置顶 / 归档 / 笔记本树（图标 + 计数）
  */
-.tree-top {
-  position: relative;
-  display: flex;
-  gap: 6px;
-  padding: 8px 8px 10px;
-}
 
 .tree-new {
   flex: 1;
@@ -1084,21 +979,6 @@
 }
 
 /* 树行 */
-.tree-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--fg-muted);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
 
 .tree-item:hover {
   background: var(--bg-hover);
@@ -1115,105 +995,28 @@
   padding-left: 30px;
 }
 
-.tree-icon {
-  flex: none;
-  width: 16px;
-  font-size: 12px;
-  text-align: center;
-}
 
-.tree-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.tree-count {
-  flex: none;
-  font-size: 11px;
-  color: var(--fg-subtle);
-}
 
-.tree-toggle {
-  flex: none;
-  width: 12px;
-  border: 0;
-  background: transparent;
-  color: var(--fg-subtle);
-  font-size: 10px;
-  cursor: pointer;
-}
 
-.tree-main {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 
-.tree-del {
-  flex: none;
-  width: 18px;
-  border: 0;
-  background: transparent;
-  color: var(--fg-subtle);
-  cursor: pointer;
-  opacity: 0;
-}
 
-.tree-item:hover .tree-del {
-  opacity: 1;
-}
+.tree-item:hover 
 
-.tree-section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 10px 4px;
-  font-size: 11px;
-  color: var(--fg-subtle);
-}
 
-.tree-section-add {
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--fg-subtle);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-}
 
 .tree-section-add:hover {
   background: var(--bg-hover);
   color: var(--accent);
 }
 
-.tree-form {
-  padding: 4px 8px;
-}
 
 .tree-form .input {
   height: 28px;
   font-size: 12px;
 }
 
-.tree-empty {
-  padding: 4px 10px;
-  font-size: 12px;
-  color: var(--fg-subtle);
-}
+
 
 /* ── 工具栏图标按钮（参考 EdgeEver：只有图标 + tooltip） ── */
 .tb-btn {

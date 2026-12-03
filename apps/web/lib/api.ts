@@ -14,9 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-export function jsonOk(data: unknown, status = 200): NextResponse {
-  return NextResponse.json(data, { status });
-}
 
 const DB_DOWN_CODES = new Set([
   'ECONNREFUSED',

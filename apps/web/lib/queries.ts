@@ -145,14 +145,6 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
   }
 }
 
-export async function countItemsByStatus(status: 'inbox' | 'reading' | 'archived'): Promise<number> {
-  const db = getDb();
-  const rows = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(item)
-    .where(eq(item.status, status));
-  return Number(rows[0]?.n ?? 0);
-}
 
 /**
  * React cache：同一请求内 layout 与 page 各调一次时只查一次库。

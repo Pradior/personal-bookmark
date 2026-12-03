@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  clamp01,
   isRestored,
   isWorthSaving,
   ratioFromScroll,
@@ -44,11 +45,6 @@ const SAVE_INTERVAL_MS = 2000;
 const MIN_DELTA = 0.02;
 /** 恢复时最多重试几次（每次 200ms） */
 const RESTORE_ATTEMPTS = 12;
-
-function clamp01(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(1, Math.max(0, value));
-}
 
 export function useReadingProgress({
   itemId,

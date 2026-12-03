@@ -129,11 +129,3 @@ export async function bulkUpdate(
 }
 
 /** 回收站里还有多少条（侧栏计数用） */
-export async function countTrashed(): Promise<number> {
-  const db = getDb();
-  const rows = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(item)
-    .where(and(eq(item.status, 'trashed'), isNotNull(item.trashedAt)));
-  return Number(rows[0]?.n ?? 0);
-}

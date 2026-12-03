@@ -10,6 +10,12 @@
  * core 主入口不能引 sharp（web 会把它编进构建产物，构建期就报
  * "Could not load the sharp module"），所以 web 侧单独实现一份，
  * 参数与 MIME 映射都从 @pb/core 取，避免两边漂移。
+ *
+ * 实测补充（2026-12 试过一次合并）：改成 `import { renderVariants } from '@pb/core/image'`
+ * 后 `next build` 会报一堆 `Can't resolve '@img/sharp-libvips-dev/include'` /
+ * `@img/sharp-wasm32/versions` —— core 的 node_modules 里 sharp 的可选依赖
+ * 被 webpack 当成运行时依赖去解析了。所以**这份平行实现是必须的**，
+ * 不要再试图合并；要改渲染逻辑就两边一起改（MIME 规则都在 @pb/core）。
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';

@@ -192,25 +192,13 @@ body::before {
 }
 
 /* 玻璃层：只用于导航与浮层（见 SPEC §9.6 的适用范围） */
-.glass-surface {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: var(--glass-highlight);
-}
 
 /* 浏览器不支持 backdrop-filter 时退回不透明，别让内容糊在背景上 */
-@supports not (
-  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
-) {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .sidebar,
   .topbar,
-  .reader-topbar,
-  .savebox,
-  .lightbox-bar {
+  .reader-topbar {
     background: var(--bg-elev);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 
@@ -233,12 +221,6 @@ body::before {
   .sidebar,
   .topbar,
   .reader-topbar,
-  .savebox,
-  .lightbox-bar {
-    background: var(--bg-elev);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   body::before {
     display: none;
   }
@@ -859,19 +841,9 @@ button {
 }
 
 /* ── 移动端底部 tab 占位（SPEC §9.8，Sprint 4 接） ──── */
-.mobile-tabbar {
-  display: flex;
-  position: sticky;
-  bottom: 0;
-  border-top: 1px solid var(--border);
-  background: var(--bg-elev);
-  padding-bottom: env(safe-area-inset-bottom);
-}
 
 @media (min-width: 1024px) {
-  .mobile-tabbar {
-    display: none;
-  }
+  
 }
 
 .mobile-tabbar .nav-item {
@@ -896,9 +868,6 @@ button {
   border: 0;
 }
 
-.muted {
-  color: var(--fg-muted);
-}
 
 .subtle {
   color: var(--fg-subtle);
@@ -1053,36 +1022,13 @@ button {
 }
 
 /* ── 粘贴保存框 ─────────────────────────────────────── */
-.savebox {
-  margin-bottom: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-card);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
-}
 
-.savebox-row {
-  display: flex;
-  gap: var(--space-2);
-}
 
 .savebox-row .input {
   flex: 1;
   min-width: 0;
 }
 
-.savebox-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: var(--space-2);
-  color: var(--fg-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
 
 .savebox-status.is-error {
   color: var(--danger);
@@ -1092,15 +1038,6 @@ button {
   color: var(--accent);
 }
 
-.spinner {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--border-strong);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: pb-spin 0.7s linear infinite;
-}
 
 @keyframes pb-spin {
   to {
@@ -1214,37 +1151,8 @@ button {
 
 /* ── 速记编辑器 ─────────────────────────────────────── */
 
-.note-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background: rgba(20, 19, 17, 0.42);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
 
-.note-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: min(560px, 100%);
-  max-height: min(80vh, 720px);
-  padding: var(--space-4);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-card);
-  background: var(--bg-elev);
-  box-shadow: var(--shadow-pop);
-}
 
-.note-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 
 .note-head strong {
   font-size: 14px;
@@ -1254,40 +1162,13 @@ button {
   margin-left: auto;
 }
 
-.note-textarea {
-  flex: 1;
-  min-height: 140px;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-btn);
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.7;
-  resize: vertical;
-}
 
 .note-textarea:focus {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
 }
 
-.note-thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: var(--space-2);
-  max-height: 168px;
-  overflow-y: auto;
-}
 
-.note-thumb {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--bg-sunken);
-}
 
 .note-thumb img {
   width: 100%;
@@ -1317,20 +1198,10 @@ button {
   height: 12px;
 }
 
-.note-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 
-.savebox-note-label {
-  font-size: 13px;
-}
 
 @media (max-width: 560px) {
-  .savebox-note-label {
-    display: none;
-  }
+  
 }
 
 /* ── 阅读：进度条 / 排版浮条 / 翻页 ─────────────────── */
@@ -1481,10 +1352,6 @@ button {
   box-shadow: 0 0 0 2px var(--accent-soft, rgba(15, 118, 110, 0.18));
 }
 
-.kbd-hint {
-  margin: 0 0 var(--space-2);
-  font-size: 12px;
-}
 
 .kbd-hint kbd,
 .kbd-help kbd {
@@ -2465,21 +2332,8 @@ button {
 .settings-head h1,
 .tables-home-head h1,
 .canvas-home-head h1,
-.notes-title,
-.trash-head h1,
-.share-head h1 {
-  font-size: var(--fs-xl);
-  font-weight: 650;
-}
 
 /* 卡片/列表标题统一 14px */
-.item-card-title,
-.notes-card-title,
-.canvas-card strong,
-.tables-card strong {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
 
 /* 辅助信息统一 11px */
 .card-meta,

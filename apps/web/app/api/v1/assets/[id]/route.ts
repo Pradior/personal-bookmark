@@ -1,4 +1,5 @@
-import { jsonError, respondWithVariant } from '@/lib/assetResponse';
+import { respondWithVariant } from '@/lib/assetResponse';
+import { jsonError } from '@/lib/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,6 @@ export async function GET(
     return await respondWithVariant(id, 'display', req);
   } catch (err) {
     console.error('[assets] display 失败', err);
-    return jsonError(500, 'INTERNAL', '读取资源失败');
+    return jsonError(err);
   }
 }

@@ -172,8 +172,10 @@ ghcr.io/pradior/personal-bookmark-worker:latest
 | [docs/wecom-bot.md](docs/wecom-bot.md) | 企业微信「转发即存档」（可选） |
 | [docs/notebook.md](docs/notebook.md) | 笔记本（含与 EdgeEver 的差异清单） |
 | [docs/notebook-roadmap.md](docs/notebook-roadmap.md) | 笔记本功能路线图（分阶段、含验收标准） |
+| [docs/hygiene.md](docs/hygiene.md) | 代码卫生约定：共享工具在哪、哪些重复是刻意的、体检怎么做 |
 | [docs/notebook.md](docs/notebook.md) | 笔记本（含与 EdgeEver 的差异清单） |
 | [docs/notebook-roadmap.md](docs/notebook-roadmap.md) | 笔记本功能路线图（分阶段、含验收标准） |
+| [docs/hygiene.md](docs/hygiene.md) | 代码卫生约定：共享工具在哪、哪些重复是刻意的、体检怎么做 |
 
 部署只要两个文件（`docker-compose.yml` + `.env.example`），详见 [docs/deploy-ugreen.md](docs/deploy-ugreen.md)。
 

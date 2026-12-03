@@ -1,3 +1,5 @@
+import { relativeTime } from './time';
+
 /**
  * 版本历史的节流与清理规则（纯函数，可测）
  *

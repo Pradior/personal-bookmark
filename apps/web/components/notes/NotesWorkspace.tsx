@@ -31,6 +31,7 @@ import { NOTE_TEMPLATES } from '@/lib/noteTemplates';
 import { AI_ACTIONS } from '@/lib/aiWriting';
 import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
 import { describeRevision } from '@/lib/noteRevisions';
+import { relativeTime } from '@/lib/time';
 import RichEditor from './RichEditor';
 
 /**
@@ -62,13 +63,6 @@ const SAVE_DELAY = 800;
 
 export default function NotesWorkspace({ notebooks, notes, selected, filter, richEditor }: Props) {
   const router = useRouter();
-
-  /* ── 目录树状态 ─────────────────────────────────── */
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
 
   /* ── 编辑器状态 ─────────────────────────────────── */
   const [title, setTitle] = useState(selected?.title ?? '');
@@ -245,41 +239,6 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
     router.refresh();
   }
 
-  /* ── 笔记本操作 ─────────────────────────────────── */
-
-  async function createNotebook() {
-    const name = newName.trim();
-    if (!name) return;
-    await fetch('/api/v1/notebooks', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name }),
-    });
-    setNewName('');
-    setCreating(false);
-    router.refresh();
-  }
-
-  async function renameNotebook(id: string) {
-    const name = renameValue.trim();
-    if (name) {
-      await fetch(`/api/v1/notebooks?id=${id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name }),
-      });
-    }
-    setRenaming(null);
-    router.refresh();
-  }
-
-  async function deleteNotebook(id: string, name: string) {
-    if (!confirm(`删除笔记本「${name}」？里面的笔记会移到上一级，不会被删。`)) return;
-    await fetch(`/api/v1/notebooks?id=${id}`, { method: 'DELETE' });
-    router.refresh();
-  }
-
-  /** 打开/刷新版本历史 */
   async function openHistory() {
     if (!currentId) return;
     setPanel('history');
@@ -533,8 +492,6 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   }
 
   /* ── 渲染 ───────────────────────────────────────── */
-  const roots = notebooks.filter((n) => n.parentId === null);
-  const childrenOf = (id: string) => notebooks.filter((n) => n.parentId === id);
 
   /* ── 新建菜单（对齐 EdgeEver 的「更多类型」） ─────── */
   const [moreOpen, setMoreOpen] = useState(false);
@@ -795,7 +752,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                 </div>
                 <div className="notes-card-excerpt">{n.excerpt || '空笔记'}</div>
                 <div className="notes-card-meta">
-                  <span>{formatWhen(n.updatedAt)}</span>
+                  <span>{relativeTime(n.updatedAt)}</span>
                   {n.wordCount > 0 ? <span>{n.wordCount} 字</span> : null}
                   {n.tags.slice(0, 2).map((t) => (
                     <span key={t} className="notes-chip">
@@ -813,7 +770,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
       <section className="notes-editor" aria-label="编辑器">
         {!selected ? (
           <div className="notes-editor-empty">
-            <p>选一条笔记开始写，或者点「+ 新笔记」。</p>
+            <p>选一条笔记开始写，或者点左上「新建笔记」。</p>
             <p className="subtle">支持 Markdown：# 标题、**粗体**、- 列表、&gt; 引用、``` 代码块</p>
             <p className="subtle" style={{ marginTop: 10, fontSize: 12, lineHeight: 1.8 }}>
               打开一条笔记后：标题右边有 🗺 导图、☰ 目录、🕘 历史、📌 置顶、🗄 归档；
@@ -1366,20 +1323,6 @@ function insertAtCursor(
     el.focus();
     el.setSelectionRange(caret, caret);
   });
-}
-
-function formatWhen(iso: string): string {
-  const then = new Date(iso).getTime();
-  const diff = Date.now() - then;
-  const min = Math.round(diff / 60_000);
-  if (min < 1) return '刚刚';
-  if (min < 60) return `${min} 分钟前`;
-  const hour = Math.round(min / 60);
-  if (hour < 24) return `${hour} 小时前`;
-  const day = Math.round(hour / 24);
-  if (day < 30) return `${day} 天前`;
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 /** 导图分支（只读）：缩进 + 竖线表示层级 */
 function MindmapBranch({ node }: { node: import('@pb/core').MindmapNode }) {

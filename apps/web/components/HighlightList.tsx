@@ -4,7 +4,6 @@ import { useState } from 'react';
 import type { HighlightAnchor } from '@pb/core/highlight';
 
 type Props = {
-  itemId: string;
   initial: (HighlightAnchor & { createdAt?: string })[];
 };
 
@@ -17,7 +16,7 @@ type Props = {
  * 点击某条 → 让阅读器滚到对应的 mark 并闪一下。用自定义事件而不是 props，
  * 是因为 ReaderFrame 在另一个子树里，为这一个交互传回调不值得。
  */
-export default function HighlightList({ itemId, initial }: Props) {
+export default function HighlightList({ initial }: Props) {
   const [rows, setRows] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
 

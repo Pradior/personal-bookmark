@@ -110,13 +110,3 @@ export async function deleteCanvas(id: string): Promise<boolean> {
 }
 
 /** 各类画布的数量（列表页顶部的分类计数） */
-export async function canvasCountsByKind(): Promise<Record<string, number>> {
-  const db = getDb();
-  const rows = await db
-    .select({ kind: canvas.kind, n: sql<number>`count(*)::int` })
-    .from(canvas)
-    .groupBy(canvas.kind);
-  const out: Record<string, number> = {};
-  for (const row of rows) out[row.kind] = Number(row.n);
-  return out;
-}

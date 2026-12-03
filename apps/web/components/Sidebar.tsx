@@ -1,3 +1,4 @@
+import Count from './Count';
 import type { SidebarData } from '@/lib/queries';
 import BrandMark from './BrandMark';
 import AddLinkDialog from './AddLinkDialog';
@@ -24,14 +25,10 @@ type Props = {
   data: SidebarData | null;
 };
 
-function Count({ n }: { n: number }) {
-  return <span className={`count${n === 0 ? ' is-zero' : ''}`}>{n}</span>;
-}
 
 export default function Sidebar({ appName, data }: Props) {
   const counts = data?.counts ?? { inbox: 0, reading: 0, all: 0, archived: 0, trashed: 0 };
   const all = data?.collections ?? [];
-  const roots = all.filter((c) => c.parentId === null);
 
   return (
     <aside className="sidebar" aria-label="导航">
