@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import AddLinkDialog from './AddLinkDialog';
 import DetailPane from './DetailPane';
-import ThemeSwitch from './ThemeSwitch';
 import { WorkspaceProvider } from './WorkspaceContext';
 
 type Props = {
@@ -40,7 +39,6 @@ export default function ListPage({ title, dbReady, children, searchValue }: Prop
           </form>
           <div className="topbar-tools">
             <AddLinkDialog />
-            <ThemeSwitch />
           </div>
         </div>
 

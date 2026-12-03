@@ -36,6 +36,8 @@ export type NoteSummary = {
   archived: boolean;
   wordCount: number;
   updatedAt: string;
+  /** 有值 = 在回收站里 */
+  trashedAt: string | null;
 };
 
 export type NoteDetail = NoteSummary & {
@@ -62,7 +64,13 @@ export async function listNotebooks(): Promise<NotebookRow[]> {
     db
       .select({ notebookId: note.notebookId, n: sql<number>`count(*)::int` })
       .from(note)
-      .where(and(eq(note.archived, false), sql`${note.notebookId} is not null`))
+      .where(
+        and(
+          eq(note.archived, false),
+          sql`${note.trashedAt} is null`,
+          sql`${note.notebookId} is not null`,
+        ),
+      )
       .groupBy(note.notebookId),
   ]);
 
@@ -157,7 +165,7 @@ export type ListNotesOptions = {
   /** 显式传 null = 查"未分类"；不传 = 不限笔记本 */
   notebookId?: string | null;
   /** 'all' = 不分笔记本 */
-  scope?: 'all' | 'pinned' | 'archived' | 'notebook';
+  scope?: 'all' | 'pinned' | 'archived' | 'notebook' | 'trashed';
   search?: string;
   tag?: string | null;
   limit?: number;
@@ -167,8 +175,15 @@ export async function listNotes(options: ListNotesOptions = {}): Promise<NoteSum
   const db = getDb();
   const where = [];
 
-  if (options.scope === 'archived') where.push(eq(note.archived, true));
-  else where.push(eq(note.archived, false));
+  if (options.scope === 'trashed') {
+    // 回收站里的是另一套过滤：不看 archived，只看 trashedAt
+    where.push(sql`${note.trashedAt} is not null`);
+  } else {
+    // 正常视图一律排除回收站
+    where.push(sql`${note.trashedAt} is null`);
+    if (options.scope === 'archived') where.push(eq(note.archived, true));
+    else where.push(eq(note.archived, false));
+  }
 
   if (options.scope === 'pinned') where.push(eq(note.pinned, true));
 
@@ -200,6 +215,7 @@ export async function listNotes(options: ListNotesOptions = {}): Promise<NoteSum
       archived: note.archived,
       wordCount: note.wordCount,
       updatedAt: note.updatedAt,
+      trashedAt: note.trashedAt,
     })
     .from(note)
     .where(where.length > 0 ? and(...where) : undefined)
@@ -210,6 +226,7 @@ export async function listNotes(options: ListNotesOptions = {}): Promise<NoteSum
   return rows.map((r) => ({
     ...r,
     updatedAt: r.updatedAt.toISOString(),
+    trashedAt: r.trashedAt ? r.trashedAt.toISOString() : null,
   }));
 }
 
@@ -230,6 +247,7 @@ export async function getNote(id: string): Promise<NoteDetail | null> {
     wordCount: row.wordCount,
     updatedAt: row.updatedAt.toISOString(),
     createdAt: row.createdAt.toISOString(),
+    trashedAt: row.trashedAt ? row.trashedAt.toISOString() : null,
   };
 }
 
@@ -313,7 +331,30 @@ export async function updateNote(
   return getNote(id);
 }
 
+/** 删除 = 进回收站（可恢复） */
 export async function deleteNote(id: string): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .update(note)
+    .set({ trashedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(note.id, id), sql`${note.trashedAt} is null`))
+    .returning({ id: note.id });
+  return rows.length > 0;
+}
+
+/** 从回收站恢复 */
+export async function restoreNote(id: string): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .update(note)
+    .set({ trashedAt: null, updatedAt: new Date() })
+    .where(eq(note.id, id))
+    .returning({ id: note.id });
+  return rows.length > 0;
+}
+
+/** 彻底删除（真删行；附件靠外键级联清库，磁盘文件另行清理） */
+export async function purgeNote(id: string): Promise<boolean> {
   const db = getDb();
   const rows = await db.delete(note).where(eq(note.id, id)).returning({ id: note.id });
   return rows.length > 0;

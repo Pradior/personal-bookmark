@@ -239,7 +239,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   }
 
   async function removeNote(id: string) {
-    if (!confirm('删除这条笔记？不可恢复。')) return;
+    if (!confirm('删除这条笔记？会进回收站，可以恢复。')) return;
     await fetch(`/api/v1/notes/${id}`, { method: 'DELETE' });
     router.push('/notes');
     router.refresh();
@@ -772,14 +772,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
               aria-label="搜索笔记"
             />
           </form>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => void createNote(filter.notebookId ?? null)}
-            title="新建笔记"
-          >
-            + 新笔记
-          </button>
+
         </div>
 
         <div className="notes-list-body">

@@ -152,7 +152,7 @@
 
 .notes-tree-form .input {
   height: 28px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .notes-tree-divider {
@@ -190,7 +190,7 @@
 
 .notes-search .input {
   height: 30px;
-  font-size: 12.5px;
+  font-size: 12px;
   background: var(--bg-sunken);
   border-color: transparent;
 }
@@ -230,7 +230,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fg);
   overflow: hidden;
@@ -269,7 +269,7 @@
 .notes-empty {
   padding: 20px 10px;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--fg-subtle);
 }
 
@@ -303,7 +303,7 @@
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 650;
   outline: none;
 }
@@ -321,7 +321,7 @@
 }
 
 .notes-save {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--fg-subtle);
   min-width: 48px;
   text-align: right;
@@ -369,7 +369,7 @@
 .notes-tags .input,
 .notes-tags .select {
   height: 28px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .notes-textarea {
@@ -381,7 +381,7 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--font-read, ui-monospace, monospace);
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.85;
   resize: none;
   outline: none;
@@ -392,7 +392,7 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-3) var(--space-4) 64px;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.85;
 }
 
@@ -479,7 +479,7 @@
 
 .notes-history-empty {
   padding: 16px 12px;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--fg-muted);
 }
@@ -500,7 +500,7 @@
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .notes-history-meta {
@@ -521,7 +521,7 @@
 .notes-history-snippet {
   margin: 2px 0 6px;
   color: var(--fg-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.5;
   max-height: 3em;
   overflow: hidden;
@@ -534,7 +534,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 var(--space-4) 8px;
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .notes-attachments-label {
@@ -603,7 +603,7 @@
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
   overflow: hidden;
@@ -638,7 +638,7 @@
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg);
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
@@ -696,7 +696,7 @@
   border-radius: var(--radius-pill);
   background: var(--bg-sunken);
   border: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--fg-muted);
 }
 
@@ -705,7 +705,7 @@
   border-color: var(--accent);
   color: var(--accent-fg);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 13px;
 }
 
 .mm-d2 {
@@ -733,7 +733,7 @@
 
 .share-head h1 {
   margin: 0 0 6px;
-  font-size: 25px;
+  font-size: 21px;
   line-height: 1.35;
 }
 
@@ -777,7 +777,7 @@
   margin-top: 28px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 @media (max-width: 640px) {
@@ -814,7 +814,7 @@
 .rich-content {
   min-height: 100%;
   outline: none;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.85;
   color: var(--fg);
 }
@@ -897,7 +897,7 @@
   left: var(--space-4);
   margin: 0;
   color: var(--fg-subtle);
-  font-size: 14.5px;
+  font-size: 14px;
   pointer-events: none;
 }
 
@@ -942,7 +942,7 @@
   padding: 8px 10px;
   border-radius: var(--radius-btn);
   background: var(--bg-sunken);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1002,7 +1002,7 @@
   border-radius: 8px;
   background: var(--bg-sunken);
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1014,7 +1014,7 @@
 }
 
 .tree-more-caret {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--fg-subtle);
 }
 
@@ -1118,7 +1118,7 @@
 .tree-icon {
   flex: none;
   width: 16px;
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -1142,7 +1142,7 @@
   border: 0;
   background: transparent;
   color: var(--fg-subtle);
-  font-size: 9px;
+  font-size: 10px;
   cursor: pointer;
 }
 
@@ -1206,7 +1206,7 @@
 
 .tree-form .input {
   height: 28px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .tree-empty {
@@ -1299,7 +1299,7 @@
 
 .notes-create-bar .tree-new {
   height: 32px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .notes-create-bar .tree-more {

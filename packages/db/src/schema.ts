@@ -463,6 +463,11 @@ export const note = pgTable(
     tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     pinned: boolean('pinned').notNull().default(false),
     archived: boolean('archived').notNull().default(false),
+    /**
+     * 进回收站的时间。null = 正常；有值 = 在回收站里。
+     * 和 item 一样存时间而不是布尔：将来做「保留 N 天自动清理」时直接能用。
+     */
+    trashedAt: timestamp('trashed_at', { withTimezone: true }),
     wordCount: integer('word_count').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

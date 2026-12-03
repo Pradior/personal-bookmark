@@ -476,7 +476,7 @@ button {
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg-muted);
-  font-size: 13.5px;
+  font-size: 13px;
   text-align: left;
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease),
@@ -568,7 +568,7 @@ button {
 }
 
 .topbar-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   flex: none;
 }
@@ -648,7 +648,7 @@ button {
 .card-excerpt {
   margin-top: var(--space-1);
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -658,7 +658,7 @@ button {
 .card-meta {
   margin-top: var(--space-2);
   color: var(--fg-subtle);
-  font-size: 11.5px;
+  font-size: 11px;
   display: flex;
   gap: var(--space-2);
 }
@@ -748,7 +748,7 @@ button {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-btn);
   background: var(--bg-sunken);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -760,7 +760,7 @@ button {
 
 .banner code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 11px;
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--bg-active);
@@ -784,7 +784,7 @@ button {
   background: transparent;
   color: var(--fg-muted);
   padding: 3px 9px;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -827,7 +827,7 @@ button {
 
 .login-sub {
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   margin-bottom: var(--space-5);
   line-height: 1.6;
 }
@@ -846,7 +846,7 @@ button {
   border-radius: var(--radius-btn);
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .login-foot {
@@ -854,7 +854,7 @@ button {
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
   color: var(--fg-subtle);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.7;
 }
 
@@ -927,7 +927,7 @@ button {
 .panel-desc {
   margin: 0 0 var(--space-4);
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -941,7 +941,7 @@ button {
 
 .kv dt {
   color: var(--fg-subtle);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .kv dd {
@@ -962,7 +962,7 @@ button {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .table th {
@@ -1006,7 +1006,7 @@ button {
   overflow-x: auto;
   color: var(--fg);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.6;
 }
 
@@ -1040,7 +1040,7 @@ button {
 
 .card-note {
   margin-top: var(--space-1);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1080,7 +1080,7 @@ button {
   gap: 6px;
   margin-top: var(--space-2);
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -1209,7 +1209,7 @@ button {
 
 .lightbox-error {
   color: #fdb022;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 /* ── 速记编辑器 ─────────────────────────────────────── */
@@ -1377,7 +1377,7 @@ button {
   backdrop-filter: blur(14px) saturate(var(--glass-saturate));
   box-shadow: var(--shadow-pop), var(--glass-highlight);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   animation: hl-pop 120ms ease-out;
@@ -1432,7 +1432,7 @@ button {
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--paper);
-  font-size: 12.5px;
+  font-size: 12px;
   box-shadow: var(--shadow-pop);
 }
 
@@ -1649,7 +1649,7 @@ button {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .card-tags {
@@ -1683,7 +1683,7 @@ button {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .nav-inline-input:focus {
@@ -1730,7 +1730,7 @@ button {
   border-radius: var(--radius-pill);
   background: var(--bg-elev);
   border: 1px solid var(--border);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1;
   color: var(--fg-muted);
 }
@@ -1830,7 +1830,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--fg-muted);
   cursor: pointer;
   user-select: none;
@@ -1896,7 +1896,7 @@ button {
 
 .bulk-bar .btn {
   height: 28px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .bulk-count {
@@ -1941,7 +1941,7 @@ button {
   border-radius: var(--radius-pill);
   background: var(--bg-elev);
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   text-decoration: none;
   line-height: 1.7;
 }
@@ -1990,7 +1990,7 @@ button {
 
 .pane-reader-meta {
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--fg-muted);
 }
 
@@ -2172,7 +2172,7 @@ button {
 .quick-save-steps {
   margin: 8px 0 12px;
   padding-left: 20px;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.75;
 }
 
@@ -2207,7 +2207,7 @@ button {
 }
 
 .brand.is-large .brand-name {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
@@ -2244,7 +2244,7 @@ button {
 .nb-emoji {
   flex: none;
   width: 16px;
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -2263,8 +2263,9 @@ button {
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 20px;
   background: rgba(20, 20, 24, 0.42);
   backdrop-filter: blur(2px);
@@ -2272,6 +2273,7 @@ button {
 
 .modal {
   width: min(520px, 100%);
+  box-sizing: border-box;
   max-height: 86vh;
   overflow-y: auto;
   padding: 18px 20px 16px;
@@ -2312,14 +2314,16 @@ button {
 }
 
 .modal-input {
+  display: block;
   width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-sunken);
   color: var(--fg);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.7;
   resize: vertical;
   outline: none;
@@ -2332,9 +2336,10 @@ button {
 
 .modal-hint {
   margin: 8px 0 0;
-  font-size: 11.5px;
-  line-height: 1.7;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
   color: var(--fg-subtle);
+  word-break: break-word;
 }
 
 .modal-rows {
@@ -2355,7 +2360,7 @@ button {
   padding: 4px 8px;
   border-radius: 6px;
   background: var(--bg-sunken);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .modal-row-url {
@@ -2420,7 +2425,7 @@ button {
   border: 0;
   background: transparent;
   color: var(--fg-subtle);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 30px;
   text-align: center;
   cursor: pointer;
@@ -2439,4 +2444,222 @@ button {
 .nb-row a {
   flex: 1;
   min-width: 0;
+}
+
+/* ── 字号比例尺（全站统一从这里取，别再写散落的 px） ── *
+ * 2xs 10 / xs 11 / sm 12 / base 13 / md 14 / lg 16 / xl 18 / 2xl 21
+ */
+:root {
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 21px;
+}
+
+/* 页面标题：统一 18px（收件箱/表格/画布/笔记/设置/回收站） */
+.topbar-title,
+.settings-head h1,
+.tables-home-head h1,
+.canvas-home-head h1,
+.notes-title,
+.trash-head h1,
+.share-head h1 {
+  font-size: var(--fs-xl);
+  font-weight: 650;
+}
+
+/* 卡片/列表标题统一 14px */
+.item-card-title,
+.notes-card-title,
+.canvas-card strong,
+.tables-card strong {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+/* 辅助信息统一 11px */
+.card-meta,
+.notes-card-meta,
+.topbar .subtle,
+.nav-group-title {
+  font-size: var(--fs-xs);
+}
+
+/* ── 侧栏：快速查找 + 新增 ─────────────────────────── */
+.sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-1) var(--space-3);
+}
+
+.sidebar-search-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--bg-sunken);
+}
+
+.sidebar-search-form:focus-within {
+  border-color: var(--accent);
+  background: var(--bg-elev);
+}
+
+.sidebar-search-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--fg-subtle);
+}
+
+.sidebar-search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  outline: none;
+}
+
+.sidebar-search-input::placeholder {
+  color: var(--fg-subtle);
+}
+
+.sidebar-search-add {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--fg-muted);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sidebar-search-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ── 侧栏：分组标题加大着重 ─────────────────────────── */
+.nav-group-title {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+  padding: 2px var(--space-2) 8px;
+}
+
+.nav-group-title span {
+  color: var(--fg);
+}
+
+/* ── 侧栏：主题开关在设置上方 ───────────────────────── */
+.sidebar-theme {
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+/* ── 笔记回收站 ─────────────────────────────────────── */
+.trash-page {
+  grid-column: 2 / -1;
+  padding: var(--space-4);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.trash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.trash-head h1 {
+  margin: 0;
+}
+
+.trash-empty {
+  padding: 40px 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-base);
+  line-height: 1.9;
+}
+
+.trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elev);
+}
+
+.trash-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-title {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-excerpt {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-meta {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+
+.trash-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+@media (max-width: 1023px) {
+  .trash-page {
+    grid-column: 1 / -1;
+  }
+
+  .trash-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }

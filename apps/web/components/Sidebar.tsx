@@ -1,8 +1,10 @@
 import type { SidebarData } from '@/lib/queries';
 import BrandMark from './BrandMark';
+import AddLinkDialog from './AddLinkDialog';
 import CollectionNav from './CollectionNav';
 import NotebookNav from './NotebookNav';
 import NavItem from './NavItem';
+import ThemeSwitch from './ThemeSwitch';
 import {
   IconArchive,
   IconBookOpen,
@@ -11,6 +13,7 @@ import {
   IconInbox,
   IconLayers,
   IconPen,
+  IconSearch,
   IconSettings,
   IconTag,
   IconTrash,
@@ -37,6 +40,21 @@ export default function Sidebar({ appName, data }: Props) {
         <span className="brand-name" title={appName}>
           {appName}
         </span>
+      </div>
+
+      {/* 快速查找 + 新增（参考 Cubox：搜索框在 logo 下面，右侧是加号） */}
+      <div className="sidebar-search">
+        <form action="/search" method="get" role="search" className="sidebar-search-form">
+          <IconSearch className="sidebar-search-icon" />
+          <input
+            className="sidebar-search-input"
+            type="search"
+            name="q"
+            placeholder="快速查找"
+            aria-label="快速查找"
+          />
+        </form>
+        <AddLinkDialog variant="icon" />
       </div>
 
       <div className="sidebar-scroll">
@@ -71,19 +89,7 @@ export default function Sidebar({ appName, data }: Props) {
 
           <CollectionNav collections={all} />
 
-          {data && data.tags.length > 0 && (
-            <div className="nav-section">
-              <div className="nav-label">
-                <span>标签</span>
-              </div>
-              {data.tags.slice(0, 8).map((name) => (
-                <NavItem key={name} href={`/tag/${encodeURIComponent(name)}`}>
-                  <IconTag className="glyph" />
-                  <span className="label">{name}</span>
-                </NavItem>
-              ))}
-            </div>
-          )}
+
         </div>
 
         {/* ── 大类二：笔记本（对齐 EdgeEver 的树） ── */}
@@ -106,10 +112,31 @@ export default function Sidebar({ appName, data }: Props) {
           </NavItem>
 
           <NotebookNav notebooks={data?.notebooks ?? []} looseNotes={data?.looseNotes ?? 0} />
+
+          <NavItem href="/notes/trash">
+            <IconTrash className="glyph" />
+            <span className="label">回收站</span>
+          </NavItem>
+          {data && data.tags.length > 0 ? (
+            <div className="nav-section">
+              <div className="nav-label">
+                <span>标签</span>
+              </div>
+              {data.tags.slice(0, 8).map((name) => (
+                <NavItem key={name} href={`/tag/${encodeURIComponent(name)}`}>
+                  <IconTag className="glyph" />
+                  <span className="label">{name}</span>
+                </NavItem>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 
       <div className="sidebar-footer">
+        <div className="sidebar-theme">
+          <ThemeSwitch />
+        </div>
         <NavItem href="/settings">
           <IconSettings className="glyph" />
           <span className="label">设置</span>

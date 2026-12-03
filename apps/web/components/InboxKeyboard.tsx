@@ -208,11 +208,6 @@ export default function InboxKeyboard({ itemCount }: { itemCount: number }) {
 
   return (
     <>
-      {index < 0 && itemCount > 0 ? (
-        <div className="kbd-hint subtle" aria-hidden>
-          按 <kbd>J</kbd> 开始浏览，<kbd>?</kbd> 看快捷键
-        </div>
-      ) : null}
 
       {helpOpen ? (
         <div className="kbd-help" role="dialog" aria-modal="true" aria-label="快捷键">

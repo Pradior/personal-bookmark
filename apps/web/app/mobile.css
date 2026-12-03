@@ -80,7 +80,7 @@
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg-muted);
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1;
   cursor: pointer;
 }
@@ -130,7 +130,7 @@
 }
 
 .nav-drawer-foot-label {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--fg-subtle);
   flex: none;
 }
@@ -221,7 +221,7 @@
   .settings-nav a {
     height: 30px;
     padding: 0 10px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .settings-head {
@@ -282,7 +282,7 @@
   /* 标题只留一行，meta 直接不显示（正文里还有） */
   .reader-title {
     -webkit-line-clamp: 1;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .reader-meta {
@@ -373,7 +373,7 @@
 .install-hint-body {
   flex: 1;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.65;
 }
 
