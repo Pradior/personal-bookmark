@@ -35,6 +35,14 @@ export const env = {
   displayMaxEdge: Number(str('DISPLAY_MAX_EDGE', '2000')),
   displayWebpQuality: Number(str('DISPLAY_WEBP_QUALITY', '85')),
   showDevHints: bool('SHOW_DEV_HINTS', true),
+  /**
+   * 富文本编辑器开关（TipTap）
+   *
+   * 默认关闭：Markdown 编辑是稳定路径，富文本是新路径。
+   * 打开后仍然只存 Markdown —— 两种编辑态读写的是同一个字段，
+   * 所以随时切回去都不会丢数据。
+   */
+  richEditor: bool('RICH_EDITOR', false),
 } as const;
 
 /**
@@ -42,4 +50,4 @@ export const env = {
  * 所以不接 package.json（workspace 里那个是 0.0.0 占位）。
  * 1.0 = 三条采集通道 + 阅读 + 检索 + 分类 + 导出备份都已可用。
  */
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';

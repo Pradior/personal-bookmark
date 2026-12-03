@@ -14,12 +14,16 @@
     "check:progress": "node ../../node_modules/tsx/dist/cli.mjs ./test/reading-progress.check.mts",
     "check:revisions": "node ../../node_modules/tsx/dist/cli.mjs ./test/revisions.check.mts",
     "check:attachments": "node ../../node_modules/tsx/dist/cli.mjs ./test/attachments.check.mts",
-    "check:share": "node ../../node_modules/tsx/dist/cli.mjs ./test/share-template.check.mts"
+    "check:share": "node ../../node_modules/tsx/dist/cli.mjs ./test/share-template.check.mts",
+    "check:rich": "node ../../node_modules/tsx/dist/cli.mjs ./test/rich-roundtrip.check.mts"
   },
   "dependencies": {
     "@pb/contract": "workspace:*",
     "@pb/core": "workspace:*",
     "@pb/db": "workspace:*",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "drizzle-orm": "^0.38.3",
     "jose": "^5.9.6",
     "next": "^15.1.6",

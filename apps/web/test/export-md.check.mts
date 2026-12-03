@@ -7,7 +7,7 @@
  * 不会有任何报错，用户只会在几年后打开备份时才发现少了一半。
  * 所以每条都要断言"原文里的文字还在"。
  */
-import { htmlToMarkdown } from '../lib/exportZip';
+import { htmlToMarkdown } from '../lib/htmlToMarkdown';
 
 let pass = 0;
 let fail = 0;

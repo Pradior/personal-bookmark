@@ -7,6 +7,7 @@ import { mdToMindmap, outlineOf } from '@pb/core/outline';
 import { NOTE_TEMPLATES } from '@/lib/noteTemplates';
 import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
 import { describeRevision } from '@/lib/noteRevisions';
+import RichEditor from './RichEditor';
 
 /**
  * 笔记本工作区：目录树 · 笔记列表 · 编辑器
@@ -29,11 +30,13 @@ type Props = {
   selected: NoteDetail | null;
   /** 当前筛选（来自 URL） */
   filter: { scope: Scope; notebookId: string | null; tag: string | null; q: string };
+  /** 是否启用富文本编辑（RICH_EDITOR=1） */
+  richEditor?: boolean;
 };
 
 const SAVE_DELAY = 800;
 
-export default function NotesWorkspace({ notebooks, notes, selected, filter }: Props) {
+export default function NotesWorkspace({ notebooks, notes, selected, filter, richEditor }: Props) {
   const router = useRouter();
 
   /* ── 目录树状态 ─────────────────────────────────── */
@@ -1045,6 +1048,13 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter }: P
                 className="notes-preview"
                 // 渲染器自己会先转义再套语法，产出不含未转义标签
                 dangerouslySetInnerHTML={{ __html: renderedPreview || '<p class="subtle">空笔记</p>' }}
+              />
+            ) : richEditor ? (
+              <RichEditor
+                value={content}
+                onChange={setContent}
+                onFiles={(files) => void uploadFiles(files)}
+                placeholder="开始写…（支持粘贴截图、拖入文件）"
               />
             ) : (
               <textarea

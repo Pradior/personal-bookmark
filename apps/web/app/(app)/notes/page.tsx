@@ -1,5 +1,6 @@
 import NotesWorkspace from '@/components/notes/NotesWorkspace';
 import { getNote, listNotebooks, listNotes } from '@/lib/notebooks';
+import { env } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +49,7 @@ export default async function NotesPage({ searchParams }: Props) {
       notes={notes}
       selected={selected}
       filter={{ scope, notebookId, tag, q }}
+      richEditor={env.richEditor}
     />
   );
 }
