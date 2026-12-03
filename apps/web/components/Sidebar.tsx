@@ -65,6 +65,10 @@ export default function Sidebar({ appName, data }: Props) {
             <IconPen className="glyph" />
             <span className="label">笔记</span>
           </NavItem>
+          <NavItem href="/tables">
+            <IconLayers className="glyph" />
+            <span className="label">表格</span>
+          </NavItem>
           <NavItem href="/all">
             <IconLayers className="glyph" />
             <span className="label">全部条目</span>

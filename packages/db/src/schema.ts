@@ -516,3 +516,42 @@ export const noteShare = pgTable(
   },
   (t) => [uniqueIndex('note_share_note_idx').on(t.noteId), uniqueIndex('note_share_token_idx').on(t.token)],
 );
+
+/* ── 多维表格 ───────────────────────────────────────── *
+ *
+ * 结构：一张表有若干"字段定义"（存在 note_table.fields 的 JSONB 里），
+ * 每一行只存"字段 id → 值"的 map（note_table_row.data）。
+ *
+ * 为什么字段定义放 JSONB 而不是独立表：
+ *   字段变更频繁（改名、改类型、删掉）但**不需要跨表 join 查询**——
+ *   我们不做"按字段分组统计"这类分析，所以 JSONB 足够，还能一次读全表。
+ *   代价是字段定义的完整性只能靠应用层校验（见 lib/tableRules.ts）。
+ */
+export const noteTable = pgTable(
+  'note_table',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 120 }).notNull(),
+    /** 字段定义：[{ id, name, type, options? }] */
+    fields: jsonb('fields').notNull().default(sql`'[]'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('note_table_updated_idx').on(t.updatedAt)],
+);
+
+export const noteTableRow = pgTable(
+  'note_table_row',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tableId: uuid('table_id')
+      .notNull()
+      .references(() => noteTable.id, { onDelete: 'cascade' }),
+    /** 字段 id → 值；类型由字段定义决定 */
+    data: jsonb('data').notNull().default(sql`'{}'::jsonb`),
+    sort: integer('sort').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('note_table_row_table_idx').on(t.tableId, t.sort)],
+);

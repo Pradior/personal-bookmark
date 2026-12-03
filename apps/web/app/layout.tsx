@@ -8,6 +8,8 @@ import './accent.css';
 import './mobile.css';
 // 笔记本工作区（三栏）
 import './notes.css';
+// 多维表格
+import './tables.css';
 import { env } from '@/lib/env';
 
 /**

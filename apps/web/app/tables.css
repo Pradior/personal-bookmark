@@ -1,0 +1,309 @@
+/* ==========================================================================
+   多维表格
+   --------------------------------------------------------------------------
+   表格要横向铺开，所以整块占满主区域（不是笔记本那种三栏）。
+   ========================================================================== */
+
+.tables-home {
+  grid-column: 2 / -1;
+  padding: var(--space-4);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.tables-home-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.tables-home-head h1 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.tables-empty {
+  padding: 40px 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.tables-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tables-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elev);
+  text-decoration: none;
+  color: var(--fg);
+}
+
+.tables-card:hover {
+  border-color: var(--accent);
+}
+
+.tables-card-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.tables-field-tag {
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  font-size: 10.5px;
+  color: var(--fg-subtle);
+}
+
+/* ── 表格页 ─────────────────────────────────────────── */
+.table-page {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  gap: 10px;
+}
+
+.table-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.table-title {
+  margin: 0;
+  font-size: 18px;
+  cursor: text;
+}
+
+.table-title-input {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 18px;
+  font-weight: 650;
+  outline: none;
+}
+
+.table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.table-search {
+  width: 160px;
+  height: 30px;
+  font-size: 12.5px;
+}
+
+.table-fields {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elev);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.table-fields-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.table-field-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  background: var(--bg-sunken);
+}
+
+.table-field-chip button {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.table-field-chip button:hover {
+  background: var(--bg-hover);
+  color: var(--danger);
+}
+
+.table-field-form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.table-field-form .input {
+  flex: 1;
+  min-width: 120px;
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.table-field-form .select {
+  height: 28px;
+  font-size: 12.5px;
+}
+
+/* 网格 */
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-elev);
+}
+
+.grid {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 12.5px;
+}
+
+.grid th,
+.grid td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0;
+  height: 32px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.grid th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-sunken);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.th-sort {
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.th-sort:hover {
+  color: var(--accent);
+}
+
+.grid td {
+  padding: 0 8px;
+  min-width: 120px;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+
+.cell-input:focus {
+  background: var(--bg-active);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.row-no {
+  width: 40px;
+  min-width: 40px;
+  text-align: center !important;
+  color: var(--fg-subtle);
+  font-size: 11px;
+}
+
+.row-del {
+  width: 30px;
+  min-width: 30px;
+  text-align: center !important;
+}
+
+.row-del button {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+}
+
+.row-del button:hover {
+  background: var(--bg-hover);
+  color: var(--danger);
+}
+
+.grid-empty {
+  padding: 24px 12px !important;
+  text-align: center !important;
+  color: var(--fg-subtle);
+}
+
+.table-hint {
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@media (max-width: 1023px) {
+  .tables-home,
+  .table-page {
+    grid-column: 1 / -1;
+  }
+
+  .table-search {
+    width: 110px;
+  }
+
+  .grid td {
+    min-width: 100px;
+  }
+}

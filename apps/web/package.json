@@ -16,7 +16,8 @@
     "check:attachments": "node ../../node_modules/tsx/dist/cli.mjs ./test/attachments.check.mts",
     "check:share": "node ../../node_modules/tsx/dist/cli.mjs ./test/share-template.check.mts",
     "check:rich": "node ../../node_modules/tsx/dist/cli.mjs ./test/rich-roundtrip.check.mts",
-    "check:ai": "node ../../node_modules/tsx/dist/cli.mjs ./test/ai-writing.check.mts"
+    "check:ai": "node ../../node_modules/tsx/dist/cli.mjs ./test/ai-writing.check.mts",
+    "check:tables": "node ../../node_modules/tsx/dist/cli.mjs ./test/table-rules.check.mts"
   },
   "dependencies": {
     "@pb/contract": "workspace:*",
