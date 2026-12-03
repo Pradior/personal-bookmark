@@ -1,0 +1,603 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { mdToHtml } from '@pb/core/markdown';
+import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
+
+/**
+ * 笔记本工作区：目录树 · 笔记列表 · 编辑器
+ *
+ * 参考 EdgeEver 的三栏布局，但只取"写作 + 整理 + 检索"这条主干
+ * （差异清单见 docs/notebook.md）。
+ *
+ * 状态策略：
+ *   - **选中哪条笔记**放在 URL 里（`?note=`），刷新/分享链接都能回到原处
+ *   - 笔记本 / 搜索 / 标签也在 URL 里，这样浏览器后退是符合直觉的
+ *   - 正文是本地 state + 防抖保存：不能每次按键都刷新服务端组件，
+ *     否则光标位置会丢
+ */
+
+type Scope = 'all' | 'pinned' | 'archived';
+
+type Props = {
+  notebooks: NotebookRow[];
+  notes: NoteSummary[];
+  selected: NoteDetail | null;
+  /** 当前筛选（来自 URL） */
+  filter: { scope: Scope; notebookId: string | null; tag: string | null; q: string };
+};
+
+const SAVE_DELAY = 800;
+
+export default function NotesWorkspace({ notebooks, notes, selected, filter }: Props) {
+  const router = useRouter();
+
+  /* ── 目录树状态 ─────────────────────────────────── */
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+
+  /* ── 编辑器状态 ─────────────────────────────────── */
+  const [title, setTitle] = useState(selected?.title ?? '');
+  const [content, setContent] = useState(selected?.contentMd ?? '');
+  const [tags, setTags] = useState((selected?.tags ?? []).join(' '));
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [preview, setPreview] = useState(false);
+  const [search, setSearch] = useState(filter.q);
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 上一次保存成功的快照，用来判断有没有真的变化 */
+  const savedSnapshot = useRef({ title: selected?.title ?? '', content: selected?.contentMd ?? '', tags: (selected?.tags ?? []).join(' ') });
+  const currentId = selected?.id ?? null;
+
+  // 切换笔记：重置本地编辑状态（服务端已经把新内容传进来了）
+  useEffect(() => {
+    setTitle(selected?.title ?? '');
+    setContent(selected?.contentMd ?? '');
+    setTags((selected?.tags ?? []).join(' '));
+    savedSnapshot.current = {
+      title: selected?.title ?? '',
+      content: selected?.contentMd ?? '',
+      tags: (selected?.tags ?? []).join(' '),
+    };
+    setSaveState('idle');
+    setPreview(false);
+  }, [selected?.id, selected?.title, selected?.contentMd, selected?.tags]);
+
+  const navigate = useCallback(
+    (patch: Record<string, string | null>) => {
+      const params = new URLSearchParams();
+      const merged: Record<string, string | null> = {
+        scope: filter.scope === 'all' ? null : filter.scope,
+        nb: filter.notebookId,
+        tag: filter.tag,
+        q: filter.q,
+        note: currentId,
+        ...patch,
+      };
+      for (const [k, v] of Object.entries(merged)) {
+        if (v !== null && v !== '') params.set(k, v);
+      }
+      router.push(`/notes${params.size > 0 ? `?${params.toString()}` : ''}`);
+    },
+    [currentId, filter.notebookId, filter.q, filter.scope, filter.tag, router],
+  );
+
+  /** 立即保存（切换笔记、离开页面前调用） */
+  const saveNow = useCallback(async () => {
+    if (!currentId) return;
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    if (
+      savedSnapshot.current.title === title &&
+      savedSnapshot.current.content === content &&
+      savedSnapshot.current.tags === tags
+    ) {
+      return;
+    }
+
+    setSaveState('saving');
+    try {
+      const res = await fetch(`/api/v1/notes/${currentId}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title, contentMd: content, tags: tags.split(/\s+/).filter(Boolean) }),
+        keepalive: true,
+      });
+      if (!res.ok) {
+        setSaveState('error');
+        return;
+      }
+      savedSnapshot.current = { title, content, tags };
+      setSaveState('saved');
+    } catch {
+      setSaveState('error');
+    }
+  }, [content, currentId, tags, title]);
+
+  /** 输入后防抖保存 */
+  useEffect(() => {
+    if (!currentId) return;
+    const changed =
+      savedSnapshot.current.title !== title ||
+      savedSnapshot.current.content !== content ||
+      savedSnapshot.current.tags !== tags;
+    if (!changed) return;
+
+    setSaveState('saving');
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => void saveNow(), SAVE_DELAY);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [content, currentId, saveNow, tags, title]);
+
+  // 关标签页/切走时补一次（keepalive 让请求能发出去）
+  useEffect(() => {
+    const onHide = () => void saveNow();
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') onHide();
+    });
+    return () => window.removeEventListener('pagehide', onHide);
+  }, [saveNow]);
+
+  /* ── 笔记操作 ───────────────────────────────────── */
+
+  async function createNote(notebookId: string | null) {
+    await saveNow();
+    const res = await fetch('/api/v1/notes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ notebookId, title: '', contentMd: '' }),
+    });
+    if (!res.ok) return;
+    const created = (await res.json()) as NoteDetail;
+    router.push(`/notes?note=${created.id}${notebookId ? `&nb=${notebookId}` : ''}`);
+    router.refresh();
+  }
+
+  async function patchNote(id: string, patch: Record<string, unknown>) {
+    await fetch(`/api/v1/notes/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    router.refresh();
+  }
+
+  async function removeNote(id: string) {
+    if (!confirm('删除这条笔记？不可恢复。')) return;
+    await fetch(`/api/v1/notes/${id}`, { method: 'DELETE' });
+    router.push('/notes');
+    router.refresh();
+  }
+
+  /* ── 笔记本操作 ─────────────────────────────────── */
+
+  async function createNotebook() {
+    const name = newName.trim();
+    if (!name) return;
+    await fetch('/api/v1/notebooks', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    setNewName('');
+    setCreating(false);
+    router.refresh();
+  }
+
+  async function renameNotebook(id: string) {
+    const name = renameValue.trim();
+    if (name) {
+      await fetch(`/api/v1/notebooks?id=${id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+    }
+    setRenaming(null);
+    router.refresh();
+  }
+
+  async function deleteNotebook(id: string, name: string) {
+    if (!confirm(`删除笔记本「${name}」？里面的笔记会移到上一级，不会被删。`)) return;
+    await fetch(`/api/v1/notebooks?id=${id}`, { method: 'DELETE' });
+    router.refresh();
+  }
+
+  /* ── 渲染 ───────────────────────────────────────── */
+
+  const roots = notebooks.filter((n) => n.parentId === null);
+  const childrenOf = (id: string) => notebooks.filter((n) => n.parentId === id);
+  const renderedPreview = useMemo(() => mdToHtml(content), [content]);
+
+  return (
+    <div className="notes-shell">
+      {/* ① 目录树 */}
+      <nav className="notes-tree" aria-label="笔记本">
+        <div className="notes-tree-head">
+          <span>笔记本</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setCreating((v) => !v)}
+            title="新建笔记本"
+          >
+            +
+          </button>
+        </div>
+
+        {creating ? (
+          <form
+            className="notes-tree-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void createNotebook();
+            }}
+          >
+            <input
+              className="input"
+              autoFocus
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="笔记本名，回车创建"
+              onBlur={() => setCreating(false)}
+            />
+          </form>
+        ) : null}
+
+        <button
+          type="button"
+          className={`notes-tree-item${filter.scope !== 'all' ? '' : ' is-active'}`}
+          onClick={() => navigate({ scope: null, nb: null })}
+        >
+          <span className="notes-tree-emoji">📚</span>
+          <span className="notes-tree-name">全部笔记</span>
+          <span className="notes-tree-count">{notes.length}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`notes-tree-item${filter.scope === 'pinned' ? ' is-active' : ''}`}
+          onClick={() => navigate({ scope: 'pinned', nb: null })}
+        >
+          <span className="notes-tree-emoji">📌</span>
+          <span className="notes-tree-name">置顶</span>
+        </button>
+
+        <button
+          type="button"
+          className={`notes-tree-item${filter.scope === 'archived' ? ' is-active' : ''}`}
+          onClick={() => navigate({ scope: 'archived', nb: null })}
+        >
+          <span className="notes-tree-emoji">🗄</span>
+          <span className="notes-tree-name">归档</span>
+        </button>
+
+        <div className="notes-tree-divider" />
+
+        {roots.length === 0 ? (
+          <p className="notes-tree-empty">还没有笔记本</p>
+        ) : (
+          roots.map((nb) => (
+            <div key={nb.id}>
+              <div
+                className={`notes-tree-item${filter.notebookId === nb.id ? ' is-active' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="notes-tree-toggle"
+                  onClick={() => setCollapsed((c) => ({ ...c, [nb.id]: !c[nb.id] }))}
+                  aria-label={collapsed[nb.id] ? '展开' : '收起'}
+                >
+                  {childrenOf(nb.id).length > 0 ? (collapsed[nb.id] ? '▸' : '▾') : ' '}
+                </button>
+                <button
+                  type="button"
+                  className="notes-tree-main"
+                  onClick={() => navigate({ nb: nb.id, scope: null })}
+                  onDoubleClick={() => {
+                    setRenaming(nb.id);
+                    setRenameValue(nb.name);
+                  }}
+                  title="双击改名"
+                >
+                  <span className="notes-tree-emoji">{nb.emoji ?? '📓'}</span>
+                  <span className="notes-tree-name">{nb.name}</span>
+                  <span className="notes-tree-count">{nb.noteCount}</span>
+                </button>
+                <button
+                  type="button"
+                  className="notes-tree-del"
+                  title="删除笔记本（笔记会移到上一级）"
+                  onClick={() => void deleteNotebook(nb.id, nb.name)}
+                >
+                  ×
+                </button>
+              </div>
+
+              {renaming === nb.id ? (
+                <form
+                  className="notes-tree-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void renameNotebook(nb.id);
+                  }}
+                >
+                  <input
+                    className="input"
+                    autoFocus
+                    value={renameValue}
+                    onChange={(e) => setRenameValue(e.target.value)}
+                    onBlur={() => setRenaming(null)}
+                  />
+                </form>
+              ) : null}
+
+              {collapsed[nb.id]
+                ? null
+                : childrenOf(nb.id).map((child) => (
+                    <button
+                      key={child.id}
+                      type="button"
+                      className={`notes-tree-item is-child${filter.notebookId === child.id ? ' is-active' : ''}`}
+                      onClick={() => navigate({ nb: child.id, scope: null })}
+                    >
+                      <span className="notes-tree-emoji">{child.emoji ?? '📄'}</span>
+                      <span className="notes-tree-name">{child.name}</span>
+                      <span className="notes-tree-count">{child.noteCount}</span>
+                    </button>
+                  ))}
+            </div>
+          ))
+        )}
+      </nav>
+
+      {/* ② 笔记列表 */}
+      <section className="notes-list" aria-label="笔记列表">
+        <div className="notes-list-head">
+          <form
+            className="notes-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigate({ q: search || null });
+            }}
+          >
+            <input
+              className="input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="搜索标题与正文"
+              aria-label="搜索笔记"
+            />
+          </form>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => void createNote(filter.notebookId ?? null)}
+            title="新建笔记"
+          >
+            + 新笔记
+          </button>
+        </div>
+
+        <div className="notes-list-body">
+          {notes.length === 0 ? (
+            <p className="notes-empty">这里还没有笔记</p>
+          ) : (
+            notes.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className={`notes-card${n.id === currentId ? ' is-active' : ''}`}
+                onClick={() => {
+                  void saveNow();
+                  navigate({ note: n.id });
+                }}
+              >
+                <div className="notes-card-title">
+                  {n.pinned ? <span className="notes-pin">📌</span> : null}
+                  {n.title.trim() || '（无标题）'}
+                </div>
+                <div className="notes-card-excerpt">{n.excerpt || '空笔记'}</div>
+                <div className="notes-card-meta">
+                  <span>{formatWhen(n.updatedAt)}</span>
+                  {n.wordCount > 0 ? <span>{n.wordCount} 字</span> : null}
+                  {n.tags.slice(0, 2).map((t) => (
+                    <span key={t} className="notes-chip">
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* ③ 编辑器 */}
+      <section className="notes-editor" aria-label="编辑器">
+        {!selected ? (
+          <div className="notes-editor-empty">
+            <p>选一条笔记开始写，或者点「+ 新笔记」。</p>
+            <p className="subtle">支持 Markdown：# 标题、**粗体**、- 列表、&gt; 引用、``` 代码块</p>
+          </div>
+        ) : (
+          <>
+            <div className="notes-editor-head">
+              <input
+                className="notes-title-input"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="标题"
+                aria-label="笔记标题"
+              />
+
+              <div className="notes-editor-actions">
+                <span className={`notes-save ${saveState}`}>
+                  {saveState === 'saving'
+                    ? '保存中…'
+                    : saveState === 'saved'
+                      ? '已保存'
+                      : saveState === 'error'
+                        ? '保存失败'
+                        : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPreview((v) => !v)}
+                  title="切换预览"
+                >
+                  {preview ? '编辑' : '预览'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void patchNote(selected.id, { pinned: !selected.pinned })}
+                  title={selected.pinned ? '取消置顶' : '置顶'}
+                >
+                  {selected.pinned ? '📌' : '📍'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void patchNote(selected.id, { archived: !selected.archived })}
+                  title={selected.archived ? '取消归档' : '归档'}
+                >
+                  🗄
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void removeNote(selected.id)}
+                  title="删除"
+                >
+                  🗑
+                </button>
+              </div>
+            </div>
+
+            <div className="notes-toolbar" role="group" aria-label="格式">
+              {[
+                ['# ', '标题'],
+                ['**', '粗体'],
+                ['*', '斜体'],
+                ['- ', '列表'],
+                ['> ', '引用'],
+                ['`', '代码'],
+                ['[](https://)', '链接'],
+              ].map(([insert, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => insertAtCursor(insert ?? '', textareaRef.current, content, setContent)}
+                  title={label}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="notes-editor-meta">
+              <label className="notes-tags">
+                <span>标签</span>
+                <input
+                  className="input"
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  placeholder="空格分隔，如 读书 灵感"
+                />
+              </label>
+              <label className="notes-tags">
+                <span>笔记本</span>
+                <select
+                  className="select"
+                  value={selected.notebookId ?? ''}
+                  onChange={(e) => void patchNote(selected.id, { notebookId: e.target.value || null })}
+                >
+                  <option value="">未分类</option>
+                  {notebooks.map((nb) => (
+                    <option key={nb.id} value={nb.id}>
+                      {nb.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {preview ? (
+              <div
+                className="notes-preview"
+                // 渲染器自己会先转义再套语法，产出不含未转义标签
+                dangerouslySetInnerHTML={{ __html: renderedPreview || '<p class="subtle">空笔记</p>' }}
+              />
+            ) : (
+              <textarea
+                ref={textareaRef}
+                className="notes-textarea"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={'开始写…\n\n# 标题\n- 列表\n**粗体**'}
+                spellCheck={false}
+                aria-label="笔记正文"
+              />
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** 在光标处插入标记；选中文字则包起来 */
+function insertAtCursor(
+  mark: string,
+  el: HTMLTextAreaElement | null,
+  value: string,
+  setValue: (next: string) => void,
+): void {
+  if (!el) {
+    setValue(value + mark);
+    return;
+  }
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  const selected = value.slice(start, end);
+
+  // 成对标记：**、*、` 这类把选区包起来
+  const isPaired = mark.length === 1 || mark === '**';
+  const next = isPaired
+    ? `${value.slice(0, start)}${mark}${selected || ''}${mark}${value.slice(end)}`
+    : `${value.slice(0, start)}${mark}${selected}${value.slice(end)}`;
+
+  setValue(next);
+  const caret = start + mark.length + selected.length;
+  requestAnimationFrame(() => {
+    el.focus();
+    el.setSelectionRange(caret, caret);
+  });
+}
+
+function formatWhen(iso: string): string {
+  const then = new Date(iso).getTime();
+  const diff = Date.now() - then;
+  const min = Math.round(diff / 60_000);
+  if (min < 1) return '刚刚';
+  if (min < 60) return `${min} 分钟前`;
+  const hour = Math.round(min / 60);
+  if (hour < 24) return `${hour} 小时前`;
+  const day = Math.round(hour / 24);
+  if (day < 30) return `${day} 天前`;
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}

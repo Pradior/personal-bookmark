@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import NoteComposer from './NoteComposer';
 import { IconPen } from './icons';
 
 type Phase = 'idle' | 'saving' | 'polling' | 'done' | 'duplicate' | 'failed';
@@ -27,7 +27,6 @@ export default function SaveBox() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [message, setMessage] = useState('');
   const [itemId, setItemId] = useState<string | null>(null);
-  const [noteOpen, setNoteOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const poll = useCallback(
@@ -135,25 +134,13 @@ export default function SaveBox() {
         >
           {phase === 'saving' || phase === 'polling' ? '处理中…' : '保存'}
         </button>
-        <button
-          className="btn"
-          type="button"
-          onClick={() => setNoteOpen(true)}
-          title="写一条文字/图片速记"
-        >
+        {/* 速记已移除：随手记改用「笔记」里的收集箱（见 Sidebar → 笔记）。
+            这里保留一个跳转入口，比让人去找菜单更顺 */}
+        <Link className="btn" href="/notes" title="去笔记本里写">
           <IconPen />
-          <span className="savebox-note-label">速记</span>
-        </button>
+          <span className="savebox-note-label">笔记</span>
+        </Link>
       </div>
-
-      <NoteComposer
-        open={noteOpen}
-        onClose={() => setNoteOpen(false)}
-        onSaved={(id) => {
-          // 存完直接跳到那条速记，省一步
-          router.push(`/item/${id}`);
-        }}
-      />
 
       {phase !== 'idle' && PHASE_TEXT[phase] ? (
         <div

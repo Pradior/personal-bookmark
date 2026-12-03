@@ -6,6 +6,8 @@ import './globals.css';
 import './accent.css';
 // 窄屏 / iOS PWA 的适配集中在这里，避免和桌面规则互相打架
 import './mobile.css';
+// 笔记本工作区（三栏）
+import './notes.css';
 import { env } from '@/lib/env';
 
 /**

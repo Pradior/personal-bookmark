@@ -1,0 +1,453 @@
+/* ==========================================================================
+   笔记本工作区（三栏：目录树 · 笔记列表 · 编辑器）
+   --------------------------------------------------------------------------
+   外层 .shell 在宽屏是「侧栏 | 列表 | 详情」三列，这里要横跨后两列
+   变成自己的三栏，和设置页用的是同一个套路（grid-column: 2 / -1）。
+   ========================================================================== */
+
+.notes-shell {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: 200px 300px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 侧栏位 */
+
+@media (max-width: 1279px) {
+  .notes-shell {
+    grid-template-columns: 180px 260px minmax(0, 1fr);
+  }
+}
+
+/* 窄屏：只显示列表和编辑器，目录树收进抽屉式浮层太复杂，
+   这里改成"上下两块"——列表在上、编辑器在下 */
+@media (max-width: 1023px) {
+  .notes-shell {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow-y: auto;
+  }
+
+  .notes-tree {
+    display: none;
+  }
+}
+
+/* ── 目录树 ─────────────────────────────────────────── */
+.notes-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.notes-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--fg-subtle);
+  text-transform: uppercase;
+}
+
+.notes-tree-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-tree-item:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.notes-tree-item.is-active {
+  background: var(--bg-active);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.notes-tree-item.is-child {
+  padding-left: 22px;
+}
+
+.notes-tree-toggle {
+  width: 14px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.notes-tree-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-tree-emoji {
+  flex: none;
+  font-size: 13px;
+}
+
+.notes-tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-tree-count {
+  flex: none;
+  font-size: 11px;
+  color: var(--fg-subtle);
+}
+
+.notes-tree-del {
+  flex: none;
+  width: 18px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.notes-tree-item:hover .notes-tree-del {
+  opacity: 1;
+}
+
+.notes-tree-form {
+  padding: 4px 6px;
+}
+
+.notes-tree-form .input {
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.notes-tree-divider {
+  height: 1px;
+  margin: 6px 6px;
+  background: var(--border);
+}
+
+.notes-tree-empty {
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+/* ── 笔记列表 ───────────────────────────────────────── */
+.notes-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+}
+
+.notes-list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.notes-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-search .input {
+  height: 30px;
+  font-size: 12.5px;
+  background: var(--bg-sunken);
+  border-color: transparent;
+}
+
+.notes-list-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notes-card {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-card:hover {
+  background: var(--bg-hover);
+}
+
+.notes-card.is-active {
+  background: var(--bg-elev);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-card);
+}
+
+.notes-card-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-pin {
+  font-size: 11px;
+}
+
+.notes-card-excerpt {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.notes-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--fg-subtle);
+}
+
+.notes-chip {
+  color: var(--accent);
+}
+
+.notes-empty {
+  padding: 20px 10px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--fg-subtle);
+}
+
+/* ── 编辑器 ─────────────────────────────────────────── */
+.notes-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.notes-editor-empty {
+  margin: auto;
+  padding: 40px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.notes-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--space-3) var(--space-4) 6px;
+}
+
+.notes-title-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 17px;
+  font-weight: 650;
+  outline: none;
+}
+
+.notes-title-input::placeholder {
+  color: var(--fg-subtle);
+  font-weight: 400;
+}
+
+.notes-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.notes-save {
+  font-size: 11.5px;
+  color: var(--fg-subtle);
+  min-width: 48px;
+  text-align: right;
+}
+
+.notes-save.saved {
+  color: var(--accent);
+}
+
+.notes-save.error {
+  color: var(--danger);
+}
+
+.notes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0 var(--space-4) 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notes-toolbar .btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.notes-editor-meta {
+  display: flex;
+  gap: 12px;
+  padding: 8px var(--space-4);
+  font-size: 12px;
+}
+
+.notes-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  color: var(--fg-subtle);
+}
+
+.notes-tags .input,
+.notes-tags .select {
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.notes-textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: var(--space-3) var(--space-4) 64px;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font-read, ui-monospace, monospace);
+  font-size: 14.5px;
+  line-height: 1.85;
+  resize: none;
+  outline: none;
+}
+
+.notes-preview {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) 64px;
+  font-size: 14.5px;
+  line-height: 1.85;
+}
+
+.notes-preview h1,
+.notes-preview h2,
+.notes-preview h3 {
+  line-height: 1.4;
+  margin: 1.2em 0 0.5em;
+}
+
+.notes-preview p {
+  margin: 0 0 1em;
+}
+
+.notes-preview blockquote {
+  margin: 1em 0;
+  padding: 0.3em 0.9em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--fg-muted);
+}
+
+.notes-preview pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-sunken);
+  font-size: 0.88em;
+}
+
+.notes-preview code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+.notes-preview img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+@media (max-width: 1023px) {
+  .notes-tree {
+    display: none;
+  }
+
+  .notes-list {
+    max-height: 42vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .notes-editor-meta {
+    flex-direction: column;
+    gap: 6px;
+  }
+}

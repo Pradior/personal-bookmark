@@ -6,6 +6,7 @@ import {
   IconBookOpen,
   IconInbox,
   IconLayers,
+  IconPen,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -59,6 +60,10 @@ export default function Sidebar({ appName, data }: Props) {
             <IconBookOpen className="glyph" />
             <span className="label">待读</span>
             <Count n={counts.reading} />
+          </NavItem>
+          <NavItem href="/notes">
+            <IconPen className="glyph" />
+            <span className="label">笔记</span>
           </NavItem>
           <NavItem href="/all">
             <IconLayers className="glyph" />

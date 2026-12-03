@@ -1,135 +1,69 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { getDb, item } from '@pb/db';
+import { z } from 'zod';
 import { authenticate } from '@/lib/session';
-import { ApiError, jsonError } from '@/lib/api';
-import { ingestUpload, MAX_UPLOAD_BYTES, MAX_UPLOAD_COUNT } from '@/lib/noteAssets';
-import { countWords, textToHtml, titleFromText } from '@/lib/noteText';
+import { ApiError, jsonError, parseBody, parseQuery } from '@/lib/api';
+import { createNote, listNotes } from '@/lib/notebooks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-
 /**
- * 创建文字/图片速记（不走网络抓取）。
+ * 笔记列表 / 新建
  *
- * multipart/form-data:
- *   text    纯文本，可空（只贴图片也行）
- *   images  0–9 个文件
+ * 这个路由原来是"速记"（multipart 收文字+图片）。速记功能已移除，
+ * 这里改成笔记本的笔记接口 —— 同一个 URL 语义更直观：/api/v1/notes 就是笔记。
  */
+
+const ListQuery = z.object({
+  scope: z.enum(['all', 'pinned', 'archived', 'notebook']).default('all'),
+  notebookId: z.string().uuid().optional(),
+  q: z.string().max(120).optional(),
+  tag: z.string().max(40).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+});
+
+export async function GET(req: NextRequest): Promise<NextResponse> {
+  try {
+    const auth = await authenticate(req);
+    if (!auth) throw new ApiError(401, 'UNAUTHORIZED', '未登录');
+
+    const q = parseQuery(req, ListQuery);
+    const notes = await listNotes({
+      scope: q.scope,
+      notebookId: q.notebookId ?? null,
+      search: q.q,
+      tag: q.tag,
+      limit: q.limit,
+    });
+
+    return NextResponse.json({ notes });
+  } catch (err) {
+    return jsonError(err);
+  }
+}
+
+const CreateBody = z.object({
+  notebookId: z.string().uuid().nullable().optional(),
+  title: z.string().max(300).optional(),
+  contentMd: z.string().max(500_000).optional(),
+  tags: z.array(z.string().max(24)).max(30).optional(),
+});
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const auth = await authenticate(req);
     if (!auth) throw new ApiError(401, 'UNAUTHORIZED', '未登录');
-    if (!auth.scopes.includes('write')) {
-      throw new ApiError(403, 'FORBIDDEN', '该令牌无写入权限');
-    }
+    if (!auth.scopes.includes('write')) throw new ApiError(403, 'FORBIDDEN', '该令牌无写入权限');
 
-    let form: FormData;
-    try {
-      form = await req.formData();
-    } catch {
-      throw new ApiError(400, 'BAD_REQUEST', '请求体应为 multipart/form-data');
-    }
+    const body = await parseBody(req, CreateBody);
+    const created = await createNote({
+      notebookId: body.notebookId ?? null,
+      title: body.title,
+      contentMd: body.contentMd,
+      tags: body.tags,
+    });
 
-    const text = String(form.get('text') ?? '').trim();
-    const files = form
-      .getAll('images')
-      .filter((v): v is File => typeof v === 'object' && v !== null && 'arrayBuffer' in v);
-
-    if (text.length === 0 && files.length === 0) {
-      throw new ApiError(400, 'BAD_REQUEST', '速记内容为空：写点文字或贴张图');
-    }
-    if (text.length > 100_000) {
-      throw new ApiError(400, 'BAD_REQUEST', '文字太长了（上限 10 万字）');
-    }
-    if (files.length > MAX_UPLOAD_COUNT) {
-      throw new ApiError(400, 'BAD_REQUEST', `最多 ${MAX_UPLOAD_COUNT} 张图`);
-    }
-
-    const db = getDb();
-
-    // 先建条目：图片的 asset 需要 itemId（外键 + cascade 清理）
-    const [created] = await db
-      .insert(item)
-      .values({
-        type: 'note',
-        source: 'manual',
-        status: 'inbox',
-        url: null,
-        canonicalUrl: null,
-        title: titleFromText(text) ?? '未命名速记',
-        siteName: '速记',
-        excerpt: text.slice(0, 200) || null,
-        fetchState: 'done',
-        fetchedAt: new Date(),
-        meta: { client: 'pwa', kind: 'note' },
-      })
-      .returning({ id: item.id });
-
-    if (!created) throw new ApiError(500, 'INTERNAL', '创建速记失败');
-    const itemId = created.id;
-
-    // 逐张处理，单张失败不影响整条
-    const imageParts: string[] = [];
-    const failures: { name: string; reason: string }[] = [];
-    let coverAssetId: string | null = null;
-    let wordCount = countWords(text);
-
-    for (const file of files) {
-      const name = file.name || 'image';
-      try {
-        if (file.size > MAX_UPLOAD_BYTES) {
-          failures.push({ name, reason: '超过 15MB' });
-          continue;
-        }
-        const buffer = Buffer.from(await file.arrayBuffer());
-        const ingested = await ingestUpload(db, itemId, { buffer, name });
-        if (!ingested) {
-          failures.push({ name, reason: '处理失败' });
-          continue;
-        }
-        if (!coverAssetId) coverAssetId = ingested.assetId;
-        imageParts.push(
-          `<p><img src="/api/v1/assets/${ingested.assetId}"${
-            ingested.width && ingested.height
-              ? ` width="${ingested.width}" height="${ingested.height}"`
-              : ''
-          } alt="" /></p>`,
-        );
-      } catch (err) {
-        failures.push({ name, reason: err instanceof Error ? err.message : '未知错误' });
-      }
-    }
-
-    const contentHtml = [textToHtml(text), ...imageParts].filter(Boolean).join('\n');
-    const contentText = text;
-
-    await db
-      .update(item)
-      .set({
-        contentHtml,
-        contentText,
-        wordCount,
-        coverAssetId,
-        updatedAt: new Date(),
-        meta: {
-          client: 'pwa',
-          kind: 'note',
-          imageCount: imageParts.length,
-          ...(failures.length ? { uploadFailures: failures } : {}),
-        },
-      })
-      .where(eq(item.id, itemId));
-
-    return NextResponse.json(
-      {
-        itemId,
-        imageCount: imageParts.length,
-        failures,
-      },
-      { status: 201 },
-    );
+    return NextResponse.json(created, { status: 201 });
   } catch (err) {
     return jsonError(err);
   }

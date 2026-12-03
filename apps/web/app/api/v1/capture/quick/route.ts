@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
 import { detectQuickInput } from '@pb/core';
-import { getDb, item } from '@pb/db';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError } from '@/lib/api';
 import { saveLinkCapture } from '@/lib/captureSave';
 import { clientKey, rateLimit } from '@/lib/ratelimit';
-import { notePreview, textToHtml, titleFromText, countWords } from '@/lib/noteText';
+import { createNote, getOrCreateDefaultNotebook } from '@/lib/notebooks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -65,43 +63,28 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // 速记：不需要抓取，直接就是 done 状态
+    /**
+     * 没有链接 = 随手记。
+     *
+     * 速记（item type=note）已经移除，改为写进笔记本的「收集箱」。
+     * 手机快捷指令的用法不变：复制一句话、轻点背面，内容落到笔记里。
+     */
     if (detected.text.length > 100_000) {
       throw new ApiError(400, 'BAD_REQUEST', '文字太长（上限 10 万字）');
     }
 
-    const db = getDb();
-    const html = textToHtml(detected.text);
-
-    const [inserted] = await db
-      .insert(item)
-      .values({
-        type: 'note',
-        source: 'manual',
-        status: 'inbox',
-        url: null,
-        canonicalUrl: null,
-        title: titleFromText(detected.text),
-        excerpt: notePreview(detected.text),
-        contentHtml: html,
-        contentText: detected.text,
-        wordCount: countWords(detected.text),
-        fetchState: 'done',
-        fetchedAt: new Date(),
-        meta: { client: 'shortcut' },
-      })
-      .returning({ id: item.id });
-
-    if (!inserted) throw new ApiError(500, 'INTERNAL', '写入速记失败');
+    const notebookId = await getOrCreateDefaultNotebook();
+    const created = await createNote({ notebookId, contentMd: detected.text, tags: ['速记'] });
 
     return NextResponse.json(
       {
         ok: true,
         kind: 'note',
-        itemId: inserted.id,
+        itemId: created.id,
+        noteId: created.id,
         duplicate: false,
         status: 'saved',
-        message: '已存为速记',
+        message: '已存到笔记的收集箱',
       },
       { status: 200 },
     );

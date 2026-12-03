@@ -70,6 +70,14 @@ export {
 
 export { detectQuickInput, type QuickInput } from './quickInput';
 
+export {
+  mdToHtml,
+  mdToText,
+  mdExcerpt,
+  countMdWords,
+  extractInlineTags,
+} from './markdown';
+
 // 纯逻辑，不含 sharp —— web 可以安全引用
 export {
   DEFAULT_RENDER,

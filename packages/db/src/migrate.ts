@@ -44,6 +44,9 @@ async function main(): Promise<void> {
     // 3) 函数索引 / 向量索引
     await runSqlFile(pool, 'sql/002_indexes.sql');
 
+    // 4) 笔记的全文检索索引（依赖 pg_trgm，见 001）
+    await runSqlFile(pool, 'sql/003_note_indexes.sql');
+
     console.log('[migrate] 全部完成 ✅');
   } finally {
     await pool.end();

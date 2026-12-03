@@ -11,9 +11,8 @@ import {
   type AesKeyMaterial,
 } from '@pb/core/wecomCrypto';
 import { detectQuickInput } from '@pb/core';
-import { getDb, item } from '@pb/db';
 import { saveLinkCapture } from '@/lib/captureSave';
-import { countWords, notePreview, textToHtml, titleFromText } from '@/lib/noteText';
+import { createNote, getOrCreateDefaultNotebook } from '@/lib/notebooks';
 import { readCallbackParams } from '@/lib/wecomQuery';
 
 export const runtime = 'nodejs';
@@ -253,26 +252,17 @@ async function handleMessage(
 
     if (detected.text.length > 100_000) return '文字太长（上限 10 万字），没存';
 
-    const db = getDb();
-    const [note] = await db.insert(item).values({
-      type: 'note',
-      source: 'manual',
-      status: 'inbox',
-      url: null,
-      canonicalUrl: null,
-      title: titleFromText(detected.text),
-      excerpt: notePreview(detected.text),
-      contentHtml: textToHtml(detected.text),
-      contentText: detected.text,
-      wordCount: countWords(detected.text),
-      fetchState: 'done',
-      fetchedAt: new Date(),
-      meta: { client: 'wecom', wecomFromUser: fromUser ?? undefined },
-    }).returning({ id: item.id });
+    // 速记已并入笔记本：没有链接的文字写进「收集箱」
+    const notebookId = await getOrCreateDefaultNotebook();
+    const created = await createNote({
+      notebookId,
+      contentMd: detected.text,
+      tags: ['速记'],
+    });
 
-    console.log(`[wecom] 已存为速记 ${note?.id ?? '(未返回 id)'}，${detected.text.length} 字`);
+    console.log(`[wecom] 已写入笔记 ${created.id}，${detected.text.length} 字`);
     // 加一句提示：转发卡片如果被转成纯文本，用户以为存了文章，其实只存了标题
-    return '已存为速记 ✓（想存文章的话，复制链接直接发我）';
+    return '已存到笔记的收集箱 ✓（想存文章的话，复制链接直接发我）';
   }
 
   // 其它类型先明确说不支持，别静默失败

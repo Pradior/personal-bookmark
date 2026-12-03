@@ -92,6 +92,9 @@ jobs:
       - name: 自检：企业微信主动通知
         run: node node_modules/tsx/dist/cli.mjs scripts/check-wecom-notify.mts
 
+      - name: 自检：Markdown 渲染
+        run: pnpm --filter @pb/core check:markdown
+
       - name: 自检：企业微信加解密与消息解析
         run: pnpm --filter @pb/core check:wecom
 

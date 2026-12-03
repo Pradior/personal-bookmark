@@ -42,11 +42,12 @@
 | **导出**（Markdown + 图片 + JSON，Obsidian 直接可读） | |
 | **备份/恢复脚本**（pg_dump + data，带校验和） | |
 | **阅读进度跨设备同步**（读到哪了就存哪，卡片显示百分比） | |
+| **笔记本**（三栏工作区：目录树 / 列表 / Markdown 编辑器，参考 EdgeEver） | |
 | 玻璃拟态界面层（导航与浮层，正文保持哑光） | |
 
-自检：**718 项断言**（URL 22 / 公众号 68 / 小红书 50 / 抖音 31 / 凭据 22 / 提示合并 17 /
+自检：**764 项断言**（URL 22 / 公众号 68 / 小红书 50 / 抖音 31 / 凭据 22 / 提示合并 17 /
 图片变体 29 / 通用站点 13 / 规则分类 23 / 高亮定位 21 / 高亮 DOM 23 / 搜索切分 23 /
-SQL 25 / 密码 16 / 浏览器 14 / 回收站保留 11 / LLM 解析 32 / 快捷输入 17 / 企业微信 60 / 企业微信回调参数 16 / 企业微信通知 36 / 强调色 34 / 移动端 23 / 导出转换 26 / API 鉴权 32 / 阅读进度 34），
+SQL 25 / 密码 16 / 浏览器 14 / 回收站保留 11 / LLM 解析 32 / 快捷输入 17 / 企业微信 60 / 企业微信回调参数 16 / 企业微信通知 36 / 强调色 34 / 移动端 23 / 导出转换 26 / API 鉴权 32 / 阅读进度 34 / Markdown 渲染 46），
 外加 compose 与浏览器扩展的静态校验。
 
 设计与架构决策全部记录在 **[SPEC.md](./SPEC.md)**，动手前请先读它。
@@ -138,6 +139,7 @@ ghcr.io/pradior/personal-bookmark-worker:latest
 | [docs/backup.md](docs/backup.md) | 备份 / 恢复 / 迁移到新机器 |
 | [docs/mobile-ios.md](docs/mobile-ios.md) | 手机上怎么最快存进来（快捷指令 + 轻点背面） |
 | [docs/wecom-bot.md](docs/wecom-bot.md) | 企业微信「转发即存档」（可选） |
+| [docs/notebook.md](docs/notebook.md) | 笔记本（含与 EdgeEver 的差异清单） |
 
 部署只要两个文件（`docker-compose.yml` + `.env.example`），详见 [docs/deploy-ugreen.md](docs/deploy-ugreen.md)。
 

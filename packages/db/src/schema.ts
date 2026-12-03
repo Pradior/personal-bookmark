@@ -406,3 +406,63 @@ export const siteCredential = pgTable(
   },
   (t) => [uniqueIndex('site_credential_domain_idx').on(t.domain)],
 );
+
+/* ── 笔记本（Notebook） ─────────────────────────────── *
+ *
+ * 参考 EdgeEver 的三栏笔记工作区：笔记本树 · 笔记列表 · 编辑器。
+ *
+ * 为什么**不复用 item 表**：
+ *   item 是"外部抓来的内容"，有抓取状态、封面、原始快照、图片管线；
+ *   笔记是"自己写的内容"，没有抓取概念。塞进同一张表会让
+ *   `fetchState` 之类的字段对一半行永远无意义，查询也要处处加 type 判断。
+ *   分表反而简单。
+ */
+export const notebook = pgTable(
+  'notebook',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** 无限层级目录树；null = 顶层 */
+    parentId: uuid('parent_id').references((): AnyPgColumn => notebook.id, {
+      onDelete: 'cascade',
+    }),
+    name: varchar('name', { length: 120 }).notNull(),
+    sort: integer('sort').notNull().default(0),
+    /** 笔记本图标（emoji）。EdgeEver 叫"封面"，这里只做图标，不做杂志封面图 */
+    emoji: varchar('emoji', { length: 8 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notebook_parent_idx').on(t.parentId, t.sort)],
+);
+
+/* ── 笔记 ───────────────────────────────────────────── *
+ *
+ * 正文存 Markdown 源（content_md）—— 这是 EdgeEver "开放数据架构"的核心：
+ * 数据库随便导，任何 Markdown 工具都能读。
+ * content_html 只作缓存（列表摘要、搜索），可从 md 重新渲染。
+ */
+export const note = pgTable(
+  'note',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    notebookId: uuid('notebook_id').references(() => notebook.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    /** Markdown 源，唯一真相 */
+    contentMd: text('content_md').notNull().default(''),
+    /** 渲染后的 HTML 缓存 */
+    contentHtml: text('content_html'),
+    /** 列表里显示的一行摘要 */
+    excerpt: text('excerpt'),
+    /** 标签。用数组而不是关联表：笔记的标签是"随手打"，不需要计数与去重表 */
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    pinned: boolean('pinned').notNull().default(false),
+    archived: boolean('archived').notNull().default(false),
+    wordCount: integer('word_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('note_notebook_idx').on(t.notebookId, t.updatedAt),
+    index('note_pinned_idx').on(t.pinned, t.updatedAt),
+  ],
+);

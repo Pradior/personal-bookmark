@@ -1,0 +1,369 @@
+/**
+ * 笔记本与笔记的数据操作
+ *
+ * 设计要点（与 EdgeEver 的对应关系见 docs/notebook.md）：
+ *   - 笔记本是**无限层级目录树**（parentId 自引用）
+ *   - 笔记正文只存 Markdown（content_md 是唯一真相），HTML 是缓存
+ *   - 删除笔记本时**不删笔记**：笔记上移到父级（或未分类），
+ *     子笔记本也上移 —— 用户点删除的本意是"去掉这个分类"，不是"清空内容"
+ */
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { countMdWords, extractInlineTags, mdExcerpt, mdToHtml, mdToText } from '@pb/core';
+import { getDb, note, notebook } from '@pb/db';
+
+export type NotebookRow = {
+  id: string;
+  parentId: string | null;
+  name: string;
+  emoji: string | null;
+  sort: number;
+  noteCount: number;
+};
+
+export type NoteSummary = {
+  id: string;
+  notebookId: string | null;
+  title: string;
+  excerpt: string | null;
+  tags: string[];
+  pinned: boolean;
+  archived: boolean;
+  wordCount: number;
+  updatedAt: string;
+};
+
+export type NoteDetail = NoteSummary & {
+  contentMd: string;
+  createdAt: string;
+};
+
+/* ── 笔记本 ─────────────────────────────────────────── */
+
+export async function listNotebooks(): Promise<NotebookRow[]> {
+  const db = getDb();
+
+  const [rows, counts] = await Promise.all([
+    db
+      .select({
+        id: notebook.id,
+        parentId: notebook.parentId,
+        name: notebook.name,
+        emoji: notebook.emoji,
+        sort: notebook.sort,
+      })
+      .from(notebook)
+      .orderBy(asc(notebook.sort), asc(notebook.name)),
+    db
+      .select({ notebookId: note.notebookId, n: sql<number>`count(*)::int` })
+      .from(note)
+      .where(and(eq(note.archived, false), sql`${note.notebookId} is not null`))
+      .groupBy(note.notebookId),
+  ]);
+
+  const countMap = new Map(counts.map((c) => [c.notebookId, Number(c.n)]));
+  return rows.map((r) => ({ ...r, noteCount: countMap.get(r.id) ?? 0 }));
+}
+
+export async function createNotebook(name: string, parentId: string | null = null) {
+  const db = getDb();
+  const trimmed = name.trim().slice(0, 120);
+  if (!trimmed) throw new Error('笔记本名不能为空');
+
+  const [row] = await db
+    .insert(notebook)
+    .values({ name: trimmed, parentId })
+    .returning();
+  return row;
+}
+
+/** 改名 / 改图标 / 换父级 / 排序 */
+export async function updateNotebook(
+  id: string,
+  patch: { name?: string; emoji?: string | null; parentId?: string | null; sort?: number },
+) {
+  const db = getDb();
+  const values: Record<string, unknown> = { updatedAt: new Date() };
+
+  if (typeof patch.name === 'string' && patch.name.trim().length > 0) {
+    values.name = patch.name.trim().slice(0, 120);
+  }
+  if (patch.emoji !== undefined) values.emoji = patch.emoji;
+  if (patch.sort !== undefined) values.sort = patch.sort;
+  if (patch.parentId !== undefined) {
+    // 不能把自己设成自己的父级，也不能挂到自己的子孙下面（会成环）
+    if (patch.parentId === id) throw new Error('不能把笔记本挂到自己下面');
+    if (patch.parentId) {
+      const all = await db.select({ id: notebook.id, parentId: notebook.parentId }).from(notebook);
+      if (isDescendant(all, patch.parentId, id)) {
+        throw new Error('不能把笔记本挂到自己的子笔记本下面');
+      }
+    }
+    values.parentId = patch.parentId;
+  }
+
+  const [row] = await db.update(notebook).set(values).where(eq(notebook.id, id)).returning();
+  return row ?? null;
+}
+
+/**
+ * 删除笔记本：**不删笔记**。
+ * 笔记上移到父级；直接子笔记本也上移。
+ */
+export async function deleteNotebook(id: string): Promise<boolean> {
+  const db = getDb();
+
+  const [target] = await db
+    .select({ id: notebook.id, parentId: notebook.parentId })
+    .from(notebook)
+    .where(eq(notebook.id, id))
+    .limit(1);
+  if (!target) return false;
+
+  const parentId = target.parentId;
+  await db.update(note).set({ notebookId: parentId }).where(eq(note.notebookId, id));
+  await db.update(notebook).set({ parentId }).where(eq(notebook.parentId, id));
+  await db.delete(notebook).where(eq(notebook.id, id));
+  return true;
+}
+
+/** 判断 maybeChild 是否是 ancestorId 的子孙（防环） */
+function isDescendant(
+  all: { id: string; parentId: string | null }[],
+  maybeChild: string,
+  ancestorId: string,
+): boolean {
+  const byId = new Map(all.map((n) => [n.id, n.parentId]));
+  let cursor: string | null = maybeChild;
+  const seen = new Set<string>();
+
+  while (cursor) {
+    if (cursor === ancestorId) return true;
+    if (seen.has(cursor)) return false;
+    seen.add(cursor);
+    cursor = byId.get(cursor) ?? null;
+  }
+  return false;
+}
+
+/* ── 笔记 ───────────────────────────────────────────── */
+
+export type ListNotesOptions = {
+  /** 显式传 null = 查"未分类"；不传 = 不限笔记本 */
+  notebookId?: string | null;
+  /** 'all' = 不分笔记本 */
+  scope?: 'all' | 'pinned' | 'archived' | 'notebook';
+  search?: string;
+  tag?: string | null;
+  limit?: number;
+};
+
+export async function listNotes(options: ListNotesOptions = {}): Promise<NoteSummary[]> {
+  const db = getDb();
+  const where = [];
+
+  if (options.scope === 'archived') where.push(eq(note.archived, true));
+  else where.push(eq(note.archived, false));
+
+  if (options.scope === 'pinned') where.push(eq(note.pinned, true));
+
+  if (options.scope === 'notebook') {
+    if (options.notebookId === null) where.push(isNull(note.notebookId));
+    else if (options.notebookId) where.push(eq(note.notebookId, options.notebookId));
+  }
+
+  if (options.tag) {
+    where.push(sql`${note.tags} @> ARRAY[${options.tag}]::text[]`);
+  }
+
+  if (options.search?.trim()) {
+    const term = options.search.trim().slice(0, 100);
+    const pattern = `%${term.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+    // 标题或正文命中即可。中文没有分词，ILIKE 子串比 tsvector 更可靠；
+    // 索引走 gin_trgm（003_note_indexes.sql）
+    where.push(or(ilike(note.title, pattern), ilike(note.contentMd, pattern)));
+  }
+
+  const rows = await db
+    .select({
+      id: note.id,
+      notebookId: note.notebookId,
+      title: note.title,
+      excerpt: note.excerpt,
+      tags: note.tags,
+      pinned: note.pinned,
+      archived: note.archived,
+      wordCount: note.wordCount,
+      updatedAt: note.updatedAt,
+    })
+    .from(note)
+    .where(where.length > 0 ? and(...where) : undefined)
+    // 置顶优先，然后按更新时间倒序
+    .orderBy(desc(note.pinned), desc(note.updatedAt))
+    .limit(options.limit ?? 200);
+
+  return rows.map((r) => ({
+    ...r,
+    updatedAt: r.updatedAt.toISOString(),
+  }));
+}
+
+export async function getNote(id: string): Promise<NoteDetail | null> {
+  const db = getDb();
+  const [row] = await db.select().from(note).where(eq(note.id, id)).limit(1);
+  if (!row) return null;
+
+  return {
+    id: row.id,
+    notebookId: row.notebookId,
+    title: row.title,
+    contentMd: row.contentMd,
+    excerpt: row.excerpt,
+    tags: row.tags,
+    pinned: row.pinned,
+    archived: row.archived,
+    wordCount: row.wordCount,
+    updatedAt: row.updatedAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** 从 Markdown 推出派生字段，避免调用方每次手算 */
+function derive(md: string) {
+  const text = mdToText(md);
+  return {
+    contentHtml: mdToHtml(md),
+    excerpt: mdExcerpt(md),
+    wordCount: countMdWords(md),
+    inlineTags: extractInlineTags(md),
+    isEmpty: text.trim().length === 0,
+  };
+}
+
+export async function createNote(input: {
+  notebookId?: string | null;
+  title?: string;
+  contentMd?: string;
+  tags?: string[];
+}): Promise<NoteDetail> {
+  const db = getDb();
+  const md = input.contentMd ?? '';
+  const d = derive(md);
+
+  const tags = dedupeTags([...(input.tags ?? []), ...d.inlineTags]);
+
+  const [row] = await db
+    .insert(note)
+    .values({
+      notebookId: input.notebookId ?? null,
+      title: (input.title ?? '').slice(0, 300),
+      contentMd: md,
+      contentHtml: d.contentHtml,
+      excerpt: d.excerpt,
+      tags,
+      wordCount: d.wordCount,
+    })
+    .returning();
+
+  if (!row) throw new Error('创建笔记失败');
+  return (await getNote(row.id))!;
+}
+
+export async function updateNote(
+  id: string,
+  patch: {
+    title?: string;
+    contentMd?: string;
+    tags?: string[];
+    pinned?: boolean;
+    archived?: boolean;
+    notebookId?: string | null;
+  },
+): Promise<NoteDetail | null> {
+  const db = getDb();
+  const values: Record<string, unknown> = { updatedAt: new Date() };
+
+  if (typeof patch.title === 'string') values.title = patch.title.slice(0, 300);
+  if (typeof patch.contentMd === 'string') {
+    const d = derive(patch.contentMd);
+    values.contentMd = patch.contentMd;
+    values.contentHtml = d.contentHtml;
+    values.excerpt = d.excerpt;
+    values.wordCount = d.wordCount;
+    // 正文里的行内标签并入标签列表
+    if (d.inlineTags.length > 0) {
+      const [current] = await db.select({ tags: note.tags }).from(note).where(eq(note.id, id));
+      values.tags = dedupeTags([...(patch.tags ?? current?.tags ?? []), ...d.inlineTags]);
+    }
+  }
+  if (patch.tags) values.tags = dedupeTags(patch.tags);
+  if (typeof patch.pinned === 'boolean') values.pinned = patch.pinned;
+  if (typeof patch.archived === 'boolean') values.archived = patch.archived;
+  if (patch.notebookId !== undefined) values.notebookId = patch.notebookId;
+
+  const [row] = await db.update(note).set(values).where(eq(note.id, id)).returning({ id: note.id });
+  if (!row) return null;
+  return getNote(id);
+}
+
+export async function deleteNote(id: string): Promise<boolean> {
+  const db = getDb();
+  const rows = await db.delete(note).where(eq(note.id, id)).returning({ id: note.id });
+  return rows.length > 0;
+}
+
+/** 批量移动 / 归档 / 删除（列表多选） */
+export async function bulkNotes(
+  ids: string[],
+  action: 'move' | 'archive' | 'unarchive' | 'delete' | 'pin' | 'unpin',
+  notebookId?: string | null,
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const db = getDb();
+
+  if (action === 'delete') {
+    const rows = await db.delete(note).where(inArray(note.id, ids)).returning({ id: note.id });
+    return rows.length;
+  }
+
+  const values: Record<string, unknown> = { updatedAt: new Date() };
+  if (action === 'move') values.notebookId = notebookId ?? null;
+  if (action === 'archive') values.archived = true;
+  if (action === 'unarchive') values.archived = false;
+  if (action === 'pin') values.pinned = true;
+  if (action === 'unpin') values.pinned = false;
+
+  const rows = await db
+    .update(note)
+    .set(values)
+    .where(inArray(note.id, ids))
+    .returning({ id: note.id });
+  return rows.length;
+}
+
+/** 默认笔记本（没有笔记本时，新笔记落到这里） */
+export async function getOrCreateDefaultNotebook(): Promise<string> {
+  const db = getDb();
+  const [existing] = await db
+    .select({ id: notebook.id })
+    .from(notebook)
+    .where(eq(notebook.name, '收集箱'))
+    .limit(1);
+  if (existing) return existing.id;
+
+  const [created] = await db
+    .insert(notebook)
+    .values({ name: '收集箱', emoji: '📥', sort: -1 })
+    .returning({ id: notebook.id });
+  return created!.id;
+}
+
+function dedupeTags(tags: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of tags) {
+    const tag = raw.trim().replace(/^#/, '').slice(0, 24);
+    if (!tag) continue;
+    if (!out.includes(tag)) out.push(tag);
+    if (out.length >= 30) break;
+  }
+  return out;
+}
