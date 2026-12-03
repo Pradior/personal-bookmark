@@ -1,4 +1,5 @@
 import type { SidebarData } from '@/lib/queries';
+import { env } from '@/lib/env';
 import BrandMark from './BrandMark';
 import CollectionNav from './CollectionNav';
 import NavItem from './NavItem';
@@ -65,6 +66,19 @@ export default function Sidebar({ appName, data }: Props) {
             <IconPen className="glyph" />
             <span className="label">笔记</span>
           </NavItem>
+          {/* 装了 EdgeEver 才显示：富文本/多维表格/思维导图/海报/AI/插件都在那边 */}
+          {env.edgeEverUrl ? (
+            <a
+              className="nav-item"
+              href={env.edgeEverUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="完整知识库（EdgeEver）"
+            >
+              <IconBookOpen className="glyph" />
+              <span className="label">知识库 ↗</span>
+            </a>
+          ) : null}
           <NavItem href="/all">
             <IconLayers className="glyph" />
             <span className="label">全部条目</span>

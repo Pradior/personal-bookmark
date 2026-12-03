@@ -1,0 +1,47 @@
+# EdgeEver 覆盖文件（可选）—— 完整知识库
+#
+# 背景：EdgeEver（https://github.com/tianma-if/edgeever）是 AGPL-3.0 的完整产品，
+# 有富文本编辑器、多维表格、思维导图、画布海报、模板库、AI 写作、插件市场、
+# MCP/ACP、多端客户端。它**不是能嵌进来的库**：2042 个 TS/TSX 文件、
+# apps/{web,api,mobile,desktop} 与 Cloudflare Workers + D1 + R2 的架构，
+# 与本项目（Next.js + Postgres + Drizzle）不是一套技术栈。
+#
+# 所以这里用**并排部署**：跑官方镜像，本项目只做入口与数据打通。
+# 好处：功能 100% 原版、升级跟着官方走、AGPL 不传染本项目（两个独立进程）。
+#
+# 用法：
+#   cat >> .env <<'EOF'
+#   EDGE_EVER_AUTH_PASSWORD=至少32位的密码
+#   EDGE_EVER_URL=http://192.168.x.x:8788
+#   EOF
+#   sudo docker compose -f docker-compose.yml -f docker-compose.edgeever.yml --profile kb up -d
+#
+# 端口刻意用 8788（不是官方默认 8787），避免和你 NAS 上已有的服务撞车。
+
+services:
+  pb-edgeever:
+    image: ghcr.io/tianma-if/edgeever:${EDGE_EVER_VERSION:-latest}
+    container_name: pb-edgeever
+    init: true
+    profiles: ['kb']
+    ports:
+      - "${EDGE_EVER_PORT:-8788}:8787"
+    environment:
+      EDGE_EVER_AUTH_USERNAME: ${EDGE_EVER_AUTH_USERNAME:-admin}
+      EDGE_EVER_AUTH_PASSWORD: ${EDGE_EVER_AUTH_PASSWORD:?请在 .env 里设置 EDGE_EVER_AUTH_PASSWORD（建议 32 位以上）}
+      EDGE_EVER_CONTAINER_IMAGE: ghcr.io/tianma-if/edgeever
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      # 数据全在这个目录（SQLite + 附件），备份它即可
+      - ./data/edgeever:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    restart: unless-stopped

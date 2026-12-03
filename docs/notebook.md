@@ -84,7 +84,70 @@ sudo docker compose exec -T pb-web \
 迁移会把每条速记写成一篇笔记（正文取原 `content_text`），然后删掉对应的 item 行。
 **迁移前建议先备份**（`scripts/backup.sh`）。
 
-## 数据模型
+## 为什么不能把 EdgeEver 的代码"嵌"进来
+
+用户的诉求很直接：那些功能我都要，你写不了就把它的代码复制过来。
+
+**技术上做不到"镶嵌"，法律上也不许**。三条硬事实（都核对过仓库）：
+
+| 事实 | 具体 |
+|---|---|
+| **许可** | EdgeEver 是 **AGPL-3.0**（不是 MIT/Apache）。把它的代码并入本项目，本项目就必须整体改成 AGPL-3.0，包括"网络使用即须提供源码"的条款。本项目现在是 MIT |
+| **体量** | 3544 个文件、**2042 个 TS/TSX/MJS**、`apps/{web,api,mobile,desktop}` + `packages/*` + 107 个 migration + 10 个 Rust crate |
+| **架构** | Cloudflare Workers + D1（SQLite）+ R2，Hono 路由，Bun 运行时。本项目是 Next.js 15 + **Postgres** + Drizzle。合并 = 把它的数据层、路由层、编辑器全部重写一遍 |
+
+「复制文件进来」在 AGPL 下不是灰区：只要分发/对外提供服务，就得开源整个衍生作品。
+真要那样做，等于这个项目从此变成 EdgeEver 的一个分支，而不是"bookmark 里加个笔记本"。
+
+## 正确做法：并排部署 + 入口打通
+
+跑官方镜像（一个容器），本项目只做**入口**和**数据互通**，两套代码互不侵入。
+
+```bash
+# 1. 设密码（32 位以上）与地址
+cat >> .env <<'EOF'
+EDGE_EVER_AUTH_PASSWORD=换成一个长密码
+EDGE_EVER_URL=http://192.168.1.10:8788
+EOF
+
+# 2. 只起 EdgeEver（不动 bookmark）
+sudo docker compose -f docker-compose.yml \
+  -f docker-compose.edgeever.yml --profile kb up -d
+
+# 3. 浏览器打开 http://192.168.1.10:8788 登录
+```
+
+- 端口用 **8788**（官方默认 8787），避免和 NAS 上已有服务撞车
+- 数据在 `./data/edgeever`，备份这个目录即可
+- 设了 `EDGE_EVER_URL` 后，侧栏出现「知识库 ↗」，设置 → 数据与备份 里也有说明
+- 没设变量就不显示入口 —— 不装的人不会看到一个点了报错的链接
+
+### 数据怎么互通
+
+| 方向 | 做法 |
+|---|---|
+| bookmark → EdgeEver | 设置 → 导出（Markdown + 图片 zip），EdgeEver 支持 Markdown / Obsidian 格式迁入 |
+| EdgeEver → bookmark | 目前**不做**（两边是独立产品，强行双向同步会打架） |
+
+> 想真正做双向同步，得先决定"谁是唯一真相"。EdgeEver 自己也有同步协议（`sync-routes.ts`）
+> 和多端客户端，硬接进来会变成两套 CRDT 打架，不建议。
+
+## 内置笔记本 vs 完整 EdgeEver：选哪个
+
+| 你的需求 | 内置笔记本 | EdgeEver |
+|---|---|---|
+| 随手写、整理、搜索、导出 | ✅ 够用，和收藏在同一个登录 | ✅ |
+| 富文本所见即所得 | ❌ | ✅ |
+| 多维表格 / 思维导图 / 画布海报 | ❌ | ✅ |
+| 模板库 / AI 写作 / 插件市场 / MCP | ❌ | ✅ |
+| 多端原生客户端 | ❌（PWA） | ✅ |
+| 与收藏内容同库、同一套权限 | ✅ | ❌（另一个进程、另一套账号） |
+| 许可与维护成本 | MIT，本仓库自己维护 | AGPL-3.0，跟官方升级 |
+
+**结论**：日常速记/整理用内置笔记本；要那些重型能力，开 EdgeEver。
+两边都跑在同一个 NAS 上，点一下侧栏就过去了。
+
+
 
 ```
 notebook (id, parent_id → notebook, name, sort, emoji)
