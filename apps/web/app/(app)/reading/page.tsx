@@ -4,15 +4,19 @@ import ItemCard from '@/components/ItemCard';
 import ListPage from '@/components/ListPage';
 import { IconBookOpen } from '@/components/icons';
 import { hasProcessing, listItems } from '@/lib/items';
+import { parseViewOptions } from '@/lib/viewOptions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ReadingPage() {
-  const items = await listItems({ status: 'reading' });
+type Props = { searchParams: Promise<{ sort?: string; layout?: string }> };
+
+export default async function ReadingPage({ searchParams }: Props) {
+  const view = parseViewOptions(await searchParams);
+  const items = await listItems({ status: 'reading', sort: view.sort });
   const list = items ?? [];
 
   return (
-    <ListPage title="待读" dbReady={items !== null}>
+    <ListPage title="待读" basePath="/reading" view={view} dbReady={items !== null}>
       <AutoRefresh active={hasProcessing(list)} />
       {list.length > 0 ? (
         <div className="cards">

@@ -104,6 +104,9 @@ jobs:
       - name: 自检：API 路由鉴权覆盖
         run: pnpm check:api-auth
 
+      - name: 自检：列表视图参数
+        run: pnpm --filter @pb/web check:view
+
       - name: 自检：画布规则
         run: pnpm --filter @pb/web check:canvas
 

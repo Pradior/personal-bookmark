@@ -4,15 +4,23 @@ import ItemCard from '@/components/ItemCard';
 import ListPage from '@/components/ListPage';
 import { IconLayers } from '@/components/icons';
 import { hasProcessing, listItems } from '@/lib/items';
+import { parseViewOptions } from '@/lib/viewOptions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AllItemsPage() {
-  const items = await listItems({ status: 'all' });
+type Props = { searchParams: Promise<{ sort?: string; source?: string; layout?: string }> };
+
+export default async function AllItemsPage({ searchParams }: Props) {
+  const view = parseViewOptions(await searchParams);
+  const items = await listItems({
+    status: 'all',
+    source: view.source === 'all' ? undefined : view.source,
+    sort: view.sort,
+  });
   const list = items ?? [];
 
   return (
-    <ListPage title="全部条目" dbReady={items !== null}>
+    <ListPage title="已收藏" basePath="/all" view={view} dbReady={items !== null}>
       <AutoRefresh active={hasProcessing(list)} />
       {list.length > 0 ? (
         <div className="cards">

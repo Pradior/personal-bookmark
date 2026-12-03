@@ -17,6 +17,8 @@ export type ListOptions = {
   search?: string;
   /** keyset 分页游标；第一页不传 */
   cursor?: string;
+  /** 按保存时间排序：new = 从新到旧（默认），old = 从旧到新 */
+  sort?: 'new' | 'old';
 };
 
 export type ItemsPage = {
@@ -83,12 +85,15 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
       where.push(searchFilter(options.search));
     }
 
+    // 方向必须与 orderBy 一致，否则翻页会跳条目
+    const ascending = options.sort === 'old';
+    const cmp = ascending ? '>' : '<';
+
     if (options.cursor) {
       const decoded = decodeCursor(options.cursor);
       if (!decoded) return { items: [], nextCursor: null };
-      // 与排序一致：saved_at 倒序，同一时间按 id 倒序
       where.push(
-        sql`(${item.savedAt}, ${item.id}) < (${decoded.when}::timestamptz, ${decoded.id}::uuid)`,
+        sql`(${item.savedAt}, ${item.id}) ${sql.raw(cmp)} (${decoded.when}::timestamptz, ${decoded.id}::uuid)`,
       );
     }
 
@@ -97,7 +102,10 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
       .select()
       .from(item)
       .where(where.length > 0 ? and(...where) : undefined)
-      .orderBy(desc(item.savedAt), desc(item.id))
+      .orderBy(
+        ascending ? asc(item.savedAt) : desc(item.savedAt),
+        ascending ? asc(item.id) : desc(item.id),
+      )
       .limit(limit + 1);
 
     const hasMore = rows.length > limit;

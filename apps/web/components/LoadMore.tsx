@@ -14,6 +14,8 @@ type Props = {
     tag?: string;
     source?: string;
     q?: string;
+    /** 排序要透传，否则"加载更多"会按默认倒序去取，接不上 */
+    sort?: string;
   };
   /** 搜索词，用于命中高亮 */
   query?: string | null;

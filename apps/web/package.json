@@ -18,7 +18,8 @@
     "check:rich": "node ../../node_modules/tsx/dist/cli.mjs ./test/rich-roundtrip.check.mts",
     "check:ai": "node ../../node_modules/tsx/dist/cli.mjs ./test/ai-writing.check.mts",
     "check:tables": "node ../../node_modules/tsx/dist/cli.mjs ./test/table-rules.check.mts",
-    "check:canvas": "node ../../node_modules/tsx/dist/cli.mjs ./test/canvas-rules.check.mts"
+    "check:canvas": "node ../../node_modules/tsx/dist/cli.mjs ./test/canvas-rules.check.mts",
+    "check:view": "node ../../node_modules/tsx/dist/cli.mjs ./test/view-options.check.mts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
