@@ -1,6 +1,7 @@
 import type { SidebarData } from '@/lib/queries';
 import BrandMark from './BrandMark';
 import CollectionNav from './CollectionNav';
+import NotebookNav from './NotebookNav';
 import NavItem from './NavItem';
 import {
   IconArchive,
@@ -104,39 +105,7 @@ export default function Sidebar({ appName, data }: Props) {
             <span className="label">表格</span>
           </NavItem>
 
-          {(data?.notebooks ?? []).length > 0 ? (
-            <div className="nav-notebooks">
-              {(data?.notebooks ?? [])
-                .filter((nb) => nb.parentId === null)
-                .map((nb) => (
-                  <div key={nb.id}>
-                    <NavItem href={`/notes?nb=${nb.id}`}>
-                      <span className="nb-emoji">{nb.emoji ?? '📓'}</span>
-                      <span className="label">{nb.name}</span>
-                      <Count n={nb.count} />
-                    </NavItem>
-                    {(data?.notebooks ?? [])
-                      .filter((child) => child.parentId === nb.id)
-                      .map((child) => (
-                        <NavItem key={child.id} href={`/notes?nb=${child.id}`}>
-                          <span className="nb-emoji is-child">{child.emoji ?? '📄'}</span>
-                          <span className="label">{child.name}</span>
-                          <Count n={child.count} />
-                        </NavItem>
-                      ))}
-                  </div>
-                ))}
-              {(data?.looseNotes ?? 0) > 0 ? (
-                <NavItem href="/notes?nb=none">
-                  <span className="nb-emoji">🗂</span>
-                  <span className="label">未分类</span>
-                  <Count n={data?.looseNotes ?? 0} />
-                </NavItem>
-              ) : null}
-            </div>
-          ) : (
-            <p className="nav-hint">还没有笔记本</p>
-          )}
+          <NotebookNav notebooks={data?.notebooks ?? []} looseNotes={data?.looseNotes ?? 0} />
         </div>
       </div>
 

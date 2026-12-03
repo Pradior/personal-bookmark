@@ -2405,3 +2405,38 @@ button {
     justify-content: center;
   }
 }
+
+/* ── 笔记本树的可折叠行 ─────────────────────────────── */
+.nb-row {
+  display: flex;
+  align-items: center;
+}
+
+/* 折叠箭头占位：没有子本的也留同样宽度，名字才对得齐 */
+.nb-toggle {
+  flex: none;
+  width: 16px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 9px;
+  line-height: 30px;
+  text-align: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.nb-toggle:hover {
+  color: var(--accent);
+}
+
+.nb-toggle.is-empty {
+  cursor: default;
+}
+
+.nb-row .nav-item,
+.nb-row a {
+  flex: 1;
+  min-width: 0;
+}
