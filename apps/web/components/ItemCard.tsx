@@ -109,6 +109,14 @@ export default function ItemCard({
           ) : (
             <div className="card-cover-empty">{SOURCE_LABEL[item.source] ?? '—'}</div>
           )}
+          {/* 视频条目：封面上一个小播放角标，让人一眼知道点开是视频 */}
+          {item.type === 'video' ? (
+            <span className="card-play" aria-label="视频">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+          ) : null}
           {/* 阅读进度画成封面底部的一条细线，比"读到 62%"更不吵 */}
           {item.readProgress > 0.02 && item.readProgress < 0.98 ? (
             <span className="card-read-bar" style={{ width: `${Math.round(item.readProgress * 100)}%` }} />

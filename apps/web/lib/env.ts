@@ -32,6 +32,8 @@ export const env = {
   maxSourceBytes: Number(str('MAX_SOURCE_BYTES', '33554432')),
   /** 视频单条上限（默认 500MB） */
   maxVideoBytes: Number(str('MAX_VIDEO_BYTES', String(500 * 1024 * 1024))),
+  /** 视频总量上限（默认 20GB，0 = 不限） */
+  maxVideoTotalBytes: Number(str('MAX_VIDEO_TOTAL_BYTES', String(20 * 1024 * 1024 * 1024))),
   sourceFetchTimeoutMs: Number(str('SOURCE_FETCH_TIMEOUT_MS', '15000')),
   sourceCacheItems: Number(str('SOURCE_CACHE_ITEMS', '50')),
   displayMaxEdge: Number(str('DISPLAY_MAX_EDGE', '2000')),
@@ -52,4 +54,4 @@ export const env = {
  * 所以不接 package.json（workspace 里那个是 0.0.0 占位）。
  * 1.0 = 三条采集通道 + 阅读 + 检索 + 分类 + 导出备份都已可用。
  */
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.9.1';

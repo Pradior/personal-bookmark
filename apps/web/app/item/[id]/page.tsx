@@ -179,7 +179,7 @@ export default async function ReaderPage({ params }: Props) {
           />
           <HighlightList initial={highlights} />
         </>
-      ) : (
+      ) : video ? null : (
         <div className="reader-body">
           <p className="subtle">还没有正文内容。</p>
         </div>

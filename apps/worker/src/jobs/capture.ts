@@ -46,6 +46,8 @@ export type CaptureEnv = {
   maxAssetBytes: number;
   /** 视频单条上限（字节）：默认 500MB，比图片大得多但不至于塞满盘 */
   maxVideoBytes: number;
+  /** 视频总量上限（字节），0 = 不限 */
+  maxVideoTotalBytes: number;
   displayMaxEdge: number;
   displayQuality: number;
 };
@@ -329,9 +331,14 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
         itemId,
         assetsDir: env.assetsDir,
         maxBytes: env.maxVideoBytes,
+        quotaBytes: env.maxVideoTotalBytes,
       });
 
-      if (video) {
+      if (video && 'quotaExceeded' in video) {
+        result.warnings.push(
+          '视频配额已满，这条只保存了封面与链接。清理回收站或在设置里调大 MAX_VIDEO_TOTAL_BYTES 后可再抓一次。',
+        );
+      } else if (video) {
         videoAssetId = video.assetId;
         itemType = 'video';
         console.log('[capture] 视频已存 ' + Math.round(video.bytes / 1024) + 'KB mime=' + video.mime);

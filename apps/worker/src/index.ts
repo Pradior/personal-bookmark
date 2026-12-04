@@ -27,6 +27,8 @@ const env = {
   maxAssetBytes: Number(process.env.MAX_ASSET_BYTES ?? 20 * 1024 * 1024),
   /** 视频单条上限：默认 500MB（图文那套 20MB 太小） */
   maxVideoBytes: Number(process.env.MAX_VIDEO_BYTES ?? String(500 * 1024 * 1024)),
+  /** 视频总量上限：默认 20GB，0 = 不限 */
+  maxVideoTotalBytes: Number(process.env.MAX_VIDEO_TOTAL_BYTES ?? String(20 * 1024 * 1024 * 1024)),
   displayMaxEdge: Number(process.env.DISPLAY_MAX_EDGE ?? 2000),
   displayQuality: Number(process.env.DISPLAY_WEBP_QUALITY ?? 85),
   concurrency: Number(process.env.WORKER_CONCURRENCY ?? 3),
@@ -90,6 +92,7 @@ async function main(): Promise<void> {
         authSecret: env.authSecret,
         maxAssetBytes: env.maxAssetBytes,
         maxVideoBytes: env.maxVideoBytes,
+        maxVideoTotalBytes: env.maxVideoTotalBytes,
         displayMaxEdge: env.displayMaxEdge,
         displayQuality: env.displayQuality,
       });

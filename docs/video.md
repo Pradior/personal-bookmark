@@ -43,9 +43,19 @@ item (type='video', url=原链接, coverAssetId=封面, meta.videoAssetId=视频
 | 项 | 默认 | 环境变量 |
 |---|---|---|
 | 单条视频上限 | 500 MB | `MAX_VIDEO_BYTES` |
+| **视频总量上限** | **20 GB** | `MAX_VIDEO_TOTAL_BYTES`（0 = 不限） |
 | 单张图片上限 | 20 MB | `MAX_ASSET_BYTES` |
 
 超限直接放弃并写一条警告，**不会**让整条抓取失败。
+
+### 配额怎么生效
+
+- 下载前先算「已占用」（`sum(asset.bytes) where kind='video'`），达到上限就**不下载**，
+  条目仍入库（封面+链接），警告里写明「配额已满，清理回收站后自动释放」
+- 手动上传同样拦，返回明确错误
+- 释放空间靠回收站：删条目 → 进回收站 → `TRASH_RETENTION_DAYS`（默认 30 天）后
+  自动清理，清理时会 `unlink` 磁盘文件（视频也在内）
+- 想看当前占用：`GET /api/v1/items/video` 返回 `{ usedBytes, quotaBytes, percent }`
 
 ## 已知限制
 

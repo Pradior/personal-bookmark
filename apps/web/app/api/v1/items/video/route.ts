@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError } from '@/lib/api';
-import { MAX_VIDEO_BYTES, createVideoItem, saveUploadedVideo } from '@/lib/video';
+import {
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_TOTAL_BYTES,
+  createVideoItem,
+  saveUploadedVideo,
+  videoUsageBytes,
+} from '@/lib/video';
 import { env } from '@/lib/env';
 
 export const runtime = 'nodejs';
@@ -70,6 +76,26 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       },
       { status: 201 },
     );
+  } catch (err) {
+    return jsonError(err);
+  }
+}
+
+/** 视频占用与配额（设置页显示用） */
+export async function GET(req: NextRequest): Promise<NextResponse> {
+  try {
+    const auth = await authenticate(req);
+    if (!auth) throw new ApiError(401, 'UNAUTHORIZED', '未登录');
+
+    const used = await videoUsageBytes();
+    return NextResponse.json({
+      usedBytes: used,
+      quotaBytes: MAX_VIDEO_TOTAL_BYTES,
+      percent:
+        MAX_VIDEO_TOTAL_BYTES > 0
+          ? Math.min(100, Math.round((used / MAX_VIDEO_TOTAL_BYTES) * 100))
+          : 0,
+    });
   } catch (err) {
     return jsonError(err);
   }

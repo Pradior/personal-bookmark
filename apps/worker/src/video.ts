@@ -10,8 +10,17 @@ import { mkdir, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { asset, assetVariant, type Database } from '@pb/db';
+
+/** 当前已占用的视频总字节数 */
+export async function videoUsageBytes(db: Database): Promise<number> {
+  const rows = await db
+    .select({ total: sql<number>`coalesce(sum(${asset.bytes}), 0)::bigint` })
+    .from(asset)
+    .where(eq(asset.kind, 'video'));
+  return Number(rows[0]?.total ?? 0);
+}
 
 export type IngestVideoOptions = {
   url: string;
@@ -22,7 +31,10 @@ export type IngestVideoOptions = {
   assetsDir: string;
   /** 单条上限（字节）；超过直接放弃，避免把 NAS 塞满 */
   maxBytes: number;
+  /** 视频总量上限（字节）；0 = 不限 */
+  quotaBytes?: number;
 };
+
 
 export type IngestedVideo = {
   assetId: string;
@@ -57,8 +69,19 @@ export function videoExt(mime: string, url: string): string {
 export async function ingestVideo(
   db: Database,
   options: IngestVideoOptions,
-): Promise<IngestedVideo | null> {
-  const { url, referer, userAgent, cookie, itemId, assetsDir, maxBytes } = options;
+): Promise<IngestedVideo | { quotaExceeded: true } | null> {
+  const { url, referer, userAgent, cookie, itemId, assetsDir, maxBytes, quotaBytes } = options;
+
+  if (quotaBytes && quotaBytes > 0) {
+    const used = await videoUsageBytes(db);
+    if (used >= quotaBytes) {
+      console.warn(
+        `[video] 配额已满（${Math.round(used / 1024 / 1024 / 1024)}GB / ` +
+          `${Math.round(quotaBytes / 1024 / 1024 / 1024)}GB），跳过下载`,
+      );
+      return { quotaExceeded: true } as const;
+    }
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10 * 60_000);

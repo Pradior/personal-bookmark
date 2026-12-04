@@ -10,12 +10,25 @@ import { mkdir, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { asset, assetVariant, getDb, item } from '@pb/db';
 import { env } from './env';
 
 /** 视频单条上限：500MB（超过就拒绝，别把 NAS 塞满） */
 export const MAX_VIDEO_BYTES = Number(env.maxVideoBytes ?? 500 * 1024 * 1024);
+
+/** 视频总量上限 */
+export const MAX_VIDEO_TOTAL_BYTES = Number(env.maxVideoTotalBytes ?? 20 * 1024 * 1024 * 1024);
+
+/** 当前已占用的视频总字节数 */
+export async function videoUsageBytes(): Promise<number> {
+  const db = getDb();
+  const rows = await db
+    .select({ total: sql<number>`coalesce(sum(${asset.bytes}), 0)::bigint` })
+    .from(asset)
+    .where(eq(asset.kind, 'video'));
+  return Number(rows[0]?.total ?? 0);
+}
 
 export type VideoAsset = {
   assetId: string;
@@ -61,6 +74,14 @@ export async function saveUploadedVideo(
   options: { mime: string; filename: string },
 ): Promise<VideoAsset> {
   const db = getDb();
+
+  if (MAX_VIDEO_TOTAL_BYTES > 0) {
+    const used = await videoUsageBytes();
+    if (used >= MAX_VIDEO_TOTAL_BYTES) {
+      throw new Error('视频配额已满（清理回收站后自动释放）');
+    }
+  }
+
   const assetId = randomUUID();
   const bucket = assetId.slice(0, 2);
   const dir = join(env.assetsDir, bucket);
