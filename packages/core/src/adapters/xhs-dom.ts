@@ -31,7 +31,14 @@ const IMAGE_SELECTORS = [
   '.note-slider img',
   '.slider-container img',
   '.img-container img',
+  '.media-container img',
+  '.note-image img',
+  '#noteContainer img',
   'img[src*="xhscdn.com"]',
+  'img[data-src*="xhscdn.com"]',
+  // 最后一条兜底：正文容器里的任何图
+  '.note-content img',
+  '.note-scroller img',
 ];
 
 const AUTHOR_SELECTORS = ['.author-wrapper .name', '.author .name', '.user-nickname'];
@@ -45,6 +52,21 @@ function firstText($: cheerio.CheerioAPI, selectors: string[]): string | undefin
 }
 
 const MIN_ATTR_EDGE = 120;
+
+/** src 可能是 data: 占位或空串，这种要跳过 */
+function pickRealSrc(value: string | undefined): string | null {
+  if (!value) return null;
+  const v = value.trim();
+  if (!v || v.startsWith('data:') || v.startsWith('blob:')) return null;
+  return v;
+}
+
+/** srcset 形如 "url1 1x, url2 2x" —— 取第一个（通常最大） */
+function pickFromSrcset(value: string | undefined): string | null {
+  if (!value) return null;
+  const first = value.split(',')[0]?.trim().split(/\s+/)[0];
+  return pickRealSrc(first);
+}
 
 /** 站点自己的静态资源（图标、logo）不能当配图 */
 function isSiteAsset(url: string): boolean {
@@ -65,7 +87,15 @@ function collectImages($: cheerio.CheerioAPI, limit = 24): { url: string; alt?: 
 
     for (const node of nodes) {
       const el = node as unknown as { attribs?: Record<string, string> };
-      const raw = el.attribs?.src ?? el.attribs?.['data-src'];
+      /**
+       * 小红书的图是懒加载的：没滚动到时 src 是占位、
+       * 真地址在 data-src / srcset 里。三个都要看。
+       */
+      const raw =
+        pickRealSrc(el.attribs?.src) ??
+        pickRealSrc(el.attribs?.['data-src']) ??
+        pickFromSrcset(el.attribs?.srcset) ??
+        pickFromSrcset(el.attribs?.['data-srcset']);
       if (!raw) continue;
 
       const url = raw.trim();
@@ -108,6 +138,8 @@ export function extractFromDom(
     /** DOM 里没标题/正文时的兜底（来自 og:*），避免"只有图没有字"的条目被丢 */
     fallbackTitle?: string;
     fallbackDesc?: string;
+    /** 渲染后的整页 HTML，用于图片兜底 */
+    html?: string;
   },
 ): DomExtract | null {
   const domTitle = firstText($, TITLE_SELECTORS);
@@ -120,7 +152,23 @@ export function extractFromDom(
    * 不能把 og:title 之类当证据 —— og:image 是 <meta> 不是 <img>，
    * 那样会把"只有 meta 的服务端外壳页"误判成 DOM 命中。
    */
-  const hasDomEvidence = Boolean(domTitle) || Boolean(domDesc) || found.length > 0;
+  /**
+   * 兜底：DOM 里没图（懒加载没触发 / 选择器没命中）时，
+   * 从渲染后的 HTML 原文里正则捞 xhscdn 图片地址。
+   *
+   * 前提是 **DOM 已经有证据**（标题或正文）——那才说明这是渲染过的详情页。
+   * 否则（服务端空壳）绝不能捞：HTML 里散落的 xhscdn 地址会把
+   * "没有内容"误判成"有图"，反而短路掉 initial_state / meta 两条路。
+   */
+  const hasDomText = Boolean(domTitle) || Boolean(domDesc);
+  if (found.length === 0 && hasDomText && options.html) {
+    for (const url of scrapeImageUrls(options.html)) {
+      found.push({ url });
+      if (found.length >= 24) break;
+    }
+  }
+
+  const hasDomEvidence = hasDomText || found.length > 0;
   if (!hasDomEvidence) return null;
 
   // 有 DOM 证据之后，缺的字段才用 og:* 补
@@ -160,6 +208,35 @@ export function extractFromDom(
     contentHtml: parts.join('\n'),
     contentText: text,
   };
+}
+
+/**
+ * 从 HTML 原文里正则捞小红书图片地址。
+ *
+ * 渲染后的页面上，图片一定在某个 JSON / preload 里出现过，
+ * 所以这条兜底比 DOM 选择器更耐改版。
+ */
+function scrapeImageUrls(html: string, limit = 24): string[] {
+  const found = new Set<string>();
+  const re = /https?:\/\/[^\s"'\\<>()]+?xhscdn\.com[^\s"'\\<>()]*/gi;
+
+  for (const match of html.matchAll(re)) {
+    let url = match[0].replace(/\\u002[fF]/g, '/').replace(/[),.;]+$/, '');
+    if (!/^https?:\/\//i.test(url)) continue;
+    if (isSiteAsset(url)) continue;
+
+    const pathPart = url.split(/[?!]/, 1)[0] ?? url;
+    if (/\.svg$/i.test(pathPart)) continue;
+
+    const looksLikeImage =
+      /\.(jpe?g|png|webp|avif|gif)$/i.test(pathPart) || /\/img\//i.test(url);
+    if (!looksLikeImage) continue;
+
+    found.add(url);
+    if (found.size >= limit) break;
+  }
+
+  return [...found];
 }
 
 function escapeHtml(input: string): string {

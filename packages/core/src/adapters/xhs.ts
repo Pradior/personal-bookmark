@@ -198,6 +198,8 @@ export const xhsAdapter: Adapter = {
       referer: 'https://www.xiaohongshu.com/',
       fallbackTitle: stripSiteSuffix(metaContent($, 'meta[property="og:title"]')),
       fallbackDesc: metaContent($, 'meta[property="og:description"]'),
+      // 图片兜底用：DOM 里没图时从整页 HTML 里捞
+      html,
     });
     if (dom) {
       if (dom.images.length === 0) warnings.push('页面里没找到图片（可能还没加载完，滚动一下再试）');

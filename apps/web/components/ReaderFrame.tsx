@@ -39,6 +39,10 @@ type Props = {
   fontSize?: number;
   /** 行高倍率 */
   lineHeight?: number;
+  /** 对齐方式；默认左对齐 */
+  align?: 'left' | 'justify';
+  /** 字体栈（CSS font-family 值） */
+  fontFamily?: string;
   /** 条目 id；不传就不启用高亮 */
   itemId?: string;
   /** 已有高亮（服务端取来的） */
@@ -68,6 +72,8 @@ export default function ReaderFrame({
   html,
   fontSize = 18,
   lineHeight = 1.85,
+  align = 'left',
+  fontFamily,
   itemId,
   highlights,
   onReady,
@@ -86,21 +92,34 @@ export default function ReaderFrame({
   const [activeMark, setActiveMark] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
-  // 字号/行高变化时只改样式，不重载内容
+  /**
+   * 把排版偏好写进 iframe 的 CSS 变量。
+   *
+   * 为什么不重建 srcDoc：重建会让 iframe 重新加载，
+   * 阅读位置、图片、以及已插入的高亮全都没了。
+   */
+  const applyPrefs = useCallback(
+    (doc: Document | null | undefined) => {
+      const root = doc?.documentElement;
+      if (!root) return;
+      root.style.setProperty('--pb-font-size', `${fontSize}px`);
+      root.style.setProperty('--pb-line-height', String(lineHeight));
+      root.style.setProperty('--pb-text-align', align);
+      if (fontFamily) root.style.setProperty('--pb-font-family', fontFamily);
+    },
+    [fontSize, lineHeight, align, fontFamily],
+  );
+
   useEffect(() => {
-    const doc = frameRef.current?.contentDocument;
-    if (!doc?.documentElement) return;
-    doc.documentElement.style.setProperty('--pb-font-size', `${fontSize}px`);
-    doc.documentElement.style.setProperty('--pb-line-height', String(lineHeight));
-  }, [fontSize, lineHeight, onReady]);
+    applyPrefs(frameRef.current?.contentDocument);
+  }, [applyPrefs]);
 
   const onFrameLoad = useCallback(() => {
     const doc = frameRef.current?.contentDocument;
     if (!doc) return;
 
-    // 恢复字号/行高（srcDoc 首次加载后要再设一次）
-    doc.documentElement?.style.setProperty('--pb-font-size', `${fontSize}px`);
-    doc.documentElement?.style.setProperty('--pb-line-height', String(lineHeight));
+    // 首次加载后要再设一次（srcDoc 的新文档没有继承父页面的变量）
+    applyPrefs(doc);
 
     // iframe 里没有脚本，所以高度由父页面算：内容多高、框就多高，
     // 避免出现"页面里再套一层滚动条"
@@ -470,9 +489,10 @@ function buildDoc(html: string): string {
   body {
     margin: 0;
     padding: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family: var(--pb-font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
     font-size: var(--pb-font-size, 18px);
     line-height: var(--pb-line-height, 1.85);
+    text-align: var(--pb-text-align, left);
     color: #1c1b19;
     background: transparent;
     word-break: break-word;

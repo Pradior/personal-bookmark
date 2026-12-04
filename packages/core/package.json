@@ -32,7 +32,8 @@
     "check:markdown": "tsx ./test/markdown.check.ts",
     "check:outline": "tsx ./test/outline.check.ts",
     "check:video": "tsx ./test/video-meta.check.ts",
-    "check:boilerplate": "tsx ./test/boilerplate.check.ts"
+    "check:boilerplate": "tsx ./test/boilerplate.check.ts",
+    "check:xhs-image": "tsx ./test/xhs-image.check.ts"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

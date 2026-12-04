@@ -5,10 +5,11 @@ import Link from 'next/link';
 import ItemActions from './ItemActions';
 import ReaderFrame from './ReaderFrame';
 import VideoPlayer from './VideoPlayer';
+import ReaderSettings from './ReaderSettings';
 import { useReadingProgress } from '@/lib/useReadingProgress';
 import { IconExpand, IconGlobe, IconLayers } from './icons';
 import { useWorkspace } from './WorkspaceContext';
-import { DEFAULT_PREFS, loadPrefs } from '@/lib/readerPrefs';
+import { DEFAULT_PREFS, fontStackOf, loadPrefs, savePrefs } from '@/lib/readerPrefs';
 
 type Preview = {
   id: string;
@@ -139,6 +140,13 @@ export default function DetailPane() {
 
         {current ? (
           <>
+            <ReaderSettings
+              prefs={prefs}
+              onChange={(next) => {
+                setPrefs(next);
+                savePrefs(next);
+              }}
+            />
             <Link
               href={`/item/${current.id}`}
               className="tb-btn"
@@ -202,6 +210,8 @@ export default function DetailPane() {
               html={current.contentHtml}
               fontSize={prefs.font}
               lineHeight={prefs.line}
+              align={prefs.align}
+              fontFamily={fontStackOf(prefs.family)}
               onReady={() => setFrameReady(true)}
             />
           </>

@@ -2752,3 +2752,147 @@ button {
   background: #000;
   pointer-events: none;
 }
+
+/* ── 阅读设置（Aa 面板） ────────────────────────────── */
+.reader-settings {
+  position: relative;
+}
+
+.aa-glyph {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.reader-settings-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 248px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rs-label {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+
+.rs-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.rs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.rs-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.rs-btn:hover:not(:disabled) {
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+.rs-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rs-btn.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+/* 行高示意图：几道横线，间距不同 */
+.rs-line-glyph {
+  display: block;
+  width: 26px;
+  height: 16px;
+  border-top: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  background-image: linear-gradient(currentColor 1px, transparent 1px);
+  background-size: 100% 8px;
+  opacity: 0.85;
+}
+
+.rs-line-glyph.is-1 {
+  background-size: 100% 5.3px;
+}
+
+.rs-line-glyph.is-2 {
+  background-size: 100% 4px;
+}
+
+.rs-fonts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rs-font {
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rs-font:hover {
+  background: var(--bg-sunken);
+  color: var(--fg);
+}
+
+.rs-font.is-on {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (max-width: 1023px) {
+  .reader-settings-panel {
+    position: fixed;
+    top: auto;
+    bottom: 16px;
+    right: 16px;
+    left: 16px;
+    width: auto;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+}

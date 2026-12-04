@@ -133,6 +133,20 @@ sudo docker compose --profile browser up -d pb-browser
 且浏览器容器可用：capture 会调 `/video` 探测媒体流，命中就**按视频条目保存**
 （标题取页面 title、封面取 og:image），而不是只留一个裸链接。
 
+## 小红书图片为什么抓不到
+
+两个独立原因，都已处理：
+
+| 原因 | 处理 |
+|---|---|
+| **懒加载**：没滚动到时 `src` 是 `data:` 占位，真地址在 `data-src` / `srcset` | 三个属性都读；`srcset` 取第一个；`data:`/`blob:` 直接跳过 |
+| **选择器改版**：旧选择器（swiper/slider/img-container）全落空 | 补到 11 个候选；**DOM 有标题/正文但没图时**，再从整页 HTML 正则捞 `xhscdn` 地址 |
+
+⚠️ 那个"从 HTML 捞图"有个前提：**DOM 必须已有文字证据**（标题或正文）。
+否则服务端空壳页里散落的 `xhscdn` 地址会让"没有内容"被误判成"有图"，
+反而短路掉 `__INITIAL_STATE__` 和 meta 两条路（上一版就是这么回归的，
+xhs 自检直接挂了 8 项）。
+
 ## 已知限制
 
 | 限制 | 说明 |

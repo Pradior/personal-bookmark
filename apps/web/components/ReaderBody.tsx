@@ -4,14 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HighlightAnchor } from '@pb/core/highlight';
 import ReaderFrame from './ReaderFrame';
+import ReaderSettings from './ReaderSettings';
 import { useReadingProgress } from '@/lib/useReadingProgress';
-import {
-  DEFAULT_PREFS,
-  FONT_STEPS,
-  LINE_STEPS,
-  loadPrefs,
-  savePrefs,
-} from '@/lib/readerPrefs';
+import { DEFAULT_PREFS, FONT_STEPS, fontStackOf, loadPrefs, savePrefs } from '@/lib/readerPrefs';
 import type { ReaderPrefs } from '@/lib/readerPrefs';
 
 
@@ -141,7 +136,6 @@ export default function ReaderBody({
     return () => window.removeEventListener('keydown', onKey);
   }, [archive, bumpFont, nextId, prevId, router, sourceUrl]);
 
-  const lineIndex = (LINE_STEPS as readonly number[]).indexOf(prefs.line);
 
   return (
     <>
@@ -154,6 +148,8 @@ export default function ReaderBody({
           html={html}
           fontSize={prefs.font}
           lineHeight={prefs.line}
+          align={prefs.align}
+          fontFamily={fontStackOf(prefs.family)}
           itemId={itemId}
           highlights={highlights}
           onReady={() => setFrameReady(true)}
@@ -161,38 +157,7 @@ export default function ReaderBody({
       </div>
 
       <div className="reader-fab" role="group" aria-label="阅读设置">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => bumpFont(-1)}
-          aria-label="减小字号"
-          title="减小字号（-）"
-        >
-          A−
-        </button>
-        <span className="reader-fab-value">{prefs.font}</span>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => bumpFont(1)}
-          aria-label="增大字号"
-          title="增大字号（+）"
-        >
-          A+
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() =>
-            setPrefs((p) => ({
-              ...p,
-              line: LINE_STEPS[(lineIndex + 1) % LINE_STEPS.length] ?? p.line,
-            }))
-          }
-          title="切换行高"
-        >
-          行高 {(prefs.line).toFixed(2)}
-        </button>
+        <ReaderSettings prefs={prefs} onChange={setPrefs} />
         {prevId ? (
           <button
             type="button"
