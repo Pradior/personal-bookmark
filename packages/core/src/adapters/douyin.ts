@@ -191,7 +191,16 @@ export const douyinAdapter: Adapter = {
     const warnings: string[] = [];
     let aweme = parseAweme(html);
 
-    /* ── 分享页兜底：不需要签名，不依赖浏览器 ───────────── */
+    /* ── 兜底一：iteminfo JSON 接口（不需要签名） ───────── */
+    if (!aweme) {
+      const id = awemeIdFromUrl(finalUrl) ?? awemeIdFromUrl(ctx.url.toString());
+      if (id) {
+        const fromApi = await fetchItemInfo(id, ctx).catch(() => null);
+        if (fromApi) aweme = fromApi;
+      }
+    }
+
+    /* ── 兜底二：分享页（移动端 UA） ────────────────────── */
     if (!aweme) {
       const id = awemeIdFromUrl(finalUrl) ?? awemeIdFromUrl(ctx.url.toString());
       if (id) {
@@ -317,6 +326,31 @@ export const douyinAdapter: Adapter = {
     };
   },
 };
+
+/**
+ * 老接口：/web/api/v2/aweme/iteminfo/?item_ids=<id>
+ *
+ * 不需要签名，返回 JSON（item_list[0] 结构与页面里的一致）。
+ * 抖音时不时会关掉它，所以只当兜底，失败就算了。
+ */
+async function fetchItemInfo(id: string, ctx: CaptureContext): Promise<AwemeNode | null> {
+  const url = `https://www.iesdouyin.com/web/api/v2/aweme/iteminfo/?item_ids=${id}`;
+  const res = await fetchHtml(url, {
+    userAgent: MOBILE_UA,
+    cookie: ctx.cookie,
+    referer: DOUYIN_REFERER,
+    timeoutMs: ctx.timeoutMs ?? 15_000,
+    maxBytes: ctx.maxBytes,
+  });
+
+  const parsed = safeJson(res.html);
+  if (!parsed) return null;
+
+  const list = deepFind(parsed, (node) => Array.isArray((node as { item_list?: unknown }).item_list)) as
+    | { item_list?: AwemeNode[] }
+    | null;
+  return list?.item_list?.[0] ?? null;
+}
 
 /** 分享页（无签名接口）：iesdouyin 的 /share/video/<id>/ */
 async function fetchSharePage(

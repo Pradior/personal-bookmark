@@ -150,6 +150,8 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
     setBusy(true);
     setRows(links.map((url) => ({ url, state: 'pending' })));
 
+    let anyFailed = false;
+
     for (const url of links) {
       try {
         const res = await fetch('/api/v1/capture', {
@@ -160,6 +162,8 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
         const body = (await res.json().catch(() => null)) as
           | { error?: { message?: string }; duplicate?: boolean }
           | null;
+
+        if (!res.ok && res.status !== 409) anyFailed = true;
 
         setRows((prev) =>
           prev.map((row) =>
@@ -173,12 +177,18 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
           ),
         );
       } catch {
+        anyFailed = true;
         setRows((prev) => prev.map((row) => (row.url === url ? { ...row, state: 'fail' } : row)));
       }
     }
 
     setBusy(false);
     router.refresh();
+
+    // 全部成功（或有重复但没有失败）就立刻关窗：
+    // 用户的心智是"加完就结束"，停在弹窗上看"已保存"没有意义。
+    // 有失败则保持打开，让用户看到哪条失败、可以改完重试。
+    if (!anyFailed) close();
   }
 
   const links = parseLinks(text);

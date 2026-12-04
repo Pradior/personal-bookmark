@@ -6,9 +6,9 @@ import ItemActions from './ItemActions';
 import ReaderFrame from './ReaderFrame';
 import VideoPlayer from './VideoPlayer';
 import { useReadingProgress } from '@/lib/useReadingProgress';
-import ReaderFullscreen from './ReaderFullscreen';
 import { IconExpand, IconGlobe, IconLayers } from './icons';
 import { useWorkspace } from './WorkspaceContext';
+import { DEFAULT_PREFS, loadPrefs } from '@/lib/readerPrefs';
 
 type Preview = {
   id: string;
@@ -28,23 +28,6 @@ type Preview = {
   fetchError: string | null;
 };
 
-const STORAGE_KEY = 'pb.reader.prefs';
-
-function loadPrefs(): { font: number; line: number } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { font?: number; line?: number };
-      return {
-        font: typeof parsed.font === 'number' ? parsed.font : 18,
-        line: typeof parsed.line === 'number' ? parsed.line : 1.85,
-      };
-    }
-  } catch {
-    /* 隐私模式忽略 */
-  }
-  return { font: 18, line: 1.85 };
-}
 
 /**
  * 右栏阅读器
@@ -63,7 +46,7 @@ export default function DetailPane() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [prefs, setPrefs] = useState({ font: 18, line: 1.85 });
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const abortRef = useRef<AbortController | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /** 正文 iframe 加载完（高度撑开），进度恢复要等它 */

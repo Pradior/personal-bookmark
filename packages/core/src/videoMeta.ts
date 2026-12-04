@@ -188,13 +188,27 @@ export function xhsVideoFromState(state: unknown, preferredId?: string | null): 
     if (!videoUrl) continue;
 
     const imageList = note.imageList;
+    const fromList =
+      Array.isArray(imageList) && isObject(imageList[0])
+        ? normalizeUrl((imageList[0] as Record<string, unknown>).urlDefault) ??
+          normalizeUrl((imageList[0] as Record<string, unknown>).urlPre)
+        : null;
+
+    /**
+     * 视频笔记的 imageList 常常是空数组 —— 以前只认这一处，所以没封面。
+     * 依次再找：视频首帧 → video.image 的 url → cover 字段。
+     */
+    const videoObj = isObject(note.video) ? note.video : null;
+    const videoImage = videoObj && isObject(videoObj.image) ? videoObj.image : null;
+
     const coverUrl =
-      (Array.isArray(imageList) && isObject(imageList[0])
-        ? normalizeUrl((imageList[0] as Record<string, unknown>).urlDefault)
-        : null) ??
-      (isObject(note.video) && isObject(note.video.image)
-        ? normalizeUrl((note.video.image as Record<string, unknown>).firstFrameUrl)
-        : null);
+      fromList ??
+      normalizeUrl(videoImage?.firstFrameUrl) ??
+      normalizeUrl(videoImage?.urlDefault) ??
+      normalizeUrl(videoImage?.url) ??
+      normalizeUrl(videoObj?.cover) ??
+      normalizeUrl(note.cover) ??
+      normalizeUrl(note.coverUrl);
 
     return {
       videoUrl,

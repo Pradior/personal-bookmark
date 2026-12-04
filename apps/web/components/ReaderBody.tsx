@@ -5,30 +5,15 @@ import { useRouter } from 'next/navigation';
 import type { HighlightAnchor } from '@pb/core/highlight';
 import ReaderFrame from './ReaderFrame';
 import { useReadingProgress } from '@/lib/useReadingProgress';
+import {
+  DEFAULT_PREFS,
+  FONT_STEPS,
+  LINE_STEPS,
+  loadPrefs,
+  savePrefs,
+} from '@/lib/readerPrefs';
+import type { ReaderPrefs } from '@/lib/readerPrefs';
 
-const FONT_STEPS = [16, 18, 20, 22];
-const LINE_STEPS = [1.6, 1.85, 2.05];
-const STORAGE_KEY = 'pb.reader.prefs';
-
-type Prefs = { font: number; line: number };
-
-function loadPrefs(): Prefs {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Prefs>;
-      const font = Number(parsed.font);
-      const line = Number(parsed.line);
-      return {
-        font: FONT_STEPS.includes(font) ? font : 18,
-        line: LINE_STEPS.includes(line) ? line : 1.85,
-      };
-    }
-  } catch {
-    // 隐私模式下 localStorage 会抛错，忽略即可
-  }
-  return { font: 18, line: 1.85 };
-}
 
 type Props = {
   itemId: string;
@@ -68,7 +53,7 @@ export default function ReaderBody({
   initialProgress = 0,
 }: Props) {
   const router = useRouter();
-  const [prefs, setPrefs] = useState<Prefs>({ font: 18, line: 1.85 });
+  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS);
   const [archiving, setArchiving] = useState(false);
   const ready = useRef(false);
   /** 正文 iframe 加载完（高度已撑开），进度恢复要等它 */
@@ -82,7 +67,7 @@ export default function ReaderBody({
   useEffect(() => {
     if (!ready.current) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+      savePrefs(prefs);
     } catch {
       /* 忽略 */
     }
@@ -116,7 +101,7 @@ export default function ReaderBody({
 
   const bumpFont = useCallback((delta: number) => {
     setPrefs((p) => {
-      const index = FONT_STEPS.indexOf(p.font);
+      const index = (FONT_STEPS as readonly number[]).indexOf(p.font);
       const next = Math.min(FONT_STEPS.length - 1, Math.max(0, index + delta));
       return { ...p, font: FONT_STEPS[next] ?? p.font };
     });
@@ -156,7 +141,7 @@ export default function ReaderBody({
     return () => window.removeEventListener('keydown', onKey);
   }, [archive, bumpFont, nextId, prevId, router, sourceUrl]);
 
-  const lineIndex = LINE_STEPS.indexOf(prefs.line);
+  const lineIndex = (LINE_STEPS as readonly number[]).indexOf(prefs.line);
 
   return (
     <>

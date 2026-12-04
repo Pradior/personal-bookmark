@@ -23,36 +23,14 @@ export type RenderOptions = {
   waitFor?: string;
 };
 
+import { createBreaker } from './breaker';
+
 /** 连续失败这么多次后，暂停使用浏览器一段时间，避免每条都白等 25 秒 */
 const FAIL_THRESHOLD = 3;
 const COOLDOWN_MS = 5 * 60_000;
 
-type Breaker = { failures: number; openedAt: number | null };
-const breaker: Breaker = { failures: 0, openedAt: null };
+const breaker = createBreaker({ threshold: FAIL_THRESHOLD, cooldownMs: COOLDOWN_MS, label: 'browser' });
 
-function breakerOpen(): boolean {
-  if (breaker.openedAt === null) return false;
-  if (Date.now() - breaker.openedAt > COOLDOWN_MS) {
-    // 冷却结束，给一次机会
-    breaker.openedAt = null;
-    breaker.failures = 0;
-    return false;
-  }
-  return true;
-}
-
-function recordFailure(): void {
-  breaker.failures += 1;
-  if (breaker.failures >= FAIL_THRESHOLD) {
-    breaker.openedAt = Date.now();
-    console.warn('[browser] 连续失败，暂停使用浏览器 5 分钟');
-  }
-}
-
-function recordSuccess(): void {
-  breaker.failures = 0;
-  breaker.openedAt = null;
-}
 
 export function browserEnabled(): boolean {
   return Boolean(process.env.BROWSER_URL);
@@ -97,8 +75,7 @@ export function preferBrowser(url: string): boolean {
 
 /** 仅供自检使用：重置熔断状态 */
 export function resetBrowserBreaker(): void {
-  breaker.failures = 0;
-  breaker.openedAt = null;
+  breaker.reset();
 }
 
 export async function renderWithBrowser(
@@ -107,7 +84,7 @@ export async function renderWithBrowser(
 ): Promise<RenderResult | null> {
   const base = process.env.BROWSER_URL;
   if (!base) return null;
-  if (breakerOpen()) return null;
+  if (breaker.isOpen()) return null;
 
   const timeout = Number(process.env.BROWSER_TIMEOUT_MS ?? 30_000);
   const controller = new AbortController();
@@ -129,24 +106,24 @@ export async function renderWithBrowser(
     if (!res.ok) {
       const body = (await res.text().catch(() => '')).slice(0, 200);
       console.warn(`[browser] 渲染失败 HTTP ${res.status}: ${body}`);
-      recordFailure();
+      breaker.fail();
       return null;
     }
 
     const data = (await res.json()) as RenderResult;
     if (!data?.html || data.html.length < 500) {
       console.warn('[browser] 返回的 HTML 太短，忽略');
-      recordFailure();
+      breaker.fail();
       return null;
     }
 
-    recordSuccess();
+    breaker.succeed();
     return data;
   } catch (err) {
     console.warn(
       `[browser] 调用失败: ${err instanceof Error ? err.message : String(err)}`,
     );
-    recordFailure();
+    breaker.fail();
     return null;
   } finally {
     clearTimeout(timer);
@@ -173,7 +150,7 @@ export async function probeVideoWithBrowser(
 ): Promise<VideoProbe | null> {
   const base = process.env.BROWSER_URL;
   if (!base) return null;
-  if (breakerOpen()) return null;
+  if (breaker.isOpen()) return null;
 
   const timeout = Number(process.env.BROWSER_VIDEO_TIMEOUT_MS ?? 45_000);
   const controller = new AbortController();
@@ -190,23 +167,23 @@ export async function probeVideoWithBrowser(
     if (!res.ok) {
       const body = (await res.text().catch(() => '')).slice(0, 200);
       console.warn(`[browser] 探测视频失败 HTTP ${res.status}: ${body}`);
-      recordFailure();
+      breaker.fail();
       return null;
     }
 
     const data = (await res.json()) as VideoProbe;
     if (!data || !Array.isArray(data.hits)) {
-      recordFailure();
+      breaker.fail();
       return null;
     }
 
-    recordSuccess();
+    breaker.succeed();
     return data;
   } catch (err) {
     console.warn(
       `[browser] 探测视频调用失败: ${err instanceof Error ? err.message : String(err)}`,
     );
-    recordFailure();
+    breaker.fail();
     return null;
   } finally {
     clearTimeout(timer);

@@ -57,13 +57,28 @@ item (type='video', url=原链接, coverAssetId=封面, meta.videoAssetId=视频
   自动清理，清理时会 `unlink` 磁盘文件（视频也在内）
 - 想看当前占用：`GET /api/v1/items/video` 返回 `{ usedBytes, quotaBytes, percent }`
 
+## 封面从哪来
+
+视频笔记的 `imageList` 常常是空数组，所以封面要按顺序找：
+
+```
+imageList[0].urlDefault → imageList[0].urlPre
+→ video.image.firstFrameUrl → video.image.urlDefault → video.image.url
+→ video.cover → note.cover → note.coverUrl
+```
+
+万一全都没有，**卡片直接用视频自己的首帧当封面**
+（`<video preload="metadata" src="...#t=0.1">`），不需要 ffmpeg。
+列表页会一次性批量查出视频 asset id（不是 N+1），只有真的没封面的条目才走这条。
+
 ## 抖音的三条路径（不需要浏览器也能成）
 
 | 路径 | 说明 |
 |---|---|
 | 1. 页面 `_ROUTER_DATA` / `#RENDER_DATA` | 老办法，服务端返回完整 JSON 时最直接 |
 | 2. **分享页** `iesdouyin.com/share/video/<id>/` | 不需要签名，用**移动端 UA** 才返回数据。短链会先跟随跳转拿到 id |
-| 3. `og:meta` | 最后兜底，只有标题/封面 |
+| 3. `iteminfo` JSON 接口 | `/web/api/v2/aweme/iteminfo/?item_ids=<id>`，不需要签名，偶尔会关 |
+| 4. `og:meta` | 最后兜底，只有标题/封面 |
 
 拿到 `video.play_addr.url_list` 后把 `/playwm/` 换成 `/play/` 即去水印
 （同一份文件，只是路径不同）。真正下载交给 worker 的 `ingestVideo`。
@@ -111,6 +126,12 @@ sudo docker compose --profile browser up -d pb-browser
 | 卡片有「⚠ 内容不完整」 | 抓到的是服务端空壳 | 启用 browser 容器 |
 | 有封面没视频 | 渲染后也没拿到直链 | 看 worker 日志有没有 `[browser] 探测视频 … 命中 N 个` |
 | 命中 0 个 | 视频要点击播放才请求 | 已自动尝试点播放控件；仍不行多半是风控，需要登录 Cookie（设置 → 站点凭据） |
+
+## 解析全失败也不丢视频
+
+如果 adapter 全挂、generic 也抽不出正文，但页面是视频站（抖音/小红书）
+且浏览器容器可用：capture 会调 `/video` 探测媒体流，命中就**按视频条目保存**
+（标题取页面 title、封面取 og:image），而不是只留一个裸链接。
 
 ## 已知限制
 

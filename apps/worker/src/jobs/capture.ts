@@ -203,6 +203,45 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       }
     }
 
+    /**
+     * 整篇解析都失败，但这是视频站：直接用浏览器探测视频流。
+     *
+     * 抖音/小红书的"正文"经常压根拿不到（纯前端 + 风控），
+     * 但只要能拦到 .mp4，至少能把视频与封面存下来 ——
+     * 比只留一个裸链接有用得多。
+     */
+    if (!result && browserEnabled() && preferBrowser(url)) {
+      const probe = await probeVideoWithBrowser(url, { cookie: credential?.cookie }).catch(
+        () => null,
+      );
+      const best = probe?.hits.find((h) => h.kind === 'mp4') ?? probe?.hits[0] ?? null;
+
+      if (best) {
+        const host = new URL(url).hostname;
+        const source: 'xhs' | 'douyin' | 'web' = host.includes('xiaohongshu')
+          ? 'xhs'
+          : host.includes('douyin')
+            ? 'douyin'
+            : 'web';
+
+        result = {
+          type: 'video',
+          source,
+          title: probe?.title?.trim() || undefined,
+          contentHtml: '',
+          contentText: '',
+          images: [],
+          coverUrl: probe?.coverUrl ?? undefined,
+          coverReferer: url,
+          video: { url: best.url, coverUrl: probe?.coverUrl ?? null },
+          meta: { finalUrl: probe?.finalUrl ?? url, via: 'browser-probe' },
+          warnings: ['正文没解析出来，已保存视频流与封面'],
+        };
+        tried = [...tried, 'browser-probe'];
+        console.log(`[capture] 解析失败但探测到视频 ${Math.round(best.bytes / 1024)}KB，按视频保存`);
+      }
+    }
+
     if (!result) {
       // 这条必须打：否则日志里只有"开始处理"，看不出到底哪一步失败
       console.warn(

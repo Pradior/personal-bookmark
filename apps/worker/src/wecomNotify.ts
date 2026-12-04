@@ -1,3 +1,5 @@
+import { createBreaker } from './breaker';
+
 /**
  * 企业微信「主动发消息」：抓取完成后回一条结果
  *
@@ -31,10 +33,7 @@ type TokenCache = { token: string; expiresAt: number; key: string };
 let cache: TokenCache | null = null;
 
 /** 连续失败后暂停一段时间，避免每条抓取都白等一次网络往返 */
-const BREAKER_THRESHOLD = 3;
-const BREAKER_COOLDOWN_MS = 10 * 60_000;
-let failures = 0;
-let disabledUntil = 0;
+const breaker = createBreaker({ threshold: 3, cooldownMs: 10 * 60_000, label: 'wecom-notify' });
 
 export function readNotifyConfig(): WecomNotifyConfig | null {
   const corpId = process.env.WECOM_CORP_ID?.trim();
@@ -61,31 +60,9 @@ export function resetTokenCache(): void {
 }
 
 export function resetNotifyBreaker(): void {
-  failures = 0;
-  disabledUntil = 0;
+  breaker.reset();
 }
 
-function breakerOpen(): boolean {
-  if (disabledUntil === 0) return false;
-  if (Date.now() < disabledUntil) return true;
-  // 冷却结束，再给一次机会
-  disabledUntil = 0;
-  failures = 0;
-  return false;
-}
-
-function recordFailure(): void {
-  failures += 1;
-  if (failures >= BREAKER_THRESHOLD) {
-    disabledUntil = Date.now() + BREAKER_COOLDOWN_MS;
-    console.warn('[wecom-notify] 连续发送失败，暂停通知 10 分钟');
-  }
-}
-
-function recordSuccess(): void {
-  failures = 0;
-  disabledUntil = 0;
-}
 
 /**
  * 取 access_token（带缓存）。
@@ -232,13 +209,13 @@ export function notifyChannel(): NotifyChannel {
  * @param toUser 应用消息的接收人（webhook 不需要，传 null 也能发）
  */
 export async function notifyUser(toUser: string | null, content: string): Promise<SendResult> {
-  if (breakerOpen()) return { ok: false, error: '通知已暂停（连续失败）' };
+  if (breaker.isOpen()) return { ok: false, error: '通知已暂停（连续失败）' };
 
   const webhook = readWebhook();
   if (webhook) {
     const result = await sendWebhook(webhook, content);
-    if (result.ok) recordSuccess();
-    else recordFailure();
+    if (result.ok) breaker.succeed();
+    else breaker.fail();
     return result;
   }
 
@@ -247,8 +224,8 @@ export async function notifyUser(toUser: string | null, content: string): Promis
   if (!toUser) return { ok: false, error: '应用消息需要接收人' };
 
   const result = await sendText(config, toUser, content);
-  if (result.ok) recordSuccess();
-  else recordFailure();
+  if (result.ok) breaker.succeed();
+  else breaker.fail();
   return result;
 }
 

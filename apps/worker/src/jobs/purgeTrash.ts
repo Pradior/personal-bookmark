@@ -13,7 +13,7 @@
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { unlink } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { asset, assetVariant, getDb, item, type Database } from '@pb/db';
+import { asset, assetVariant, item, type Database } from '@pb/db';
 
 export type PurgeEnv = {
   assetsDir: string;

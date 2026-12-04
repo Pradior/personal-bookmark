@@ -6,6 +6,7 @@ import type { ItemSummary } from '@pb/contract';
 import ItemActions from './ItemActions';
 import { highlightTerms } from '@/lib/searchHighlight';
 import { useWorkspace } from './WorkspaceContext';
+import { relativeTime } from '@/lib/time';
 
 const SOURCE_LABEL: Record<string, string> = {
   wechat: '公众号',
@@ -15,21 +16,6 @@ const SOURCE_LABEL: Record<string, string> = {
   manual: '速记',
 };
 
-function relativeTime(iso: string): string {
-  const then = new Date(iso).getTime();
-  const diff = Date.now() - then;
-  const min = Math.round(diff / 60_000);
-  if (min < 1) return '刚刚';
-  if (min < 60) return `${min} 分钟前`;
-  const hour = Math.round(min / 60);
-  if (hour < 24) return `${hour} 小时前`;
-  const day = Math.round(hour / 24);
-  if (day < 30) return `${day} 天前`;
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate(),
-  ).padStart(2, '0')}`;
-}
 
 const PROCESSING_LABEL: Record<string, string> = {
   queued: '排队中…',
@@ -106,6 +92,15 @@ export default function ItemCard({
           {item.coverAssetId ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img src={`/api/v1/assets/${item.coverAssetId}/thumb`} alt="" loading="lazy" />
+          ) : item.videoAssetId ? (
+            /* 没封面图时直接用视频首帧：#t=0.1 让浏览器取第 0.1 秒那一帧 */
+            <video
+              className="card-cover-video"
+              src={`/api/v1/assets/${item.videoAssetId}#t=0.1`}
+              preload="metadata"
+              muted
+              playsInline
+            />
           ) : (
             <div className="card-cover-empty">{SOURCE_LABEL[item.source] ?? '—'}</div>
           )}

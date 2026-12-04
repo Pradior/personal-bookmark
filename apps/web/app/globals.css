@@ -2742,3 +2742,13 @@ button {
   color: #fff;
   backdrop-filter: blur(4px);
 }
+
+/* 视频条目没有封面图时，用视频首帧顶上 */
+.card-cover-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+  pointer-events: none;
+}

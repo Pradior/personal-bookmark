@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql , inArray } from 'drizzle-orm';
 import type { ItemSummary } from '@pb/contract';
-import { getDb, item } from '@pb/db';
+import { getDb, item, asset } from '@pb/db';
 import { neighborFilter, searchFilter, tagExistsFilter } from './sqlFragments';
 import { tagsOf } from './taxonomy';
 
@@ -115,6 +115,18 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
     // 标签一次查完再按条目分组，避免 N+1
     const tagMap = await tagsOf(page.map((r) => r.id)).catch(() => new Map<string, string[]>());
 
+    // 视频条目：批量取资源 id（一次查询，避免每条都查）
+    const videoIds = page.filter((r) => r.type === 'video').map((r) => r.id);
+    const videoMap = new Map<string, string>();
+    if (videoIds.length > 0) {
+      const rows2 = await db
+        .select({ itemId: asset.itemId, id: asset.id })
+        .from(asset)
+        .where(and(inArray(asset.itemId, videoIds), eq(asset.kind, 'video')))
+        .catch(() => []);
+      for (const v of rows2) if (v.itemId) videoMap.set(v.itemId, v.id);
+    }
+
     return {
       items: page.map((r) => ({
         id: r.id,
@@ -133,6 +145,7 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
         readProgress: r.readProgress,
         collectionId: r.collectionId,
         coverAssetId: r.coverAssetId,
+        videoAssetId: videoMap.get(r.id) ?? null,
         tags: tagMap.get(r.id) ?? [],
         fetchState: r.fetchState,
         fetchError: r.fetchError,

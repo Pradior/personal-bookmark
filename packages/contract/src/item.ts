@@ -45,6 +45,8 @@ export const ItemSummary = z.object({
   /** 抓取状态：列表要据此渲染"处理中"卡片或失败角标 */
   fetchState: ItemFetchState,
   fetchError: z.string().nullable(),
+  /** 视频条目的视频资源 id（卡片用首帧当封面） */
+  videoAssetId: z.string().uuid().nullable().optional(),
 });
 export type ItemSummary = z.infer<typeof ItemSummary>;
 

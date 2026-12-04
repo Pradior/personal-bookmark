@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { canvas, getDb } from '@pb/db';
 import {
   isValidScene,

@@ -6,7 +6,7 @@
  * 用户看到的列表会和实际不一致。这里用一条 UPDATE ... WHERE id = ANY(...)，
  * 要么全成、要么全不成。
  */
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { asset, assetVariant, getDb, item } from '@pb/db';
 import { deleteAssetFiles } from './storage';
 
