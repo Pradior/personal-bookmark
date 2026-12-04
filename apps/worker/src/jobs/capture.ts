@@ -216,7 +216,15 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       );
       const best = probe?.hits.find((h) => h.kind === 'mp4') ?? probe?.hits[0] ?? null;
 
-      if (best) {
+      /**
+       * 探测到的图片也接上：选择器改版的站点（小红书）靠这条兜底。
+       * 网络层拦到的图已经过尺寸过滤，比猜 class 名可靠。
+       */
+      const probeImages = (probe?.hits ?? [])
+        .filter((h) => h.kind === 'image')
+        .slice(0, 24);
+
+      if (best || probeImages.length > 0) {
         const host = new URL(url).hostname;
         const source: 'xhs' | 'douyin' | 'web' = host.includes('xiaohongshu')
           ? 'xhs'
@@ -224,21 +232,37 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
             ? 'douyin'
             : 'web';
 
+        const images = probeImages.map((h, i) => ({
+          key: `img-${i + 1}`,
+          url: h.url,
+          referer: probe?.finalUrl ?? url,
+        }));
+
         result = {
-          type: 'video',
+          type: best ? 'video' : 'image',
           source,
           title: probe?.title?.trim() || undefined,
-          contentHtml: '',
+          contentHtml: images
+            .map((img) => `<p><img data-pb-img="${img.key}" /></p>`)
+            .join('\n'),
           contentText: '',
-          images: [],
-          coverUrl: probe?.coverUrl ?? undefined,
+          images,
+          coverUrl: probe?.coverUrl ?? images[0]?.url,
           coverReferer: url,
-          video: { url: best.url, coverUrl: probe?.coverUrl ?? null },
+          ...(best ? { video: { url: best.url, coverUrl: probe?.coverUrl ?? null } } : {}),
           meta: { finalUrl: probe?.finalUrl ?? url, via: 'browser-probe' },
-          warnings: ['正文没解析出来，已保存视频流与封面'],
+          warnings: [
+            best
+              ? '正文没解析出来，已保存视频流与封面'
+              : `正文没解析出来，已从网络层保存 ${images.length} 张图片`,
+          ],
         };
         tried = [...tried, 'browser-probe'];
-        console.log(`[capture] 解析失败但探测到视频 ${Math.round(best.bytes / 1024)}KB，按视频保存`);
+        console.log(
+          `[capture] 解析失败但网络层拦到 ` +
+            `${best ? `视频 ${Math.round(best.bytes / 1024)}KB` : '0 视频'}、` +
+            `${probeImages.length} 张图片，按${best ? '视频' : '图片'}保存`,
+        );
       }
     }
 

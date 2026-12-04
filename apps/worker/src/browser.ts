@@ -130,7 +130,12 @@ export async function renderWithBrowser(
   }
 }
 
-export type MediaHit = { url: string; mime: string; bytes: number; kind: 'mp4' | 'm3u8' };
+export type MediaHit = {
+  url: string;
+  mime: string;
+  bytes: number;
+  kind: 'mp4' | 'm3u8' | 'image';
+};
 export type VideoProbe = {
   finalUrl: string;
   title: string;

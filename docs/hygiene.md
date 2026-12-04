@@ -50,6 +50,21 @@ core 的 `node_modules/sharp` 里那些可选依赖会被 webpack 当运行时�
 | `styled-jsx` 依赖 | 全项目 0 引用 |
 | ~8KB 死 CSS | SaveBox、键盘提示、旧目录树、从未用上的实验样式 |
 
+## srcdoc 与 CSS 变量（踩过的坑）
+
+`<iframe srcdoc={buildDoc(html)}>` 每次 React 重渲染都会**重新求值**这个字符串，
+得到内容相同但引用不同的新字符串 → React 重设 srcdoc → iframe 重新加载 →
+之前通过 `contentDocument` 设的 CSS 变量全部丢失。
+
+实测：设成 24px，300ms 后回到 18px。
+
+**规则：**
+- srcdoc 必须用 `useMemo` 固定，依赖只放真正影响内容的项
+- 排版偏好要**内联进 buildDoc 的 <style>**，而不是事后改变量
+- 事后改变量只能作为兜底（跨重载），不能作为唯一手段
+
+对应自检：`pnpm --filter @pb/web check:reader-browser`（需要本机装 Chrome）。
+
 ## 体检怎么做
 
 ```bash

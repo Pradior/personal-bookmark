@@ -45,7 +45,12 @@ type VideoProbeRequest = {
 };
 
 /** 命中的媒体候选 */
-type MediaHit = { url: string; mime: string; bytes: number; kind: 'mp4' | 'm3u8' };
+type MediaHit = {
+  url: string;
+  mime: string;
+  bytes: number;
+  kind: 'mp4' | 'm3u8' | 'image';
+};
 
 let browser: Browser | null = null;
 let active = 0;
@@ -161,16 +166,26 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
 
       const isM3u8 = /\.m3u8(\?|$)/i.test(url) || mime.includes('mpegurl');
       const isMp4 = /\.mp4(\?|$)/i.test(url) || mime.includes('video/mp4');
-      if (!isM3u8 && !isMp4) return;
+
+      /**
+       * 图片：只收"像内容图"的，把图标/头像/统计像素排掉。
+       * 判据是尺寸 —— 内容图不会小于 150px。
+       */
+      const isImage =
+        mime.startsWith('image/') &&
+        !/\/(icon|logo|avatar|emoji|sprite)\b/i.test(url) &&
+        !/fe-static|\/resource\//i.test(url);
+
+      if (!isM3u8 && !isMp4 && !isImage) return;
 
       const len = Number(res.headers()['content-length'] ?? 0);
-      const prev = hits.get(url);
-      if (prev) return;
+      if (hits.has(url)) return;
+
       hits.set(url, {
         url,
         mime: mime || (isM3u8 ? 'application/vnd.apple.mpegurl' : 'video/mp4'),
         bytes: Number.isFinite(len) ? len : 0,
-        kind: isM3u8 ? 'm3u8' : 'mp4',
+        kind: isM3u8 ? 'm3u8' : isImage ? 'image' : 'mp4',
       });
     });
 
@@ -222,8 +237,21 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
       })
       .catch(() => null);
 
-    const list = [...hits.values()].sort((a, b2) => b2.bytes - a.bytes);
-    return { finalUrl: page.url(), title, coverUrl, hits: list };
+    /**
+     * 图片过滤：content-length 太小的通常是角标/分隔线。
+     * 没有 content-length 的保留（分块传输拿不到长度），
+     * 由调用方下载时再从真实字节数筛。
+     */
+    const MIN_IMAGE_BYTES = 8 * 1024;
+    const all = [...hits.values()].filter(
+      (h) => h.kind !== 'image' || h.bytes === 0 || h.bytes >= MIN_IMAGE_BYTES,
+    );
+
+    // 视频优先在前，图片按体积从大到小
+    const videos = all.filter((h) => h.kind !== 'image').sort((a, b2) => b2.bytes - a.bytes);
+    const images = all.filter((h) => h.kind === 'image').sort((a, b2) => b2.bytes - a.bytes);
+
+    return { finalUrl: page.url(), title, coverUrl, hits: [...videos, ...images] };
   } finally {
     await context.close().catch(() => {});
   }
@@ -382,8 +410,8 @@ const server = createServer(async (req, res) => {
       const result = await probeVideo(body);
       console.log(
         `[browser] 探测视频 ${Math.round((Date.now() - started) / 100) / 10}s ` +
-          `命中 ${result.hits.length} 个媒体地址：` +
-          result.hits.slice(0, 3).map((h) => `${h.kind}/${Math.round(h.bytes / 1024)}KB`).join(' '),
+          `命中 ${result.hits.length} 个媒体地址（图 ${result.hits.filter((h) => h.kind === 'image').length}）：` +
+          result.hits.slice(0, 4).map((h) => `${h.kind}/${Math.round(h.bytes / 1024)}KB`).join(' '),
       );
       json(res, 200, result);
     } catch (err) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { locateHighlights, type HighlightAnchor } from '@pb/core/highlight';
 import {
   buildTextIndex,
@@ -79,6 +79,16 @@ export default function ReaderFrame({
   onReady,
 }: Props) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+
+  /**
+   * srcDoc 必须稳定：只在正文变化时重建。
+   * 否则 React 每次 render 都重设 srcdoc → iframe 重载 →
+   * 字号/字体/对齐全部失效（实测过）。
+   */
+  const srcDoc = useMemo(
+    () => buildDoc(html, { fontSize, lineHeight, align, fontFamily }),
+    [html, fontSize, lineHeight, align, fontFamily],
+  );
   const [box, setBox] = useState<Lightbox | null>(null);
   const [sourceShown, setSourceShown] = useState(false);
   const [sourceLoading, setSourceLoading] = useState(false);
@@ -234,7 +244,7 @@ export default function ReaderFrame({
       doc.removeEventListener('selectionchange', onSelectionChange);
       doc.removeEventListener('click', onMarkClick);
     };
-  }, [fontSize, lineHeight]);
+  }, [fontSize, lineHeight, align, fontFamily]);
 
   const close = useCallback(() => {
     setBox(null);
@@ -397,7 +407,7 @@ export default function ReaderFrame({
         ref={frameRef}
         className="reader-frame"
         sandbox="allow-same-origin"
-        srcDoc={buildDoc(html)}
+        srcDoc={srcDoc}
         onLoad={onFrameLoad}
         title="正文"
       />
@@ -479,12 +489,31 @@ export default function ReaderFrame({
   );
 }
 
-/** 正文外壳：只放排版相关的 CSS，不含任何脚本 */
-function buildDoc(html: string): string {
+/**
+ * 正文外壳：只放排版相关的 CSS，不含任何脚本。
+ *
+ * 偏好**直接内联**进 <style>，而不是事后改 CSS 变量 ——
+ * 因为 srcdoc 一旦重设（React 重渲染），iframe 会重新加载，
+ * 之前通过 contentDocument 设的变量全丢。
+ */
+type DocPrefs = {
+  fontSize: number;
+  lineHeight: number;
+  align: 'left' | 'justify';
+  fontFamily?: string;
+};
+
+function buildDoc(html: string, prefs: DocPrefs): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-  :root { color-scheme: light dark; }
+  :root {
+    color-scheme: light dark;
+    --pb-font-size: ${prefs.fontSize}px;
+    --pb-line-height: ${prefs.lineHeight};
+    --pb-text-align: ${prefs.align};
+    ${prefs.fontFamily ? `--pb-font-family: ${prefs.fontFamily};` : ''}
+  }
   * { box-sizing: border-box; }
   body {
     margin: 0;
