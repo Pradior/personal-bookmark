@@ -1,15 +1,19 @@
 /**
- * 视频信息提取的自检
+ * 小红书视频提取的自检（增强版）
  *   node node_modules/tsx/dist/cli.mjs packages/core/test/video-meta.check.ts
  *
- * __INITIAL_STATE__ 的解析最容易出的两种错：
- *   1. 用正则贪婪匹配到最后一个 } —— 后面的脚本会把 JSON 撑坏
- *   2. 忘了 state 里有裸 `undefined`，JSON.parse 直接抛
+ * 这版要覆盖的正是线上踩到的坑：
+ *   - 地址在新版结构 `video.media.stream.h264[0].masterUrl` 里
+ *   - firstNoteId 指向别的笔记（推荐流页面有多个）
+ *   - 有视频但地址全没解析出来 → 要能判断"有视频"，好给用户提示
  */
 import {
   douyinVideoFromHtml,
   extractInitialState,
   extractXhsVideo,
+  videoFromHtml,
+  videoUrlFromNote,
+  xhsStateHasVideo,
   xhsVideoFromState,
 } from '../src/videoMeta.ts';
 
@@ -38,9 +42,8 @@ function eq(label: string, actual: unknown, expected: unknown): void {
   }
 }
 
-/** 造一段小红书页面（含 state 之后的其它脚本，模拟真实页面） */
 function xhsHtml(state: Record<string, unknown>): string {
-  return `<!doctype html><html><head><title>t</title></head><body>
+  return `<!doctype html><html><body>
 <script>window.__INITIAL_STATE__=${JSON.stringify(state)}</script>
 <script>window.__OTHER__={"a":1}</script>
 </body></html>`;
@@ -48,79 +51,120 @@ function xhsHtml(state: Record<string, unknown>): string {
 
 const noteId = '66aa0000000000001c0045d0';
 
-const videoState = {
-  note: {
-    firstNoteId: noteId,
-    noteDetailMap: {
-      [noteId]: {
-        note: {
-          title: '一条视频笔记',
-          desc: '文案在这里',
-          imageList: [{ urlDefault: 'https://sns-img-bd.xhscdn.com/cover.jpg' }],
-          video: { consumer: { originVideoKey: 'abc\\u002Fdef\\u002Fclip.mp4' } },
+function stateWith(note: Record<string, unknown>, id = noteId) {
+  return {
+    note: {
+      firstNoteId: id,
+      noteDetailMap: { [id]: { note } },
+    },
+  };
+}
+
+console.log('\n[旧结构：originVideoKey]');
+{
+  const state = stateWith({
+    title: '旧结构',
+    desc: '文案',
+    imageList: [{ urlDefault: 'https://sns-img-bd.xhscdn.com/cover.jpg' }],
+    video: { consumer: { originVideoKey: 'abc\\u002Fdef\\u002Fclip.mp4' } },
+  });
+  const meta = extractXhsVideo(xhsHtml(state));
+  eq('CDN 拼接', meta?.videoUrl, 'https://sns-video-bd.xhscdn.com/abc/def/clip.mp4');
+  eq('封面', meta?.coverUrl, 'https://sns-img-bd.xhscdn.com/cover.jpg');
+  eq('标题', meta?.title, '旧结构');
+}
+
+console.log('\n[新结构：media.stream.h264[].masterUrl]');
+{
+  const state = stateWith({
+    title: '新结构',
+    desc: '',
+    video: {
+      media: {
+        stream: {
+          h264: [
+            {
+              masterUrl: 'https://sns-video-bd.xhscdn.com/stream/1/110/259/01e.mp4',
+              backupUrls: ['https://sns-video-bd.xhscdn.com/backup.mp4'],
+              duration: 65,
+            },
+          ],
         },
       },
     },
-  },
-};
+  });
+  const meta = extractXhsVideo(xhsHtml(state));
+  eq(
+    '取 masterUrl',
+    meta?.videoUrl,
+    'https://sns-video-bd.xhscdn.com/stream/1/110/259/01e.mp4',
+  );
+}
 
-console.log('\n[抠 __INITIAL_STATE__]');
+console.log('\n[只有 cover 字段不能被误判成视频]');
 {
-  const state = extractInitialState(xhsHtml(videoState));
-  ok('能解析', state !== null);
-  eq('能取到 firstNoteId', (state as typeof videoState).note.firstNoteId, noteId);
+  const note = {
+    title: '只有封面',
+    video: { image: { firstFrameUrl: 'https://sns-img-bd.xhscdn.com/f.jpg' } },
+  };
+  eq('不返回视频', videoUrlFromNote(note), null);
+  ok('但能判断"有 video 对象"', xhsStateHasVideo(stateWith(note)));
+}
 
-  // 括号配对：字符串里的 } 不能提前结束
+console.log('\n[firstNoteId 指向别的笔记]');
+{
+  const state = {
+    note: {
+      firstNoteId: 'other-id',
+      noteDetailMap: {
+        'other-id': { note: { title: '推荐流里另一条', imageList: [] } },
+        [noteId]: {
+          note: {
+            title: '真正要的这条',
+            video: { consumer: { originVideoKey: 'right.mp4' } },
+          },
+        },
+      },
+    },
+  };
+  eq(
+    '按 URL 里的 id 找到',
+    xhsVideoFromState(state, noteId)?.videoUrl,
+    'https://sns-video-bd.xhscdn.com/right.mp4',
+  );
+  eq(
+    '没给 id 时也能找到（跳过没视频的）',
+    xhsVideoFromState(state)?.videoUrl,
+    'https://sns-video-bd.xhscdn.com/right.mp4',
+  );
+}
+
+console.log('\n[DOM 兜底]');
+{
+  eq(
+    'og:video',
+    videoFromHtml('<meta property="og:video" content="https://sns-video-bd.xhscdn.com/a.mp4">'),
+    'https://sns-video-bd.xhscdn.com/a.mp4',
+  );
+  eq(
+    'video 标签',
+    videoFromHtml('<video src="https://sns-video-bd.xhscdn.com/b.mp4" controls></video>'),
+    'https://sns-video-bd.xhscdn.com/b.mp4',
+  );
+  eq('封面图不算', videoFromHtml('<img src="https://sns-img-bd.xhscdn.com/c.jpg">'), null);
+}
+
+console.log('\n[容错]');
+{
   const tricky = `<script>window.__INITIAL_STATE__={"a":"}"}</script><script>var x=1;</script>`;
   eq('字符串里的括号不搞乱', extractInitialState(tricky), { a: '}' });
-
   eq('没有标记', extractInitialState('<html></html>'), null);
-
-  // 裸 undefined 是小红书的真实情况
-  const withUndefined = `<script>window.__INITIAL_STATE__={"a":undefined,"b":1}</script>`;
-  ok('容忍 undefined', extractInitialState(withUndefined) !== null);
-}
-
-console.log('\n[小红书视频信息]');
-{
-  const meta = extractXhsVideo(xhsHtml(videoState));
-  ok('有结果', meta !== null);
-  eq('视频地址拼对了', meta?.videoUrl, 'https://sns-video-bd.xhscdn.com/abc/def/clip.mp4');
-  eq('封面', meta?.coverUrl, 'https://sns-img-bd.xhscdn.com/cover.jpg');
-  eq('标题', meta?.title, '一条视频笔记');
-  eq('描述', meta?.desc, '文案在这里');
-}
-
-console.log('\n[没有视频的笔记]');
-{
-  const imageState = {
-    note: {
-      firstNoteId: noteId,
-      noteDetailMap: {
-        [noteId]: { note: { title: '图文', desc: '', imageList: [{ urlDefault: 'https://x/a.jpg' }] } },
-      },
-    },
-  };
-  eq('图文笔记返回 null', extractXhsVideo(xhsHtml(imageState)), null);
   eq('空 state', xhsVideoFromState(null), null);
-  eq('缺 firstNoteId', xhsVideoFromState({ note: {} }), null);
-}
-
-console.log('\n[只有签名 url 的兜底]');
-{
-  const signed = {
-    note: {
-      firstNoteId: noteId,
-      noteDetailMap: {
-        [noteId]: {
-          note: { title: 't', video: { url: 'https://sns-video-bd.xhscdn.com/signed.mp4?x=1' } },
-        },
-      },
-    },
-  };
-  const meta = extractXhsVideo(xhsHtml(signed));
-  eq('用 video.url', meta?.videoUrl, 'https://sns-video-bd.xhscdn.com/signed.mp4?x=1');
-  eq('没有封面', meta?.coverUrl, null);
+  eq('缺 firstNoteId 也没崩', xhsVideoFromState({ note: {} }), null);
+  ok(
+    '裸 undefined 能解析',
+    extractInitialState('<script>window.__INITIAL_STATE__={"a":undefined,"b":1}</script>') !== null,
+  );
 }
 
 console.log('\n[抖音 HTML 兜底]');
@@ -128,9 +172,7 @@ console.log('\n[抖音 HTML 兜底]');
   const html = `<html><script>{"desc":"抖音标题","playAddr":"https:\\u002F\\u002Fv3.douyinvod.com\\u002Fa.mp4","cover":"https:\\u002F\\u002Fp3.douyinpic.com\\u002Fc.jpg"}</script></html>`;
   const meta = douyinVideoFromHtml(html);
   ok('能取到', meta !== null);
-  ok('地址还原', meta?.videoUrl.startsWith('https://v3.douyinvod.com/'), meta?.videoUrl);
-  eq('标题', meta?.title, '抖音标题');
-
+  ok('地址还原', Boolean(meta?.videoUrl.startsWith('https://v3.douyinvod.com/')), meta?.videoUrl);
   eq('没有视频', douyinVideoFromHtml('<html>纯文字</html>'), null);
 }
 

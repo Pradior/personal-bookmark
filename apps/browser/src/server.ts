@@ -176,14 +176,39 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
 
     await page.goto(req.url, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
 
-    // 有些站点要播放才会请求正片：先尝试点一下 video，再等一会儿
-    await page.evaluate(() => {
-      const v = document.querySelector('video');
-      if (v) {
-        v.muted = true;
-        void v.play?.().catch(() => {});
+    /**
+     * 有些站点要"真的开播"才会请求正片：
+     * 先静音自动播，不行就点播放控件，再不行点画面中央。
+     * 都不生效也没关系，后面还会等 7 秒。
+     */
+    const tryClickPlay = async () => {
+      await page
+        .evaluate(() => {
+          const v = document.querySelector('video');
+          if (v) {
+            v.muted = true;
+            void v.play?.().catch(() => {});
+          }
+        })
+        .catch(() => {});
+
+      const selectors = [
+        '.play-icon',
+        '.xgplayer-play',
+        '[class*="play-btn"]',
+        '[class*="playIcon"]',
+        'video',
+      ];
+      for (const sel of selectors) {
+        const el = page.locator(sel).first();
+        if ((await el.count()) > 0) {
+          await el.click({ timeout: 1200 }).catch(() => {});
+          break;
+        }
       }
-    }).catch(() => {});
+    };
+
+    await tryClickPlay();
 
     await page.waitForTimeout(req.observeMs ?? 7000);
 

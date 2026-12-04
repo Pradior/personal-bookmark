@@ -57,6 +57,37 @@ item (type='video', url=原链接, coverAssetId=封面, meta.videoAssetId=视频
   自动清理，清理时会 `unlink` 磁盘文件（视频也在内）
 - 想看当前占用：`GET /api/v1/items/video` 返回 `{ usedBytes, quotaBytes, percent }`
 
+## 小红书为什么需要浏览器
+
+实测（2026-12-04，真实笔记链接）：服务端拿到的 HTML 只有 **37KB 的空壳**，
+`__INITIAL_STATE__` 里只有视频播放器配置，**没有 `noteDetailMap`** ——
+笔记数据和视频地址都是前端渲染时才拿到的。
+
+所以小红书这条链路是：
+
+1. 服务端 HTML → 判断是空壳
+2. 起浏览器渲染 → DOM 里有标题/图片（这条路径早就有了）
+3. **视频直链**：优先从渲染后的 `<video src>` / `og:video` 里取；
+   取不到就由 worker 调浏览器容器的 `/video`，在网络层拦 `.mp4`/`.m3u8`
+
+必须启用浏览器容器：
+
+```bash
+sudo docker compose --profile browser up -d pb-browser
+# .env 里配 BROWSER_URL=http://pb-browser:3001
+```
+
+没启用时：条目照常保存（标题/文案/封面/链接），警告里会写明
+「小红书整站是前端渲染，视频也必须靠浏览器容器才能拿到」。
+
+## 排障：看到"内容不完整"或没有视频
+
+| 症状 | 原因 | 怎么办 |
+|---|---|---|
+| 卡片有「⚠ 内容不完整」 | 抓到的是服务端空壳 | 启用 browser 容器 |
+| 有封面没视频 | 渲染后也没拿到直链 | 看 worker 日志有没有 `[browser] 探测视频 … 命中 N 个` |
+| 命中 0 个 | 视频要点击播放才请求 | 已自动尝试点播放控件；仍不行多半是风控，需要登录 Cookie（设置 → 站点凭据） |
+
 ## 已知限制
 
 | 限制 | 说明 |

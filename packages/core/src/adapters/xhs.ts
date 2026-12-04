@@ -12,7 +12,7 @@ import * as cheerio from 'cheerio';
 import { detectBlock, fetchHtml, FetchError, DESKTOP_UA } from '../fetcher';
 import type { Adapter, CaptureContext, CaptureImage, CaptureResult } from './types';
 import { extractJsonObject, metaContent, normalizeText } from './shared';
-import { extractXhsVideo } from '../videoMeta';
+import { extractInitialState, extractXhsVideo, xhsStateHasVideo } from '../videoMeta';
 import { extractFromDom } from './xhs-dom';
 
 type XhsNote = {
@@ -163,7 +163,13 @@ export const xhsAdapter: Adapter = {
     const $ = cheerio.load(html);
 
     // 视频笔记：把直链一起带出去，由 worker 落盘
-    const videoMeta = extractXhsVideo(html);
+    // 注意传 noteId：推荐流页面里 firstNoteId 可能不是用户点开的这条
+    const noteId = noteIdFromUrl(finalUrl) ?? noteIdFromUrl(String(ctx.url));
+    const videoMeta = extractXhsVideo(html, noteId);
+
+    if (!videoMeta && xhsStateHasVideo(extractInitialState(html), noteId)) {
+      warnings.push('这条笔记有视频，但没解析到播放地址（小红书可能改版了），先保存了封面与链接。');
+    }
 
     const stateRaw = extractJsonObject(html, 'window.__INITIAL_STATE__');
     let note: XhsNote | null = null;
@@ -197,6 +203,7 @@ export const xhsAdapter: Adapter = {
       if (dom.images.length === 0) warnings.push('页面里没找到图片（可能还没加载完，滚动一下再试）');
       if (serverFetched) {
         warnings.push('服务端抓到的可能是空壳页，内容不完整。用浏览器扩展保存这一页能拿到全部正文和图片。');
+        warnings.push('小红书整站是前端渲染，视频也必须靠浏览器容器才能拿到：在 compose 里启用 browser 服务并配置 BROWSER_URL。');
       }
       return {
         type: 'article',
@@ -370,3 +377,10 @@ function escapeHtml(input: string): string {
 
 // 导出给自检脚本用（生产路径不依赖它）
 export const __internal = { findNote, stripSiteSuffix, collectImageUrls };
+
+/** 从小红书链接里取笔记 id（/explore/<id> 或 /discovery/item/<id>） */
+function noteIdFromUrl(url: string | undefined | null): string | null {
+  if (!url) return null;
+  const m = /\/(?:explore|discovery\/item)\/([0-9a-f]{24})/i.exec(url);
+  return m?.[1] ?? null;
+}

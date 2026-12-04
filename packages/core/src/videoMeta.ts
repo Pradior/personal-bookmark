@@ -1,23 +1,25 @@
 /**
- * P12b：小红书视频提取（纯逻辑，可测）
+ * 小红书视频提取（增强版）
  *
- * 小红书把笔记数据塞在页面里的 `window.__INITIAL_STATE__`。
- * 视频笔记的结构：
- *   note.noteDetailMap[firstNoteId].note.video.consumer.originVideoKey
- * 把它拼到 `https://sns-video-bd.xhscdn.com/` 后面就是无水印源。
+ * 实测发现：不同笔记的视频地址藏在不同位置，只认一种必然漏。
+ * 这里按优先级把已知的几种都覆盖：
+ *   1. video.consumer.originVideoKey  → 拼 sns-video-bd CDN（无水印源）
+ *   2. video.media.stream.h264[0].masterUrl / backupUrls[]  （新版主要用这个）
+ *   3. video.media.video.stream.* / video.url / video.playUrl
+ *   4. 渲染后的 DOM：<meta property="og:video">、<video src>
  *
- * 为什么不用浏览器渲染：这条数据就在首屏 HTML 里（服务端渲染的），
- * 纯 HTTP 抓一次比起 Chromium 快两个数量级。拿不到时再由上层退回浏览器。
+ * 另外 firstNoteId 不一定等于 URL 里的笔记 id（推荐流页面会有多个笔记），
+ * 所以按「指定 id → firstNoteId → 任意含视频的笔记」的顺序找。
  */
 
 export type VideoMeta = {
-  /** 视频直链（可能带临时签名，有时效） */
   videoUrl: string;
-  /** 封面图（也用于列表卡片） */
   coverUrl: string | null;
   title: string;
   desc: string;
 };
+
+const XHS_CDN = 'https://sns-video-bd.xhscdn.com/';
 
 /** 从 HTML 里抠出 __INITIAL_STATE__ 的 JSON 文本 */
 export function extractInitialState(html: string): unknown | null {
@@ -25,7 +27,6 @@ export function extractInitialState(html: string): unknown | null {
   const at = html.indexOf(marker);
   if (at < 0) return null;
 
-  // 从等号后的第一个 { 开始做括号配对（跳过字符串里的括号）
   const braceAt = html.indexOf('{', at);
   if (braceAt < 0) return null;
 
@@ -52,16 +53,13 @@ export function extractInitialState(html: string): unknown | null {
     if (ch === '{') depth += 1;
     else if (ch === '}') {
       depth -= 1;
-      if (depth === 0) {
-        const raw = html.slice(braceAt, i + 1);
-        return safeParse(raw);
-      }
+      if (depth === 0) return safeParse(html.slice(braceAt, i + 1));
     }
   }
   return null;
 }
 
-/** 小红书的 state 里带 `undefined`，不是合法 JSON —— 先替换掉再解析 */
+/** 小红书的 state 里带裸 undefined，不是合法 JSON */
 function safeParse(raw: string): unknown | null {
   const cleaned = raw
     .replace(/(:\s*)undefined(\s*[,}])/g, '$1null$2')
@@ -73,87 +71,185 @@ function safeParse(raw: string): unknown | null {
   }
 }
 
-function pick<T = unknown>(node: unknown, path: string[]): T | null {
-  let cur: unknown = node;
-  for (const key of path) {
-    if (cur === null || typeof cur !== 'object') return null;
-    cur = (cur as Record<string, unknown>)[key];
-  }
-  return (cur ?? null) as T | null;
+function isObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object';
 }
 
-/** 小红书 CDN 前缀；originVideoKey 里带转义的斜杠 */
-const XHS_CDN = 'https://sns-video-bd.xhscdn.com/';
-
-export function xhsVideoFromState(state: unknown): VideoMeta | null {
-  const firstNoteId = pick<string>(state, ['note', 'firstNoteId']);
-  if (!firstNoteId) return null;
-
-  const note = pick<Record<string, unknown>>(state, ['note', 'noteDetailMap', firstNoteId, 'note']);
-  if (!note) return null;
-
-  const originKey = pick<string>(note, ['video', 'consumer', 'originVideoKey']);
-  const title = pick<string>(note, ['title']) ?? '';
-  const desc = pick<string>(note, ['desc']) ?? '';
-
-  // 封面：imageList[0].urlDefault，没有就用视频自带的首帧
-  const coverUrl =
-    pick<string>(note, ['imageList', '0', 'urlDefault']) ??
-    pick<string>(note, ['video', 'image', 'firstFrameFileid']) ??
-    null;
-
-  if (originKey) {
-    return {
-      videoUrl: XHS_CDN + originKey.replace(/\\u002F/g, '/').replace(/^\/+/, ''),
-      coverUrl: normalizeUrl(coverUrl),
-      title,
-      desc,
-    };
-  }
-
-  // 有的笔记只有 video.url（带签名，短效），也能用
-  const signed = pick<string>(note, ['video', 'url']);
-  if (signed) {
-    return {
-      videoUrl: signed.replace(/\\u002F/g, '/'),
-      coverUrl: normalizeUrl(coverUrl),
-      title,
-      desc,
-    };
-  }
-
-  return null;
+function unescapeUrl(url: string): string {
+  return url.replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
 }
 
-function normalizeUrl(url: string | null): string | null {
-  if (!url) return null;
-  const fixed = url.replace(/\\u002F/g, '/');
+function normalizeUrl(url: unknown): string | null {
+  if (typeof url !== 'string' || url.length < 8) return null;
+  const fixed = unescapeUrl(url);
   return /^https?:\/\//i.test(fixed) ? fixed : null;
 }
 
+/** 在 video 子树里按优先级找可用的视频地址 */
+export function videoUrlFromNote(note: unknown): string | null {
+  if (!isObject(note)) return null;
+
+  const video = note.video;
+  if (!isObject(video)) return null;
+
+  // ① originVideoKey：无水印源，最优
+  const originKey =
+    (isObject(video.consumer) ? video.consumer.originVideoKey : undefined) ??
+    (typeof video.originVideoKey === 'string' ? video.originVideoKey : undefined);
+
+  if (typeof originKey === 'string' && originKey.length > 0 && !/^https?:/i.test(originKey)) {
+    return XHS_CDN + unescapeUrl(originKey).replace(/^\/+/, '');
+  }
+
+  // ② 从 video 子树里递归收集候选（masterUrl / backupUrls / url …）
+  const candidates: { url: string; score: number }[] = [];
+
+  const walk = (node: unknown, depth: number, inMedia: boolean): void => {
+    if (depth > 6 || !isObject(node)) return;
+
+    for (const [key, value] of Object.entries(node)) {
+      if (typeof value === 'string') {
+        const url = normalizeUrl(value);
+        if (!url) continue;
+
+        // 只收「像视频」的地址，别把封面图当视频
+        const looksVideo =
+          /masterUrl|master_url|playUrl|play_url|backupUrls|backup_urls/i.test(key) ||
+          /\.mp4(\?|$)/i.test(url) ||
+          /sns-video/i.test(url) ||
+          /xhscdn\.com\/(stream|spectrum)/i.test(url);
+        if (!looksVideo) continue;
+
+        // 带签名的 masterUrl 优先；backupUrls 次之
+        const score =
+          (inMedia ? 10 : 0) +
+          (/masterUrl|master_url/i.test(key) ? 5 : 0) +
+          (/backupUrls|backup_urls/i.test(key) ? 3 : 0) +
+          (/\.mp4/i.test(url) ? 2 : 0);
+        candidates.push({ url, score });
+      } else if (Array.isArray(value)) {
+        for (const item of value) walk(item, depth + 1, inMedia);
+      } else if (isObject(value)) {
+        const childInMedia = inMedia || key === 'media' || key === 'stream' || key === 'video';
+        walk(value, depth + 1, childInMedia);
+      }
+    }
+  };
+
+  walk(video, 0, true);
+
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0]?.url ?? null;
+  }
+
+  // ③ 最后兜底：video.url
+  return normalizeUrl(video.url);
+}
+
+/** state 里到底有没有视频（用于给出"有视频但没解析到地址"的提示） */
+export function xhsStateHasVideo(state: unknown, preferredId?: string | null): boolean {
+  const notes = collectNotes(state, preferredId);
+  return notes.some((entry) => isObject(entry.note.video));
+}
+
+type NoteEntry = { id: string; note: Record<string, unknown> };
+
+/** 按「指定 id → firstNoteId → 其余」的顺序列出候选笔记 */
+function collectNotes(state: unknown, preferredId?: string | null): NoteEntry[] {
+  if (!isObject(state)) return [];
+  const noteRoot = state.note;
+  if (!isObject(noteRoot)) return [];
+
+  const map = noteRoot.noteDetailMap;
+  if (!isObject(map)) return [];
+
+  const firstNoteId =
+    typeof noteRoot.firstNoteId === 'string' ? noteRoot.firstNoteId : null;
+
+  const order = [preferredId ?? null, firstNoteId, ...Object.keys(map)];
+  const seen = new Set<string>();
+  const result: NoteEntry[] = [];
+
+  for (const id of order) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const entry = map[id];
+    if (!isObject(entry) || !isObject(entry.note)) continue;
+    result.push({ id, note: entry.note as Record<string, unknown> });
+  }
+
+  return result;
+}
+
+export function xhsVideoFromState(state: unknown, preferredId?: string | null): VideoMeta | null {
+  for (const { note } of collectNotes(state, preferredId)) {
+    const videoUrl = videoUrlFromNote(note);
+    if (!videoUrl) continue;
+
+    const imageList = note.imageList;
+    const coverUrl =
+      (Array.isArray(imageList) && isObject(imageList[0])
+        ? normalizeUrl((imageList[0] as Record<string, unknown>).urlDefault)
+        : null) ??
+      (isObject(note.video) && isObject(note.video.image)
+        ? normalizeUrl((note.video.image as Record<string, unknown>).firstFrameUrl)
+        : null);
+
+    return {
+      videoUrl,
+      coverUrl,
+      title: typeof note.title === 'string' ? note.title : '',
+      desc: typeof note.desc === 'string' ? note.desc : '',
+    };
+  }
+  return null;
+}
+
+/** DOM 兜底：og:video / <video src> / masterUrl 字面量 */
+export function videoFromHtml(html: string): string | null {
+  const patterns = [
+    /<meta[^>]+property=["']og:video(?::url)?["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:video/i,
+    /<video[^>]+src=["']([^"']+)["']/i,
+    /"playAddr"\s*:\s*"([^"]+)"/i,
+    /"play_addr"\s*:\s*"([^"]+)"/i,
+    /"masterUrl"\s*:\s*"([^"]+)"/i,
+    /"backupUrls"\s*:\s*\[\s*"([^"]+)"/i,
+  ];
+
+  for (const re of patterns) {
+    const m = re.exec(html);
+    const url = normalizeUrl(m?.[1]);
+    if (url) return url;
+  }
+  return null;
+}
+
 /** 一步到位：HTML → 视频信息 */
-export function extractXhsVideo(html: string): VideoMeta | null {
-  const state = extractInitialState(html);
-  if (!state) return null;
-  return xhsVideoFromState(state);
+export function extractXhsVideo(html: string, noteId?: string | null): VideoMeta | null {
+  const fromState = xhsVideoFromState(extractInitialState(html), noteId);
+  if (fromState) return fromState;
+
+  // state 没给出来时，从 DOM 里找
+  const fromDom = videoFromHtml(html);
+  if (fromDom) {
+    return { videoUrl: fromDom, coverUrl: null, title: '', desc: '' };
+  }
+  return null;
 }
 
 /**
- * 抖音：页面里没有稳定的 JSON（数据从接口拉、还带签名），
- * 所以这里只做"从已渲染 HTML 里找 video 标签的 src"这一层兜底，
- * 主路径是浏览器网络拦截。
+ * 抖音：页面里没有稳定 JSON，这里只做 HTML 兜底。
+ * 主路径是浏览器网络拦截（见 /video 接口）。
  */
 export function douyinVideoFromHtml(html: string): VideoMeta | null {
-  const src =
-    /<video[^>]+src="([^"]+\.mp4[^"]*)"/i.exec(html)?.[1] ??
-    /"playAddr"\s*:\s*"([^"]+)"/.exec(html)?.[1] ??
-    null;
+  const src = videoFromHtml(html);
   if (!src) return null;
 
-  const url = src.replace(/\\u002F/g, '/').replace(/\\\//g, '/');
   const cover =
     /"cover"\s*:\s*"([^"]+)"/.exec(html)?.[1]?.replace(/\\u002F/g, '/') ?? null;
   const title = /"desc"\s*:\s*"([^"]*)"/.exec(html)?.[1] ?? '';
 
-  return { videoUrl: url, coverUrl: normalizeUrl(cover), title, desc: '' };
+  return { videoUrl: src, coverUrl: normalizeUrl(cover), title, desc: '' };
 }
