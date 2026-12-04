@@ -343,3 +343,55 @@ export function IconGrid(props: Props) {
     </svg>
   );
 }
+
+/** 全屏 / 退出全屏 */
+export function IconExpand(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 9V4h5" />
+      <path d="M20 15v5h-5" />
+      <path d="M15 4h5v5" />
+      <path d="M9 20H4v-5" />
+    </svg>
+  );
+}
+
+export function IconCollapse(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M9 4v5H4" />
+      <path d="M15 20v-5h5" />
+      <path d="M20 9h-5V4" />
+      <path d="M4 15h5v5" />
+    </svg>
+  );
+}
+
+/** 地球：打开原文 */
+export function IconGlobe(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18Z" />
+    </svg>
+  );
+}
+
+export function IconArrowUp(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 19V5" />
+      <path d="m6 11 6-6 6 6" />
+    </svg>
+  );
+}
+
+export function IconArrowDown(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 5v14" />
+      <path d="m6 13 6 6 6-6" />
+    </svg>
+  );
+}

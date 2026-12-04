@@ -549,30 +549,8 @@ button {
   flex: none;
 }
 
-.topbar-title {
-  font-size: 16px;
-  font-weight: 600;
-  flex: none;
-}
 
-.topbar-search {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-}
 
-.topbar-search .input {
-  height: 32px;
-  padding-left: var(--space-3);
-  background: var(--bg-sunken);
-  border-color: transparent;
-  font-size: 13px;
-}
-
-.topbar-search .input:disabled {
-  cursor: not-allowed;
-  color: var(--fg-subtle);
-}
 
 .topbar-tools {
   display: flex;
@@ -2303,13 +2281,17 @@ button {
   --fs-2xl: 21px;
 }
 
-/* 页面标题：统一 18px（收件箱/表格/画布/笔记/设置/回收站） */
+/* 页面标题：统一 21px（收件箱/表格/画布/笔记/设置/回收站） */
 .topbar-title,
 .settings-head h1,
 .tables-home-head h1,
 .canvas-home-head h1,
-
-/* 卡片/列表标题统一 14px */
+.trash-head h1,
+.notes-page-title {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
 
 /* 辅助信息统一 11px */
 .card-meta,
@@ -2368,20 +2350,31 @@ button {
 
 .sidebar-search-add {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  padding: 0;
+  border: 1px solid var(--accent);
   border-radius: 8px;
-  background: var(--bg-elev);
-  color: var(--fg-muted);
-  font-size: var(--fs-lg);
-  line-height: 1;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 0;
   cursor: pointer;
 }
 
 .sidebar-search-add:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* 顶部标题行：阅读页/右栏的图标按钮用 tb-btn，这里统一尺寸 */
+.reader-topbar .tb-btn,
+.pane-reader-head .tb-btn {
+  width: 30px;
+  height: 30px;
 }
 
 /* ── 侧栏：分组标题加大着重 ─────────────────────────── */
@@ -2593,7 +2586,8 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 0 var(--space-4) var(--space-2);
+  /* 顶栏自带 border-bottom，这里要有上间距，否则 chip 贴着分割线 */
+  padding: 10px var(--space-4) var(--space-3);
 }
 
 .source-chip {

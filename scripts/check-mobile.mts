@@ -58,12 +58,13 @@ console.log('\n[卡片的竖排 bug 被修]');
 
 console.log('\n[阅读页顶栏]');
 {
-  ok('返回按钮文字可隐藏', /\.reader-back-label/.test(css));
-  ok('上下篇文字可隐藏', /\.reader-nav-label/.test(css));
   ok('窄屏隐藏 meta', /\.reader-meta \{\s*display: none/.test(css));
   const reader = readFileSync(join(webRoot, 'app', 'item', '[id]', 'page.tsx'), 'utf8');
-  ok('阅读页用了 reader-back-label', reader.includes('reader-back-label'));
-  ok('阅读页用了 reader-nav-label', reader.includes('reader-nav-label'));
+  // 顶栏已改成纯图标（上一篇/下一篇/原文/全屏），文字标签不存在了；
+  // 现在要保证的是：图标按钮都带 aria-label，读屏能用。
+  ok('阅读页顶栏有全屏按钮', reader.includes('ReaderFullscreen'));
+  ok('上下篇是图标按钮', reader.includes('IconArrowUp') && reader.includes('IconArrowDown'));
+  ok('图标都带 aria-label', (reader.match(/aria-label="/g) ?? []).length >= 2);
 }
 
 console.log('\n[设置页顶部重排]');

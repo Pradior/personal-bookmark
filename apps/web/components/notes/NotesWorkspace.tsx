@@ -666,6 +666,16 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
 
       {/* ② 笔记列表 */}
       <section className="notes-list" aria-label="笔记列表">
+        <h1 className="notes-page-title">
+          {filter.notebookId
+            ? (notebooks.find((nb) => nb.id === filter.notebookId)?.name ?? '笔记本')
+            : filter.scope === 'pinned'
+              ? '置顶'
+              : filter.scope === 'archived'
+                ? '归档'
+                : '全部笔记'}
+        </h1>
+
         <div className="notes-create-bar" ref={moreRef}>
           <button
             type="button"

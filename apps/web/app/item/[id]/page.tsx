@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import ItemActions from '@/components/ItemActions';
+import ReaderFullscreen from '@/components/ReaderFullscreen';
+import { IconArrowDown, IconArrowUp, IconGlobe } from '@/components/icons';
 import ItemTaxonomy from '@/components/ItemTaxonomy';
 import ReaderBody from '@/components/ReaderBody';
 import RetryButton from '@/components/RetryButton';
@@ -55,45 +57,51 @@ export default async function ReaderPage({ params }: Props) {
   return (
     <main className="reader-page">
       <header className="reader-topbar">
-        <Link href="/inbox" className="btn btn-ghost reader-back" title="返回收件箱">
-          ←<span className="reader-back-label"> 返回</span>
-        </Link>
+        {/* 左上角：全屏（Cubox 的 ⤢ 在同一个位置） */}
+        <ReaderFullscreen />
+
         <div className="reader-head" style={{ flex: 1, minWidth: 0 }}>
           <h1 className="reader-title">{row.title ?? '（无标题）'}</h1>
           {metaLine ? <div className="reader-meta">{metaLine}</div> : null}
         </div>
+
         <div className="reader-nav">
           {neighbors.prevId ? (
             <Link
               href={`/item/${neighbors.prevId}`}
-              className="btn btn-ghost"
+              className="tb-btn"
               title={neighbors.prevTitle ?? '上一篇'}
+              aria-label="上一篇"
             >
-              ↑<span className="reader-nav-label"> 上一篇</span>
+              <IconArrowUp />
             </Link>
           ) : null}
           {neighbors.nextId ? (
             <Link
               href={`/item/${neighbors.nextId}`}
-              className="btn btn-ghost"
+              className="tb-btn"
               title={neighbors.nextTitle ?? '下一篇'}
+              aria-label="下一篇"
             >
-              <span className="reader-nav-label">下一篇 </span>↓
+              <IconArrowDown />
             </Link>
           ) : null}
         </div>
-        {/* 速记没有来源链接，就不显示「原文 ↗」 */}
+
+        {/* 速记没有来源链接，就不显示「原文」 */}
         {row.url ? (
           <a
-            className="btn"
+            className="tb-btn"
             href={row.url}
             target="_blank"
             rel="noopener noreferrer"
             title="在新窗口打开原文"
+            aria-label="打开原文"
           >
-            原文 ↗
+            <IconGlobe />
           </a>
         ) : null}
+
         <ItemActions
           variant="reader"
           item={{

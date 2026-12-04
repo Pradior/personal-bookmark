@@ -5,7 +5,8 @@ import Link from 'next/link';
 import ItemActions from './ItemActions';
 import ReaderFrame from './ReaderFrame';
 import { useReadingProgress } from '@/lib/useReadingProgress';
-import { IconLayers } from './icons';
+import ReaderFullscreen from './ReaderFullscreen';
+import { IconExpand, IconGlobe, IconLayers } from './icons';
 import { useWorkspace } from './WorkspaceContext';
 
 type Preview = {
@@ -154,20 +155,22 @@ export default function DetailPane() {
           <>
             <Link
               href={`/item/${current.id}`}
-              className="btn btn-ghost"
+              className="tb-btn"
               title="在独立页面打开（双击卡片也一样）"
+              aria-label="展开到独立页面"
             >
-              展开 ↗
+              <IconExpand />
             </Link>
             {current.url ? (
               <a
-                className="btn btn-ghost"
+                className="tb-btn"
                 href={current.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="在新窗口打开原文"
+                aria-label="打开原文"
               >
-                原文
+                <IconGlobe />
               </a>
             ) : null}
             <ItemActions
