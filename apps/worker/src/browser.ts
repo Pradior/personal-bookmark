@@ -32,8 +32,79 @@ const COOLDOWN_MS = 5 * 60_000;
 const breaker = createBreaker({ threshold: FAIL_THRESHOLD, cooldownMs: COOLDOWN_MS, label: 'browser' });
 
 
+/**
+ * 浏览器服务的 base URL。
+ *
+ * 优先级：
+ *   1. 显式的 BROWSER_URL（用户配了就用，绝不覆盖）
+ *   2. 启动时自动探测到的地址（见 discoverBrowser）
+ *
+ * 为什么要有第 2 条：compose 里 pb-browser 是独立 profile，
+ * 用户 `--profile browser up -d` 起了容器，但 BROWSER_URL 默认是空的，
+ * worker 就看不出它存在 —— 容器白跑，还不报错。
+ */
+let discoveredUrl: string | null = null;
+
+/** 候选地址：compose 服务名 → 本机端口（本地开发） */
+const BROWSER_CANDIDATES = [
+  'http://pb-browser:3001',
+  'http://127.0.0.1:3001',
+  'http://localhost:3001',
+];
+
+export function resolveBrowserUrl(): string | null {
+  const explicit = process.env.BROWSER_URL?.trim();
+  if (explicit) return explicit;
+  return discoveredUrl;
+}
+
+/**
+ * 启动时探一次。找到就记下来，并打一行日志说明"已自动启用"，
+ * 免得用户以为自己配错了。
+ */
+export async function discoverBrowser(): Promise<string | null> {
+  const explicit = process.env.BROWSER_URL?.trim();
+  if (explicit) {
+    console.log(`[browser] 使用配置的 BROWSER_URL=${explicit}`);
+    return explicit;
+  }
+
+  for (const base of BROWSER_CANDIDATES) {
+    try {
+      const res = await fetch(`${base}/health`, {
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) {
+        const body = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+        if (body?.ok) {
+          discoveredUrl = base;
+          console.log(`[browser] 自动发现浏览器服务 ${base}，已启用`);
+          return base;
+        }
+      }
+    } catch {
+      // 连不上就试下一个
+    }
+  }
+
+  console.log('[browser] 没有可用的浏览器服务（未启用，纯服务端抓取）');
+  return null;
+}
+
 export function browserEnabled(): boolean {
-  return Boolean(process.env.BROWSER_URL);
+  return Boolean(resolveBrowserUrl());
+}
+
+/** 供 /api/v1/health 或排障脚本读取 */
+export function browserStatus(): {
+  enabled: boolean;
+  url: string | null;
+  source: 'env' | 'discovered' | 'none';
+} {
+  const explicit = process.env.BROWSER_URL?.trim();
+  if (explicit) return { enabled: true, url: explicit, source: 'env' };
+  if (discoveredUrl) return { enabled: true, url: discoveredUrl, source: 'discovered' };
+  return { enabled: false, url: null, source: 'none' };
 }
 
 /**
@@ -82,7 +153,7 @@ export async function renderWithBrowser(
   url: string,
   options: RenderOptions = {},
 ): Promise<RenderResult | null> {
-  const base = process.env.BROWSER_URL;
+  const base = resolveBrowserUrl();
   if (!base) return null;
   if (breaker.isOpen()) return null;
 
@@ -153,7 +224,7 @@ export async function probeVideoWithBrowser(
   url: string,
   options: { cookie?: string } = {},
 ): Promise<VideoProbe | null> {
-  const base = process.env.BROWSER_URL;
+  const base = resolveBrowserUrl();
   if (!base) return null;
   if (breaker.isOpen()) return null;
 

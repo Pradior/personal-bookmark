@@ -119,6 +119,32 @@ sudo docker compose --profile browser up -d pb-browser
 没启用时：条目照常保存（标题/文案/封面/链接），警告里会写明
 「小红书整站是前端渲染，视频也必须靠浏览器容器才能拿到」。
 
+## 浏览器到底有没有生效（最常见的坑）
+
+**容器起来了 ≠ worker 在用。** 之前 `BROWSER_URL` 默认空串，
+`--profile browser up -d` 起了容器，worker 却看不出它存在，还不报错。
+
+现在改成自动发现：worker 启动时探一遍
+`pb-browser:3001` → `127.0.0.1:3001` → `localhost:3001`，
+通了就自动启用。启动日志会明确写出来：
+
+```
+[pb/worker] 无头浏览器：已启用（自动发现 http://pb-browser:3001）
+```
+
+或者：
+
+```
+[pb/worker] 无头浏览器：未启用 —— 小红书/抖音只能拿到空壳。
+            启用方式：docker compose --profile browser up -d
+```
+
+不想翻日志的话，`GET /api/v1/health` 现在会返回：
+
+```json
+{ "browser": { "enabled": true, "url": "http://pb-browser:3001" } }
+```
+
 ## 排障：看到"内容不完整"或没有视频
 
 | 症状 | 原因 | 怎么办 |

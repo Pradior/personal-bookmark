@@ -11,6 +11,7 @@ import { getDb } from '@pb/db';
 import { runCapture, type CaptureJobData } from './jobs/capture';
 import { startTrashCleaner } from './jobs/purgeTrash';
 import { notifyChannel } from './wecomNotify';
+import { browserStatus, discoverBrowser } from './browser';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -98,6 +99,20 @@ async function main(): Promise<void> {
       });
     }
   });
+
+  // 探一次浏览器服务：配了就用配的，没配就试着自动发现
+  await discoverBrowser();
+  {
+    const b = browserStatus();
+    if (b.enabled) {
+      console.log(`[${APP_SHORT}/worker] 无头浏览器：已启用（${b.source === 'env' ? '配置' : '自动发现'} ${b.url}）`);
+    } else {
+      console.log(
+        `[${APP_SHORT}/worker] 无头浏览器：未启用 —— 小红书/抖音只能拿到空壳。` +
+          `启用方式：docker compose --profile browser up -d`,
+      );
+    }
+  }
 
   console.log(
     `[${APP_SHORT}/worker] 就绪。并发=${env.concurrency}，图片目录=${env.assetsDir}`,
