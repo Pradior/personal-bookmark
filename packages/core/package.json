@@ -12,7 +12,8 @@
     "./classify": "./src/classify.ts",
     "./wecomCrypto": "./src/wecomCrypto.ts",
     "./markdown": "./src/markdown.ts",
-    "./outline": "./src/outline.ts"
+    "./outline": "./src/outline.ts",
+    "./videoMeta": "./src/videoMeta.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -29,7 +30,8 @@
     "check:quick": "tsx ./test/quick-input.check.ts",
     "check:wecom": "tsx ./test/wecom.check.ts",
     "check:markdown": "tsx ./test/markdown.check.ts",
-    "check:outline": "tsx ./test/outline.check.ts"
+    "check:outline": "tsx ./test/outline.check.ts",
+    "check:video": "tsx ./test/video-meta.check.ts"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

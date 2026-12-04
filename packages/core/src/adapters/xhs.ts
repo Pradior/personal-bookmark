@@ -12,6 +12,7 @@ import * as cheerio from 'cheerio';
 import { detectBlock, fetchHtml, FetchError, DESKTOP_UA } from '../fetcher';
 import type { Adapter, CaptureContext, CaptureImage, CaptureResult } from './types';
 import { extractJsonObject, metaContent, normalizeText } from './shared';
+import { extractXhsVideo } from '../videoMeta';
 import { extractFromDom } from './xhs-dom';
 
 type XhsNote = {
@@ -161,6 +162,9 @@ export const xhsAdapter: Adapter = {
     const warnings: string[] = [];
     const $ = cheerio.load(html);
 
+    // 视频笔记：把直链一起带出去，由 worker 落盘
+    const videoMeta = extractXhsVideo(html);
+
     const stateRaw = extractJsonObject(html, 'window.__INITIAL_STATE__');
     let note: XhsNote | null = null;
     if (stateRaw) {
@@ -208,6 +212,7 @@ export const xhsAdapter: Adapter = {
         images: dom.images,
         rawSnapshot: html,
         meta: { finalUrl, imageCount: dom.images.length, via: 'dom' },
+        ...(videoMeta ? { video: { url: videoMeta.videoUrl, coverUrl: videoMeta.coverUrl } } : {}),
         warnings,
       };
     }
@@ -278,6 +283,7 @@ export const xhsAdapter: Adapter = {
           images,
           rawSnapshot: html,
           meta: { finalUrl, imageCount: images.length, via: 'initial_state' },
+        ...(videoMeta ? { video: { url: videoMeta.videoUrl, coverUrl: videoMeta.coverUrl } } : {}),
           warnings,
         };
       }
@@ -348,6 +354,7 @@ export const xhsAdapter: Adapter = {
       images,
       rawSnapshot: html,
       meta: { finalUrl, imageCount: images.length, via: 'meta' },
+        ...(videoMeta ? { video: { url: videoMeta.videoUrl, coverUrl: videoMeta.coverUrl } } : {}),
       warnings,
     };
   },

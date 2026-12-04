@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ItemActions from './ItemActions';
 import ReaderFrame from './ReaderFrame';
+import VideoPlayer from './VideoPlayer';
 import { useReadingProgress } from '@/lib/useReadingProgress';
 import ReaderFullscreen from './ReaderFullscreen';
 import { IconExpand, IconGlobe, IconLayers } from './icons';
@@ -21,6 +22,8 @@ type Preview = {
   /** 服务端存的阅读进度 0~1（跨设备同步） */
   readProgress: number;
   contentHtml: string | null;
+  /** 有视频时给播放器用 */
+  videoAssetId?: string | null;
   fetchState: string;
   fetchError: string | null;
 };
@@ -209,6 +212,9 @@ export default function DetailPane() {
             <div className="read-progress" aria-hidden>
               <div className="read-progress-bar" style={{ transform: `scaleX(${progress})` }} />
             </div>
+            {current.videoAssetId ? (
+              <VideoPlayer assetId={current.videoAssetId} posterAssetId={null} />
+            ) : null}
             <ReaderFrame
               html={current.contentHtml}
               fontSize={prefs.font}

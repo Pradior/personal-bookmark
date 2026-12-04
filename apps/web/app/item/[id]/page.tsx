@@ -11,6 +11,8 @@ import { getItem, getNeighbors } from '@/lib/items';
 import { listCollections, tagsOf } from '@/lib/taxonomy';
 import HighlightList from '@/components/HighlightList';
 import { listHighlights } from '@/lib/highlights';
+import { getItemVideo } from '@/lib/video';
+import VideoPlayer from '@/components/VideoPlayer';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +45,8 @@ export default async function ReaderPage({ params }: Props) {
     listHighlights(id).catch(() => []),
   ]);
   const itemTags = tagMap.get(id) ?? [];
+
+  const video = await getItemVideo(id).catch(() => null);
 
   const published = row.publishedAt
     ? `${row.publishedAt.getFullYear()}-${String(row.publishedAt.getMonth() + 1).padStart(2, '0')}-${String(
@@ -152,6 +156,13 @@ export default async function ReaderPage({ params }: Props) {
         collectionId={row.collectionId}
         collections={collections}
       />
+
+      {video ? (
+        <VideoPlayer
+          assetId={video.assetId}
+          posterAssetId={row.coverAssetId}
+        />
+      ) : null}
 
       {row.contentHtml ? (
         <>

@@ -47,6 +47,9 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -99,6 +102,46 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+
+  /** 上传本地视频（流式，不拼 multipart） */
+  async function uploadVideo(file: File) {
+    if (!/^video\//i.test(file.type) && !/\.(mp4|webm|mov|m4v)$/i.test(file.name)) {
+      setUploadError('只能上传视频文件（mp4 / webm / mov）');
+      return;
+    }
+
+    setUploading(file.name);
+    setUploadError(null);
+    try {
+      const res = await fetch(
+        `/api/v1/items/video?title=${encodeURIComponent(file.name.replace(/\.[^.]+$/, ''))}`,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': file.type || 'video/mp4',
+            'x-pb-filename': encodeURIComponent(file.name),
+          },
+          body: file,
+        },
+      );
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setUploadError(body?.error?.message ?? `上传失败（HTTP ${res.status}）`);
+        return;
+      }
+
+      const body = (await res.json()) as { itemId: string };
+      router.push(`/item/${body.itemId}`);
+      router.refresh();
+    } catch {
+      setUploadError('上传失败，请重试');
+    } finally {
+      setUploading(null);
+    }
+  }
 
   async function submit() {
     const links = parseLinks(text);
@@ -195,6 +238,35 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submit();
                   }}
                 />
+
+                <div className="modal-upload">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={uploading !== null}
+                    onClick={() => videoInputRef.current?.click()}
+                  >
+                    {uploading ? `上传中：${uploading}` : '上传本地视频'}
+                  </button>
+                  <span className="subtle">手动上传（视频号录屏、本地文件）</span>
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/*"
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadVideo(file);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+
+                {uploadError ? (
+                  <p className="form-error" role="alert" style={{ fontSize: 12 }}>
+                    {uploadError}
+                  </p>
+                ) : null}
 
                 <p className="modal-hint">
                   一次最多 {MAX_LINKS} 条，用换行或空格分开

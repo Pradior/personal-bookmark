@@ -152,3 +152,63 @@ export async function renderWithBrowser(
     clearTimeout(timer);
   }
 }
+
+export type MediaHit = { url: string; mime: string; bytes: number; kind: 'mp4' | 'm3u8' };
+export type VideoProbe = {
+  finalUrl: string;
+  title: string;
+  coverUrl: string | null;
+  hits: MediaHit[];
+};
+
+/**
+ * 在浏览器里打开页面，从网络层抓媒体地址。
+ *
+ * 这是抖音这类"签名每次不同"的站点的主路径：让页面自己算签名，
+ * 我们只旁观它请求了哪个 mp4 —— 比维护 a_bogus 稳定得多。
+ */
+export async function probeVideoWithBrowser(
+  url: string,
+  options: { cookie?: string } = {},
+): Promise<VideoProbe | null> {
+  const base = process.env.BROWSER_URL;
+  if (!base) return null;
+  if (breakerOpen()) return null;
+
+  const timeout = Number(process.env.BROWSER_VIDEO_TIMEOUT_MS ?? 45_000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+
+  try {
+    const res = await fetch(`${base.replace(/\/+$/, '')}/video`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url, cookie: options.cookie }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const body = (await res.text().catch(() => '')).slice(0, 200);
+      console.warn(`[browser] 探测视频失败 HTTP ${res.status}: ${body}`);
+      recordFailure();
+      return null;
+    }
+
+    const data = (await res.json()) as VideoProbe;
+    if (!data || !Array.isArray(data.hits)) {
+      recordFailure();
+      return null;
+    }
+
+    recordSuccess();
+    return data;
+  } catch (err) {
+    console.warn(
+      `[browser] 探测视频调用失败: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    recordFailure();
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

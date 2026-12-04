@@ -30,6 +30,8 @@ export const env = {
   adminPassword: str('ADMIN_PASSWORD', ''),
   /** 「预览原图」按需回源（ADR-013） */
   maxSourceBytes: Number(str('MAX_SOURCE_BYTES', '33554432')),
+  /** 视频单条上限（默认 500MB） */
+  maxVideoBytes: Number(str('MAX_VIDEO_BYTES', String(500 * 1024 * 1024))),
   sourceFetchTimeoutMs: Number(str('SOURCE_FETCH_TIMEOUT_MS', '15000')),
   sourceCacheItems: Number(str('SOURCE_CACHE_ITEMS', '50')),
   displayMaxEdge: Number(str('DISPLAY_MAX_EDGE', '2000')),
@@ -50,4 +52,4 @@ export const env = {
  * 所以不接 package.json（workspace 里那个是 0.0.0 占位）。
  * 1.0 = 三条采集通道 + 阅读 + 检索 + 分类 + 导出备份都已可用。
  */
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.9.0';

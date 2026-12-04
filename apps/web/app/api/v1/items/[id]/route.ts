@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import type { ItemDetail } from '@pb/contract';
 import { getDb, item } from '@pb/db';
+import { getItemVideo } from '@/lib/video';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError } from '@/lib/api';
 import { purgeItems, trashItems } from '@/lib/bulk';
@@ -27,7 +28,8 @@ export async function GET(
     const row = rows[0];
     if (!row) throw new ApiError(404, 'NOT_FOUND', '条目不存在');
 
-    const body: ItemDetail = {
+    const video = await getItemVideo(row.id).catch(() => null);
+    const body: ItemDetail & { videoAssetId?: string | null } = {
       id: row.id,
       type: row.type,
       source: row.source,
@@ -50,6 +52,7 @@ export async function GET(
       contentHtml: row.contentHtml,
       contentText: row.contentText,
       adapterId: row.adapterId,
+      videoAssetId: video?.assetId ?? null,
     };
 
     return NextResponse.json(body);

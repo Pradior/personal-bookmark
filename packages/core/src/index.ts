@@ -88,6 +88,14 @@ export {
 
 export { slugify, uniqueSlug } from './slug';
 
+export {
+  extractXhsVideo,
+  xhsVideoFromState,
+  extractInitialState,
+  douyinVideoFromHtml,
+  type VideoMeta,
+} from './videoMeta';
+
 // 纯逻辑，不含 sharp —— web 可以安全引用
 export {
   DEFAULT_RENDER,

@@ -36,6 +36,17 @@ type RenderRequest = {
   scroll?: boolean;
 };
 
+type VideoProbeRequest = {
+  url: string;
+  cookie?: string;
+  userAgent?: string;
+  /** 观察多久（毫秒）：太短抓不到分片列表，太长白等 */
+  observeMs?: number;
+};
+
+/** 命中的媒体候选 */
+type MediaHit = { url: string; mime: string; bytes: number; kind: 'mp4' | 'm3u8' };
+
 let browser: Browser | null = null;
 let active = 0;
 const queue: Array<() => void> = [];
@@ -87,6 +98,110 @@ function release(): void {
   active -= 1;
   const next = queue.shift();
   if (next) next();
+}
+
+/**
+ * 打开页面并在网络层收集媒体请求。
+ *
+ * 为什么不逆向签名：抖音的 a_bogus 每次请求都不同，页面自己会算；
+ * 我们只要在 Network 层看到它请求了哪个 .mp4 —— 这是"用页面当翻译"，
+ * 比维护签名算法稳定得多。
+ *
+ * 返回按体积从大到小排序（大的通常是正片，不是预览片）。
+ */
+async function probeVideo(req: VideoProbeRequest): Promise<{
+  finalUrl: string;
+  title: string;
+  coverUrl: string | null;
+  hits: MediaHit[];
+}> {
+  const b = await getBrowser();
+  const context = await b.newContext({
+    userAgent: req.userAgent || buildUa(b.version()),
+    viewport: { width: 1280, height: 900 },
+    locale: 'zh-CN',
+    timezoneId: 'Asia/Shanghai',
+  });
+
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'webdriver', { get: () => false });
+    Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN', 'zh'] });
+    (window as unknown as { chrome?: unknown }).chrome = { runtime: {} };
+  });
+
+  const hits = new Map<string, MediaHit>();
+
+  try {
+    if (req.cookie) {
+      const { hostname, protocol } = new URL(req.url);
+      const cookies = req.cookie
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((pair) => {
+          const idx = pair.indexOf('=');
+          return {
+            name: pair.slice(0, idx),
+            value: pair.slice(idx + 1),
+            domain: hostname,
+            path: '/',
+            secure: protocol === 'https:',
+          };
+        })
+        .filter((c) => c.name);
+      if (cookies.length > 0) await context.addCookies(cookies);
+    }
+
+    const page = await context.newPage();
+
+    // 关键：在页面开始请求之前就挂上监听
+    page.on('response', (res) => {
+      const url = res.url();
+      const mime = (res.headers()['content-type'] ?? '').toLowerCase();
+
+      const isM3u8 = /\.m3u8(\?|$)/i.test(url) || mime.includes('mpegurl');
+      const isMp4 = /\.mp4(\?|$)/i.test(url) || mime.includes('video/mp4');
+      if (!isM3u8 && !isMp4) return;
+
+      const len = Number(res.headers()['content-length'] ?? 0);
+      const prev = hits.get(url);
+      if (prev) return;
+      hits.set(url, {
+        url,
+        mime: mime || (isM3u8 ? 'application/vnd.apple.mpegurl' : 'video/mp4'),
+        bytes: Number.isFinite(len) ? len : 0,
+        kind: isM3u8 ? 'm3u8' : 'mp4',
+      });
+    });
+
+    await page.goto(req.url, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
+
+    // 有些站点要播放才会请求正片：先尝试点一下 video，再等一会儿
+    await page.evaluate(() => {
+      const v = document.querySelector('video');
+      if (v) {
+        v.muted = true;
+        void v.play?.().catch(() => {});
+      }
+    }).catch(() => {});
+
+    await page.waitForTimeout(req.observeMs ?? 7000);
+
+    const title = await page.title().catch(() => '');
+    const coverUrl = await page
+      .evaluate(() => {
+        const og = document.querySelector('meta[property="og:image"]')?.getAttribute('content');
+        if (og) return og;
+        const img = document.querySelector('img');
+        return img?.getAttribute('src') ?? null;
+      })
+      .catch(() => null);
+
+    const list = [...hits.values()].sort((a, b2) => b2.bytes - a.bytes);
+    return { finalUrl: page.url(), title, coverUrl, hits: list };
+  } finally {
+    await context.close().catch(() => {});
+  }
 }
 
 async function render(req: RenderRequest): Promise<{
@@ -220,6 +335,38 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url === '/health') {
     json(res, 200, { ok: true, browser: browser?.isConnected() ? 'ready' : 'idle', active });
+    return;
+  }
+
+  if (req.method === 'POST' && url === '/video') {
+    let body: VideoProbeRequest;
+    try {
+      body = JSON.parse(await readBody(req)) as VideoProbeRequest;
+    } catch (err) {
+      json(res, 400, { error: `请求体不是合法 JSON：${(err as Error).message}` });
+      return;
+    }
+    if (!body.url || !/^https?:\/\//i.test(body.url)) {
+      json(res, 400, { error: 'url 必须是 http(s)' });
+      return;
+    }
+
+    await acquire();
+    try {
+      const started = Date.now();
+      const result = await probeVideo(body);
+      console.log(
+        `[browser] 探测视频 ${Math.round((Date.now() - started) / 100) / 10}s ` +
+          `命中 ${result.hits.length} 个媒体地址：` +
+          result.hits.slice(0, 3).map((h) => `${h.kind}/${Math.round(h.bytes / 1024)}KB`).join(' '),
+      );
+      json(res, 200, result);
+    } catch (err) {
+      console.error('[browser] 探测视频失败', err);
+      json(res, 500, { error: (err as Error).message });
+    } finally {
+      release();
+    }
     return;
   }
 

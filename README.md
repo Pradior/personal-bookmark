@@ -66,9 +66,9 @@
 
 差异与后续计划见 **[docs/notebook.md](docs/notebook.md)** 与 **[docs/notebook-roadmap.md](docs/notebook-roadmap.md)**。
 
-自检：**1051 项断言 / 36 个套件**（URL 22 / 公众号 68 / 小红书 50 / 抖音 31 / 凭据 22 / 提示合并 17 /
+自检：**1071 项断言 / 37 个套件**（URL 22 / 公众号 68 / 小红书 50 / 抖音 31 / 凭据 22 / 提示合并 17 /
 图片变体 29 / 通用站点 13 / 规则分类 23 / 高亮定位 21 / 高亮 DOM 23 / 搜索切分 23 /
-SQL 25 / 密码 16 / 浏览器 14 / 回收站保留 11 / LLM 解析 32 / 快捷输入 17 / 企业微信 60 / 企业微信回调参数 16 / 企业微信通知 36 / 强调色 34 / 移动端 23 / 导出转换 26 / API 鉴权 32 / 阅读进度 34 / Markdown 渲染 46 / 版本历史 21 / 附件规则 37 / 大纲导图 26 / 分享模板 19 / 富文本往返 28 / AI 写作 30 / 多维表格 51 / 画布规则 42 / 视图参数 20），
+SQL 25 / 密码 16 / 浏览器 14 / 回收站保留 11 / LLM 解析 32 / 快捷输入 17 / 企业微信 60 / 企业微信回调参数 16 / 企业微信通知 36 / 强调色 34 / 移动端 23 / 导出转换 26 / API 鉴权 32 / 阅读进度 34 / Markdown 渲染 46 / 版本历史 21 / 附件规则 37 / 大纲导图 26 / 分享模板 19 / 富文本往返 28 / AI 写作 30 / 多维表格 51 / 画布规则 42 / 视图参数 20 / 视频解析 19），
 外加 compose 与浏览器扩展的静态校验。
 
 设计与架构决策全部记录在 **[SPEC.md](./SPEC.md)**，动手前请先读它。
@@ -173,9 +173,11 @@ ghcr.io/pradior/personal-bookmark-worker:latest
 | [docs/notebook.md](docs/notebook.md) | 笔记本（含与 EdgeEver 的差异清单） |
 | [docs/notebook-roadmap.md](docs/notebook-roadmap.md) | 笔记本功能路线图（分阶段、含验收标准） |
 | [docs/hygiene.md](docs/hygiene.md) | 代码卫生约定：共享工具在哪、哪些重复是刻意的、体检怎么做 |
+| [docs/video.md](docs/video.md) | 视频收藏（Range/播放器/手动上传/小红书/抖音，含已知限制） |
 | [docs/notebook.md](docs/notebook.md) | 笔记本（含与 EdgeEver 的差异清单） |
 | [docs/notebook-roadmap.md](docs/notebook-roadmap.md) | 笔记本功能路线图（分阶段、含验收标准） |
 | [docs/hygiene.md](docs/hygiene.md) | 代码卫生约定：共享工具在哪、哪些重复是刻意的、体检怎么做 |
+| [docs/video.md](docs/video.md) | 视频收藏（Range/播放器/手动上传/小红书/抖音，含已知限制） |
 
 部署只要两个文件（`docker-compose.yml` + `.env.example`），详见 [docs/deploy-ugreen.md](docs/deploy-ugreen.md)。
 

@@ -2,7 +2,9 @@ import { and, eq } from 'drizzle-orm';
 import { asset, assetVariant, getDb } from '@pb/db';
 import { ApiError } from './api';
 import { authenticate } from './session';
-import { readAsset } from './storage';
+import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { readAsset, resolveAssetPath, statAsset } from './storage';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,26 +45,100 @@ export async function respondWithVariant(
   }
 
   try {
-    const file = await readAsset(row.storageKey);
+    const stat = await statAsset(row.storageKey);
+
     const inm = req.headers.get('if-none-match');
-    if (inm && inm === file.etag) {
-      return new Response(null, { status: 304, headers: { etag: file.etag } });
+    if (inm && inm === stat.etag) {
+      return new Response(null, { status: 304, headers: { etag: stat.etag } });
     }
 
-    return new Response(new Uint8Array(file.body), {
+    const baseHeaders: Record<string, string> = {
+      'content-type': row.mime,
+      etag: stat.etag,
+      // 视频支持拖动进度条的前提：告诉浏览器可以按区间取
+      'accept-ranges': 'bytes',
+      // 内容寻址 + 文件名带 assetId，可以永久缓存
+      'cache-control': 'public, max-age=31536000, immutable',
+    };
+
+    /**
+     * Range 请求：只回请求的区间。
+     *
+     * 这是 <video> 能拖动、能边下边播的前提 —— 之前整文件读进内存返回 200，
+     * 浏览器拿不到 Content-Range 就只能从头下完才允许 seek。
+     */
+    const range = parseRange(req.headers.get('range'), stat.size);
+    if (range) {
+      const { start, end } = range;
+      const stream = createReadStream(resolveAssetPath(row.storageKey), { start, end });
+      return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
+        status: 206,
+        headers: {
+          ...baseHeaders,
+          'content-length': String(end - start + 1),
+          'content-range': `bytes ${start}-${end}/${stat.size}`,
+        },
+      });
+    }
+
+    // 没有 Range：小文件（图片）直接读；大文件（视频）流式，不占内存
+    if (stat.size <= 2 * 1024 * 1024) {
+      const file = await readAsset(row.storageKey);
+      return new Response(new Uint8Array(file.body), {
+        status: 200,
+        headers: { ...baseHeaders, 'content-length': String(stat.size) },
+      });
+    }
+
+    const stream = createReadStream(resolveAssetPath(row.storageKey));
+    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
       status: 200,
-      headers: {
-        'content-type': row.mime,
-        'content-length': String(file.body.byteLength),
-        etag: file.etag,
-        // 内容寻址 + 文件名带 assetId，可以永久缓存
-        'cache-control': 'public, max-age=31536000, immutable',
-      },
+      headers: { ...baseHeaders, 'content-length': String(stat.size) },
     });
   } catch (err) {
     console.error('[assets] 读文件失败', err);
     throw new ApiError(404, 'NOT_FOUND', '资源文件不存在（可能尚未转码完成）');
   }
+}
+
+/**
+ * 解析 Range 头。
+ *
+ * 只支持单区间 `bytes=a-b` / `bytes=a-` / `bytes=-n`（浏览器预加载和拖动
+ * 只会发这几种）；多区间（`bytes=0-1,5-6`）直接忽略，退回整文件 ——
+ * 视频播放器不会发这种，实现它没有收益。
+ */
+export function parseRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | null {
+  if (!header || size <= 0) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m) return null;
+
+  const [, rawStart, rawEnd] = m;
+  let start: number;
+  let end: number;
+
+  if (rawStart === '' && rawEnd === '') return null;
+
+  if (rawStart === '') {
+    // 后缀区间：最后 n 字节
+    const suffix = Number(rawEnd);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(rawStart);
+    end = rawEnd === '' ? size - 1 : Number(rawEnd);
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  if (start < 0 || start >= size) return null;
+  if (end < start) return null;
+  end = Math.min(end, size - 1);
+
+  return { start, end };
 }
 
 export { asset };

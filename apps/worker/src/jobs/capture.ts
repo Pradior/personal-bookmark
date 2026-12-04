@@ -17,8 +17,14 @@ import {
   type ImageMap,
 } from '@pb/core';
 import { ingestImage } from '../assets';
+import { ingestVideo } from '../video';
 import { findCredential, type SiteCredential } from '../credentials';
-import { browserEnabled, preferBrowser, renderWithBrowser } from '../browser';
+import {
+  browserEnabled,
+  preferBrowser,
+  probeVideoWithBrowser,
+  renderWithBrowser,
+} from '../browser';
 import { classifyAndTag, aiAllowedForItem, attachLlmTags } from '../classifyItem';
 import { classifyWithLlm, readLlmConfig } from '../llmClient';
 import {
@@ -38,6 +44,8 @@ export type CaptureEnv = {
   /** 用于解密站点凭据 */
   authSecret: string;
   maxAssetBytes: number;
+  /** 视频单条上限（字节）：默认 500MB，比图片大得多但不至于塞满盘 */
+  maxVideoBytes: number;
   displayMaxEdge: number;
   displayQuality: number;
 };
@@ -285,9 +293,72 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
         .find((id): id is string => Boolean(id));
     }
 
+    /**
+     * ── 视频 ────────────────────────────────────────────
+     *
+     * adapter 找到直链就下（不转码、不抽帧，原样存）。
+     * 下载失败或没有直链时**不影响条目**：封面和链接照样入库，
+     * 只是 type 保持 article —— 这比整条失败有用得多。
+     */
+    /**
+     * 视频源：优先用 adapter 找到的（小红书能直接拿到 originVideoKey），
+     * 没有的话对"必须渲染才出流"的站点再试一次浏览器拦截（抖音）。
+     */
+    let videoSource = result.video ?? null;
+    if (!videoSource && browserEnabled() && preferBrowser(url)) {
+      const probe = await probeVideoWithBrowser(url, { cookie: credential?.cookie });
+      const best =
+        probe?.hits.find((h) => h.kind === 'mp4') ?? probe?.hits[0] ?? null;
+      if (best) {
+        videoSource = { url: best.url, coverUrl: probe?.coverUrl ?? null };
+        console.log(`[capture] 浏览器拦截到视频 ${best.kind} ${Math.round(best.bytes / 1024)}KB`);
+      } else {
+        result.warnings.push('没在页面里找到视频流（可能要登录或被风控），只保存了封面与链接');
+      }
+    }
+
+    let videoAssetId: string | null = null;
+    let itemType = result.type;
+    if (videoSource?.url) {
+      await setState({ fetchState: 'assets' });
+      const video = await ingestVideo(db, {
+        url: videoSource.url,
+        referer: result.coverReferer ?? finalUrlOrUndefined(result.meta.finalUrl),
+        cookie: credential?.cookie,
+        userAgent: credential?.userAgent ?? undefined,
+        itemId,
+        assetsDir: env.assetsDir,
+        maxBytes: env.maxVideoBytes,
+      });
+
+      if (video) {
+        videoAssetId = video.assetId;
+        itemType = 'video';
+        console.log('[capture] 视频已存 ' + Math.round(video.bytes / 1024) + 'KB mime=' + video.mime);
+      } else {
+        result.warnings.push('视频没能下载下来（可能链接有时效或需要登录），只保存了封面与链接');
+      }
+
+      // 视频封面单独抓一张当卡片图
+      if (!coverAssetId && videoSource.coverUrl) {
+        const cover = await ingestImage(db, {
+          url: videoSource.coverUrl,
+          referer: result.coverReferer ?? undefined,
+          userAgent: credential?.userAgent ?? undefined,
+          cookie: credential?.cookie,
+          itemId,
+          assetsDir: env.assetsDir,
+          maxBytes: env.maxAssetBytes,
+          displayMaxEdge: env.displayMaxEdge,
+          displayQuality: env.displayQuality,
+        });
+        if (cover) coverAssetId = cover.assetId;
+      }
+    }
+
     // ── 落库 ────────────────────────────────────────────
     await setState({
-      type: result.type,
+      type: itemType,
       source: result.source,
       title: result.title ?? null,
       author: result.author ?? null,
@@ -310,6 +381,7 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
         imagesStored: okCount,
         warnings: result.warnings,
         finalUrl: result.meta.finalUrl,
+        videoAssetId: videoAssetId ?? undefined,
       },
     });
 
@@ -461,4 +533,9 @@ async function mapLimit<T>(
     }
   });
   await Promise.all(workers);
+}
+
+/** meta 里的 finalUrl 是 unknown，取成 string | undefined */
+function finalUrlOrUndefined(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
 }

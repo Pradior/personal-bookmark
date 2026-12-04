@@ -28,6 +28,19 @@ export type CaptureResult = {
   coverUrl?: string;
   coverReferer?: string;
 
+  /**
+   * 视频直链（可选）。
+   *
+   * 有值时 worker 会把视频下到 assets、把条目 type 设成 video；
+   * 拿不到（比如需要登录）就只有封面和链接 —— 这是刻意的降级。
+   */
+  video?: {
+    url: string;
+    coverUrl?: string | null;
+    /** 平台给的时长（秒），没有就算了 */
+    durationSec?: number;
+  };
+
   images: CaptureImage[];
 
   /** 原始报文，进 snapshot 表（解析器升级后可重跑） */

@@ -31,6 +31,24 @@ export type AssetFile = {
   mtime: Date;
 };
 
+export type AssetStat = { size: number; mtime: Date; etag: string };
+
+/**
+ * 只取文件大小与 mtime。
+ *
+ * 视频动辄上百 MB，为了回一个 Range 请求把它整个读进内存是灾难；
+ * 这里只 stat 一次，然后按区间流式读。
+ */
+export async function statAsset(storageKey: string): Promise<AssetStat> {
+  const path = resolveAssetPath(storageKey);
+  const info = await stat(path);
+  return {
+    size: info.size,
+    mtime: info.mtime,
+    etag: `"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`,
+  };
+}
+
 export async function readAsset(storageKey: string): Promise<AssetFile> {
   const path = resolveAssetPath(storageKey);
   const [body, info] = await Promise.all([readFile(path), stat(path)]);
