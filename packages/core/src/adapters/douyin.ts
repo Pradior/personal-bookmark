@@ -1,16 +1,22 @@
 /**
- * 抖音 adapter（SPEC §6.3）
+ * 抖音 adapter（SPEC §6.3 / P12c）
  *
- * 只归档元信息：标题（文案）、作者、封面、时长、原链接。
- * **不下载视频本体** —— 体积大、直链带签名且很快失效，存下来也打不开。
+ * 目标：把文案、封面、**视频直链**都拿到。
  *
- * 抖音的页面数据在两种位置，随版本切换：
- *   - 新：window._ROUTER_DATA（loaderData 里嵌套很深的 item_list）
- *   - 旧：<script id="RENDER_DATA"> 里 URI 编码的 JSON
- * 层级会变，所以不写死路径，按特征深搜（desc + video/aweme_id）。
+ * 三条路径，按成功率排序：
+ *   1. 页面里的 window._ROUTER_DATA / #RENDER_DATA（新版/旧版结构，深搜）
+ *   2. 分享页 https://www.iesdouyin.com/share/video/<id>/ —— 不需要签名，
+ *      是目前最稳的"无登录"路径，很多第三方工具也是这么拿的
+ *   3. meta 兜底（og:title / og:image）
+ *
+ * 关于去水印：play_addr 里常带 `/playwm/`（带水印），换成 `/play/` 即无水印。
+ * 用户说不强求去水印，但这是同一份 URL 的一次字符串替换，顺手就做了。
+ *
+ * 视频本体**在这里只解析地址**，真正下载由 worker 的 ingestVideo 负责 ——
+ * 这样解析器保持纯函数，能单测。
  */
 import * as cheerio from 'cheerio';
-import { detectBlock, fetchHtml, FetchError, DESKTOP_UA } from '../fetcher';
+import { detectBlock, fetchHtml, FetchError, DESKTOP_UA, MOBILE_UA } from '../fetcher';
 import type { Adapter, CaptureContext, CaptureImage, CaptureResult } from './types';
 import {
   deepFind,
@@ -22,15 +28,22 @@ import {
 
 const DOUYIN_REFERER = 'https://www.douyin.com/';
 
+type PlayAddr = { url_list?: string[] };
+
 type VideoNode = {
   cover?: { url_list?: string[] };
   cover_original_scale?: { url_list?: string[] };
   duration?: number;
+  play_addr?: PlayAddr;
+  play_addr_h264?: PlayAddr;
+  download_addr?: PlayAddr;
+  bit_rate?: { play_addr?: PlayAddr }[];
 };
 
 type AwemeNode = {
   desc?: string;
   create_time?: number;
+  aweme_id?: string;
   author?: { nickname?: string; unique_id?: string };
   video?: VideoNode;
 };
@@ -45,6 +58,86 @@ function pickCover(video: VideoNode | undefined): string | undefined {
     }
   }
   return undefined;
+}
+
+/** 把带水印的播放地址换成无水印的（同一份文件，只是路径不同） */
+export function dewatermark(url: string): string {
+  return url.replace(/\/playwm\//g, '/play/').replace(/\/aweme\/v1\/playwm\//g, '/aweme/v1/play/');
+}
+
+/** 从 video 节点里挑一个可下载的视频地址 */
+export function pickPlayUrl(video: VideoNode | undefined): string | undefined {
+  if (!video) return undefined;
+
+  const lists: (string[] | undefined)[] = [
+    video.play_addr_h264?.url_list,
+    video.play_addr?.url_list,
+    ...(video.bit_rate ?? []).map((b) => b.play_addr?.url_list),
+    video.download_addr?.url_list,
+  ];
+
+  for (const list of lists) {
+    for (const raw of list ?? []) {
+      const url = ensureProtocol(raw);
+      if (url) return dewatermark(url);
+    }
+  }
+  return undefined;
+}
+
+/** 从链接里取 aweme id：/video/<id>、/note/<id>、?modal_id=<id> */
+export function awemeIdFromUrl(url: string): string | null {
+  const patterns = [
+    /\/(?:video|note|share\/video|share\/note)\/(\d{6,})/i,
+    /[?&]modal_id=(\d{6,})/i,
+    /[?&]aweme_id=(\d{6,})/i,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(url);
+    if (m?.[1]) return m[1];
+  }
+  return null;
+}
+
+/** 从 HTML 里解析出 aweme（新结构 → 旧结构） */
+export function parseAweme(html: string): AwemeNode | null {
+  const routerRaw = extractJsonObject(html, 'window._ROUTER_DATA');
+  if (routerRaw) {
+    const state = safeJson(routerRaw);
+    const found = findAweme(state);
+    if (found) return found;
+  }
+
+  // 旧结构：script#RENDER_DATA（URI 编码）
+  const renderMatch = /<script[^>]+id=["']RENDER_DATA["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (renderMatch?.[1]) {
+    try {
+      const state = safeJson(decodeURIComponent(renderMatch[1].trim()));
+      const found = findAweme(state);
+      if (found) return found;
+    } catch {
+      // 落空就返回 null，交给上层降级
+    }
+  }
+
+  return null;
+}
+
+function findAweme(state: unknown): AwemeNode | null {
+  return deepFind(state, (node) => {
+    const hasDesc = typeof node.desc === 'string';
+    const hasVideo = typeof node.video === 'object' && node.video !== null;
+    const hasId = typeof node.aweme_id === 'string';
+    return hasDesc && (hasVideo || hasId);
+  }) as AwemeNode | null;
+}
+
+function safeJson(raw: string): unknown | null {
+  try {
+    return JSON.parse(raw.replace(/([:,[]\s*)undefined\b/g, '$1null'));
+  } catch {
+    return null;
+  }
 }
 
 /** 把「一行行文案」转成段落 */
@@ -95,54 +188,41 @@ export const douyinAdapter: Adapter = {
       }
     }
 
-    const warnings: string[] = ['视频本体未归档（只保存了封面、文案与原链接）'];
-    const $ = cheerio.load(html);
+    const warnings: string[] = [];
+    let aweme = parseAweme(html);
 
-    // ── 1) 新结构：window._ROUTER_DATA ──────────────────
-    let aweme: AwemeNode | null = null;
-
-    const routerRaw = extractJsonObject(html, 'window._ROUTER_DATA');
-    if (routerRaw) {
-      try {
-        const state = JSON.parse(routerRaw.replace(/([:,[]\s*)undefined\b/g, '$1null'));
-        aweme = deepFind(state, (node) => {
-          const hasDesc = typeof node.desc === 'string';
-          const hasVideo = typeof node.video === 'object' && node.video !== null;
-          const hasId = typeof node.aweme_id === 'string' || typeof node.awemeId === 'string';
-          return hasDesc && (hasVideo || hasId);
-        }) as AwemeNode | null;
-      } catch {
-        warnings.push('_ROUTER_DATA 解析失败，尝试 RENDER_DATA');
-      }
-    }
-
-    // ── 2) 旧结构：script#RENDER_DATA（URI 编码）────────
+    /* ── 分享页兜底：不需要签名，不依赖浏览器 ───────────── */
     if (!aweme) {
-      const renderRaw = $('#RENDER_DATA').text().trim();
-      if (renderRaw) {
-        try {
-          const decoded = decodeURIComponent(renderRaw);
-          const state = JSON.parse(decoded.replace(/([:,[]\s*)undefined\b/g, '$1null'));
-          aweme = deepFind(state, (node) => {
-            const hasDesc = typeof node.desc === 'string';
-            const hasVideo = typeof node.video === 'object' && node.video !== null;
-            return hasDesc && hasVideo;
-          }) as AwemeNode | null;
-        } catch {
-          warnings.push('RENDER_DATA 解析失败，退回 meta 兜底');
+      const id = awemeIdFromUrl(finalUrl) ?? awemeIdFromUrl(ctx.url.toString());
+      if (id) {
+        const share = await fetchSharePage(id, ctx).catch(() => null);
+        if (share) {
+          const fromShare = parseAweme(share.html);
+          if (fromShare) {
+            aweme = fromShare;
+            finalUrl = share.finalUrl || finalUrl;
+            html = share.html;
+          }
         }
       }
     }
 
-    // ── 3) 有结构化数据：自己拼正文 ─────────────────────
+    const $ = cheerio.load(html);
+
+    // ── 有结构化数据：自己拼正文 + 带出视频直链 ─────────
     if (aweme) {
       const desc = (aweme.desc ?? '').trim();
       const author = aweme.author?.nickname?.trim() || undefined;
       const coverUrl = pickCover(aweme.video);
+      const videoUrl = pickPlayUrl(aweme.video);
       const durationSec =
         typeof aweme.video?.duration === 'number'
           ? Math.round(aweme.video.duration / 1000)
           : undefined;
+
+      if (!videoUrl) {
+        warnings.push('没找到视频下载地址（可能被风控），只保存了封面、文案与原链接');
+      }
 
       const images: CaptureImage[] = [];
       const parts: string[] = [];
@@ -164,9 +244,7 @@ export const douyinAdapter: Adapter = {
         parts.push('<p><img data-pb-img="img-1" /></p>');
       }
 
-      parts.push(
-        `<p><a href="${escapeHtml(finalUrl)}">在原站打开这条视频</a></p>`,
-      );
+      parts.push(`<p><a href="${escapeHtml(finalUrl)}">在原站打开这条视频</a></p>`);
 
       const contentText = normalizeText(desc);
       if (contentText.length < 5 && images.length === 0) return null;
@@ -184,20 +262,23 @@ export const douyinAdapter: Adapter = {
         coverUrl,
         coverReferer: DOUYIN_REFERER,
         images,
+        ...(videoUrl ? { video: { url: videoUrl, coverUrl, durationSec } } : {}),
         rawSnapshot: html,
         meta: { finalUrl, imageCount: images.length, durationSec, via: 'router_data' },
         warnings,
       };
     }
 
-    // ── 4) 退回 meta ───────────────────────────────────
+    // ── 退回 meta ───────────────────────────────────────
     const ogTitle = metaContent($, 'meta[property="og:title"]');
     const ogDesc = metaContent($, 'meta[property="og:description"]');
     const ogImage = ensureProtocol(metaContent($, 'meta[property="og:image"]'));
+    const ogVideo = ensureProtocol(metaContent($, 'meta[property="og:video"]'));
 
     if (!ogTitle && !ogDesc && !ogImage) return null;
 
     warnings.push('只拿到了页面 meta 信息，文案可能不完整');
+    if (!ogVideo) warnings.push('没拿到视频直链，只保存了封面与链接');
 
     const images: CaptureImage[] = [];
     const parts: string[] = [];
@@ -229,12 +310,42 @@ export const douyinAdapter: Adapter = {
       coverUrl: ogImage,
       coverReferer: DOUYIN_REFERER,
       images,
+      ...(ogVideo ? { video: { url: ogVideo, coverUrl: ogImage } } : {}),
       rawSnapshot: html,
       meta: { finalUrl, imageCount: images.length, via: 'meta' },
       warnings,
     };
   },
 };
+
+/** 分享页（无签名接口）：iesdouyin 的 /share/video/<id>/ */
+async function fetchSharePage(
+  id: string,
+  ctx: CaptureContext,
+): Promise<{ html: string; finalUrl: string } | null> {
+  const candidates = [
+    `https://www.iesdouyin.com/share/video/${id}/`,
+    `https://www.iesdouyin.com/share/note/${id}/`,
+  ];
+
+  for (const url of candidates) {
+    try {
+      const res = await fetchHtml(url, {
+        userAgent: MOBILE_UA,
+        cookie: ctx.cookie,
+        referer: DOUYIN_REFERER,
+        timeoutMs: ctx.timeoutMs ?? 15_000,
+        maxBytes: ctx.maxBytes,
+      });
+      if (res.html && parseAweme(res.html)) {
+        return { html: res.html, finalUrl: res.finalUrl || url };
+      }
+    } catch {
+      // 试下一个
+    }
+  }
+  return null;
+}
 
 function escapeHtml(input: string): string {
   return input
@@ -244,4 +355,4 @@ function escapeHtml(input: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export const __internal = { pickCover };
+export const __internal = { pickCover, pickPlayUrl, dewatermark, awemeIdFromUrl, parseAweme };

@@ -8,7 +8,7 @@
 import * as cheerio from 'cheerio';
 import { detectBlock, fetchHtml, FetchError, DESKTOP_UA } from '../fetcher';
 import type { Adapter, CaptureContext, CaptureResult } from './types';
-import { harvestImages, metaContent, normalizeText } from './shared';
+import { harvestImages, metaContent, normalizeText , looksLikeBoilerplate } from './shared';
 
 /**
  * 正文容器候选，按「命中率 × 精度」排序。
@@ -156,6 +156,13 @@ export const genericAdapter: Adapter = {
     // 宁可返回 null 让上层记成"仅保存了链接"，也不要存一张空卡片。
     const hasTitle = Boolean(title);
     const tooShort = hasTitle ? contentText.length < 60 : contentText.length < 150;
+
+    // 只有页脚样板文（备案号/许可证）→ 当作"没抓到正文"，
+    // 让上层存成裸链接，而不是把一屏许可证当文章
+    if (looksLikeBoilerplate(contentText)) {
+      console.warn('[generic] 正文只有页脚样板文，判定为未抓到内容');
+      return null;
+    }
 
     /**
      * 图片为主的页面（图片消息、图集、截图墙）：文字必然少，

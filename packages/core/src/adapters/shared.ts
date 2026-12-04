@@ -182,3 +182,44 @@ export function ensureProtocol(url: string | undefined): string | undefined {
   return trimmed;
 }
 
+/**
+ * 页脚样板文（备案号、许可证、举报入口）。
+ *
+ * 纯前端站点（抖音、部分小红书页面）服务端只回页脚，
+ * 如果把它当正文存下来，用户看到的就是一屏"京ICP备…"。
+ *
+ * 判断标准：**命中行数占比**高才判为样板文 —— 真实文章里出现
+ * "营业执照"这种词也可能有一两次，但不会占满全文。
+ */
+const BOILERPLATE_PATTERNS: RegExp[] = [
+  /ICP[备证]/,
+  /公网安备/,
+  /营业执照/,
+  /网络文化经营许可证/,
+  /广播电视节目制作经营许可证/,
+  /信息网络传播视听节目许可证/,
+  /增值电信业务经营许可证/,
+  /互联网宗教信息服务许可证/,
+  /药品医疗器械网络信息服务/,
+  /互联网新闻信息服务许可证/,
+  /网络谣言曝光台/,
+  /网上有害信息举报/,
+  /违法和不良信息举报/,
+  /\d{6,}\s*号/,
+];
+
+export function looksLikeBoilerplate(text: string): boolean {
+  const lines = text
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 2);
+
+  if (lines.length === 0) return false;
+
+  const hits = lines.filter((line) => BOILERPLATE_PATTERNS.some((re) => re.test(line))).length;
+  const ratio = hits / lines.length;
+
+  // 行数很少时不要误判（可能就是一句备案说明）
+  if (lines.length < 5) return ratio >= 0.8 && hits >= 3;
+  return ratio >= 0.35 || hits >= 8;
+}

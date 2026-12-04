@@ -82,8 +82,19 @@ eq('发布时间年份', video.publishedAt?.getUTCFullYear(), 2024);
 truthy('正文含 h1 标题', video.contentHtml.includes('<h1>'));
 truthy('正文含占位图', video.contentHtml.includes('data-pb-img="img-1"'));
 truthy('正文含原站链接', video.contentHtml.includes('在原站打开这条视频'));
-truthy('标注了视频未归档', video.warnings.some((w) => w.includes('视频本体未归档')));
+eq('视频直链已带出', video.video?.url, 'https://v3-web.douyinvod.com/play/video/tos/cn/abc.mp4');
+truthy('没有"未归档"警告了', !video.warnings.some((w) => w.includes('视频本体未归档')));
 truthy('多行文案拆成了多段', (video.contentHtml.match(/<p>/g) ?? []).length >= 2);
+
+console.log('\n[无水印替换]');
+eq('playwm → play', __internal.dewatermark('https://x/playwm/video/a.mp4'), 'https://x/play/video/a.mp4');
+eq('不误伤别的路径', __internal.dewatermark('https://x/play/video/a.mp4'), 'https://x/play/video/a.mp4');
+
+console.log('\n[从链接取 aweme id]');
+eq('video 页', __internal.awemeIdFromUrl('https://www.douyin.com/video/7300000000000000001'), '7300000000000000001');
+eq('note 页', __internal.awemeIdFromUrl('https://www.douyin.com/note/7300000000000000002'), '7300000000000000002');
+eq('modal_id', __internal.awemeIdFromUrl('https://www.douyin.com/?modal_id=7300000000000000003'), '7300000000000000003');
+eq('短链取不到', __internal.awemeIdFromUrl('https://v.douyin.com/abc/'), null);
 
 console.log('\n[降级：只有 meta]');
 const meta = await douyinAdapter.capture({

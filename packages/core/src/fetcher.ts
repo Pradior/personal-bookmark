@@ -15,6 +15,16 @@ export const DESKTOP_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+/**
+ * 移动端 UA。
+ *
+ * 抖音的分享页（iesdouyin.com/share/...）只在移动端 UA 下返回完整数据，
+ * 桌面端会跳去 www.douyin.com 的空壳。
+ */
+export const MOBILE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 ' +
+  '(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
 export const WECHAT_REFERER = 'https://mp.weixin.qq.com/';
 
 export type FetchOptions = {
