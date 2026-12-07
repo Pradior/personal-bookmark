@@ -112,17 +112,23 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
     let renderedHtml = clientHtml;
     let effectiveUrl = url;
     let viaBrowser = false;
+    let captchaBlocked = false;
 
     if (!renderedHtml && preferBrowser(url)) {
       console.log(`[capture] 该站点需要 JS 渲染，直接走无头浏览器 ${url.slice(0, 80)}`);
       const rendered = await renderWithBrowser(url, {
         cookie: credential?.cookie,
+        cookieDomain: credential?.domain,
         userAgent: credential?.userAgent,
       });
       if (rendered) {
         renderedHtml = rendered.html;
         if (rendered.finalUrl && /^https?:\/\//i.test(rendered.finalUrl)) {
           effectiveUrl = rendered.finalUrl;
+        }
+        if (rendered.captchaBlocked) {
+          captchaBlocked = true;
+          console.warn(`[capture] 目标站点触发人机验证（验证码拦截）: ${url.slice(0, 80)}`);
         }
         viaBrowser = true;
       } else {
@@ -175,6 +181,7 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       console.log(`[capture] 普通抓取失败，改用无头浏览器渲染 ${url.slice(0, 80)}`);
       const rendered = await renderWithBrowser(url, {
         cookie: credential?.cookie,
+        cookieDomain: credential?.domain,
         userAgent: credential?.userAgent,
       });
 
@@ -218,22 +225,30 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
      * 但只要能拦到 .mp4，至少能把视频与封面存下来 ——
      * 比只留一个裸链接有用得多。
      */
-    if (!result && browserEnabled() && preferBrowser(url)) {
-      const probe = await probeVideoWithBrowser(url, { cookie: credential?.cookie }).catch(
-        () => null,
-      );
+    if (!result && !captchaBlocked && !adapterError && browserEnabled() && preferBrowser(url)) {
+      const probe = await probeVideoWithBrowser(url, {
+        cookie: credential?.cookie,
+        cookieDomain: credential?.domain,
+        userAgent: credential?.userAgent,
+      }).catch(() => null);
+      if (probe?.captchaBlocked) {
+        captchaBlocked = true;
+      }
       // 严禁落回 hits[0]：hits 里混着图片和 m3u8，必须明确只取 mp4
-      const mp4Hits = (probe?.hits ?? []).filter((h) => h.kind === 'mp4');
+      const mp4Hits = probe?.captchaBlocked
+        ? []
+        : (probe?.hits ?? []).filter((h) => h.kind === 'mp4');
       const best = mp4Hits[0] ?? null;
       const fallbackMp4s = mp4Hits.slice(1, 5).map((h) => h.url);
 
       /**
        * 探测到的图片也接上：选择器改版的站点（小红书）靠这条兜底。
-       * 网络层拦到的图已经过尺寸过滤，比猜 class 名可靠。
+       * 网络层拦到的图已经过尺寸过滤，比猜 class 名可靠；
+       * 触发人机验证时绝不存页面里的验证码图/营业执照。
        */
-      const probeImages = (probe?.hits ?? [])
-        .filter((h) => h.kind === 'image')
-        .slice(0, 24);
+      const probeImages = probe?.captchaBlocked
+        ? []
+        : (probe?.hits ?? []).filter((h) => h.kind === 'image').slice(0, 24);
 
       if (best || probeImages.length > 0) {
         const host = new URL(url).hostname;
@@ -295,11 +310,18 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       const browserHint = browserEnabled()
         ? '已尝试无头浏览器渲染仍失败'
         : '这类页面需要前端渲染，可以启用浏览器容器或改用扩展保存';
+      const captchaMessage = captchaBlocked
+        ? credential
+          ? '目标站点触发了人机验证（验证码拦截），当前站点 Cookie 可能已过期。请在「设置 → 站点凭据」更新 Cookie 后重试，或在浏览器中打开后用扩展保存。'
+          : '目标站点触发了人机验证（验证码拦截），无法自动抓取。请在「设置 → 站点凭据」添加该站点登录 Cookie 后重试，或在浏览器中打开后用扩展保存。'
+        : null;
       // adapter 自己给了明确诊断（比如"正文是 JS 渲染的"）就直接用它，
       // 别在外面再套一层"解析不出正文"把它盖掉
-      const message = adapterError
-        ? `${adapterError}${browserEnabled() ? '（已尝试浏览器渲染，仍不成功）' : ''}`
-        : `解析不出正文（adapter: ${tried.join(' → ')}）。${browserHint}。`;
+      const message = captchaMessage
+        ? captchaMessage
+        : adapterError
+          ? `${adapterError}${browserEnabled() ? '（已尝试浏览器渲染，仍不成功）' : ''}`
+          : `解析不出正文（adapter: ${tried.join(' → ')}）。${browserHint}。`;
 
       await setState({
         fetchState: 'failed',
@@ -392,7 +414,11 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
     const mayHaveVideo =
       result.type !== 'image' && (result.source === 'douyin' || result.source === 'xhs');
     if (!videoSource && mayHaveVideo && browserEnabled() && preferBrowser(url)) {
-      const probe = await probeVideoWithBrowser(url, { cookie: credential?.cookie });
+      const probe = await probeVideoWithBrowser(url, {
+        cookie: credential?.cookie,
+        cookieDomain: credential?.domain,
+        userAgent: credential?.userAgent,
+      });
       const mp4Hits = (probe?.hits ?? []).filter((h) => h.kind === 'mp4');
       const best = mp4Hits[0] ?? null;
       const hasM3u8Only = !best && Boolean(probe?.hits.some((h) => h.kind === 'm3u8'));

@@ -15,6 +15,23 @@ export type SiteCredential = {
   domain: string;
 };
 
+/** 分享短链/子平台域名与主站登录态域名的对应关系 */
+const HOST_ALIASES: Array<[suffix: string, canonical: string]> = [
+  ['iesdouyin.com', 'douyin.com'],
+  ['xhslink.com', 'xiaohongshu.com'],
+];
+
+function candidateHosts(host: string): string[] {
+  const lower = host.toLowerCase();
+  const out = [lower];
+  for (const [suffix, canonical] of HOST_ALIASES) {
+    if (lower === suffix || lower.endsWith(`.${suffix}`)) {
+      out.push(canonical);
+    }
+  }
+  return out;
+}
+
 export async function findCredential(
   db: Database,
   host: string,
@@ -30,7 +47,8 @@ export async function findCredential(
     return null;
   }
 
-  const hit = rows.find((r) => domainMatches(host, r.domain));
+  const hosts = candidateHosts(host);
+  const hit = rows.find((r) => hosts.some((h) => domainMatches(h, r.domain)));
   if (!hit) return null;
 
   try {

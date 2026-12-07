@@ -6,7 +6,7 @@
  * （SPEC 原写"源文件只进 /tmp"，用 Buffer 更彻底：连临时文件都没有）
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { asset, assetVariant, type Database } from '@pb/db';
@@ -114,27 +114,51 @@ export async function ingestImage(
     await writeFile(join(assetsDir, displayKey), displayBuf);
     await writeFile(join(assetsDir, thumbKey), variants.thumb.buf);
 
-    // 6) 写库
-    await db.insert(asset).values({
-      id: assetId,
-      itemId,
-      kind: 'image',
-      sha256,
-      sourceMime: variants.sourceMime,
-      sourceWidth: variants.sourceWidth,
-      sourceHeight: variants.sourceHeight,
-      sourceBytes: res.bytes,
-      mime: displayMime,
-      width: displayWidth,
-      height: displayHeight,
-      bytes: displayBuf.byteLength,
-      animated: variants.animated,
-      originUrl: url,
-      originReferer: referer,
-      originUserAgent: userAgent,
-      sourceAvailable: true,
-      sourceStatus: 'unknown',
-    });
+    // 6) 写库（并发下载两张相同 sha256 的图可能撞唯一索引，按冲突幂等复用已入库记录）
+    const inserted = await db
+      .insert(asset)
+      .values({
+        id: assetId,
+        itemId,
+        kind: 'image',
+        sha256,
+        sourceMime: variants.sourceMime,
+        sourceWidth: variants.sourceWidth,
+        sourceHeight: variants.sourceHeight,
+        sourceBytes: res.bytes,
+        mime: displayMime,
+        width: displayWidth,
+        height: displayHeight,
+        bytes: displayBuf.byteLength,
+        animated: variants.animated,
+        originUrl: url,
+        originReferer: referer,
+        originUserAgent: userAgent,
+        sourceAvailable: true,
+        sourceStatus: 'unknown',
+      })
+      .onConflictDoNothing({ target: [asset.itemId, asset.sha256] })
+      .returning({ id: asset.id });
+
+    if (inserted.length === 0) {
+      // 另一个并发协程刚刚写入了相同 sha256：清理本次多余文件并复用已有记录
+      await unlink(join(assetsDir, displayKey)).catch(() => undefined);
+      await unlink(join(assetsDir, thumbKey)).catch(() => undefined);
+      const dup = await db
+        .select({ id: asset.id, width: asset.width, height: asset.height })
+        .from(asset)
+        .where(and(eq(asset.itemId, itemId), eq(asset.sha256, sha256)))
+        .limit(1);
+      if (dup[0]) {
+        return {
+          assetId: dup[0].id,
+          width: dup[0].width ?? undefined,
+          height: dup[0].height ?? undefined,
+          sourceAvailable: true,
+        };
+      }
+      return null;
+    }
 
     await db.insert(assetVariant).values([
       {

@@ -29,6 +29,8 @@ type RenderRequest = {
   url: string;
   /** 站点登录态，形如 "a=1; b=2" */
   cookie?: string;
+  /** 凭据归属域名（例如 douyin.com），避免短链域名导致重定向后丢 Cookie */
+  cookieDomain?: string;
   userAgent?: string;
   /** 等这个选择器出现再返回（可选） */
   waitFor?: string;
@@ -39,6 +41,7 @@ type RenderRequest = {
 type VideoProbeRequest = {
   url: string;
   cookie?: string;
+  cookieDomain?: string;
   userAgent?: string;
   /** 观察多久（毫秒）：太短抓不到分片列表，太长白等 */
   observeMs?: number;
@@ -59,16 +62,54 @@ const queue: Array<() => void> = [];
 /**
  * 默认 UA。
  *
- * 必须覆盖：Playwright 默认 UA 里带 `HeadlessChrome/xxx`，很多站点
- * （微信就是）一眼识别出来，直接给空壳。（2026-11-27 真机验证）
- * 版本号在 launch 之后用 browser.version() 覆盖成真实版本 ——
- * UA 写死 Chrome/131 而实际浏览器是 120，同样会被识别。
+ * 必须覆盖：Playwright 默认 UA 里带 `HeadlessChrome/xxx`，部分站点直接给空壳；
+ * 同时操作系统片段必须与当前容器真实平台一致（Linux 容器若伪装 Windows，
+ * 会与 navigator.platform / Sec-CH-UA-Platform 矛盾）。
  */
 function buildUa(version: string): string {
   const major = version.split('.')[0] ?? '120';
+  const os =
+    process.platform === 'win32'
+      ? 'Windows NT 10.0; Win64; x64'
+      : process.platform === 'darwin'
+        ? 'Macintosh; Intel Mac OS X 10_15_7'
+        : 'X11; Linux x86_64';
   return (
-    `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ` +
+    `Mozilla/5.0 (${os}) AppleWebKit/537.36 ` +
     `(KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`
+  );
+}
+
+/**
+ * 推导 Cookie 归属域名：
+ * v.douyin.com / iesdouyin.com 重定向到 www.douyin.com 时，
+ * 若把 Cookie 绑死在 v.douyin.com，跳转后整套登录态会丢失。
+ */
+function resolveCookieDomain(targetUrl: string, explicitDomain?: string): string {
+  const clean = explicitDomain?.trim().toLowerCase().replace(/^\.+/, '');
+  if (clean) return `.${clean}`;
+  const host = new URL(targetUrl).hostname.toLowerCase();
+  if (host === 'douyin.com' || host.endsWith('.douyin.com') || host.endsWith('iesdouyin.com')) {
+    return '.douyin.com';
+  }
+  if (host === 'xiaohongshu.com' || host.endsWith('.xiaohongshu.com') || host.endsWith('xhslink.com')) {
+    return '.xiaohongshu.com';
+  }
+  return host;
+}
+
+/** 命中真实人机验证码资源（字节滑块验证码等） */
+function isCaptchaAssetUrl(url: string): boolean {
+  return /catpcha\.byteimg\.com|verifycenter\/captcha|\/captcha\/get/i.test(url);
+}
+
+/** 排除抖音/字节的验证码图、营业执照、表情、UI 静态资源 */
+function isJunkImageUrl(url: string): boolean {
+  return (
+    /\/(icon|logo|avatar|emoji|sprite)\b/i.test(url) ||
+    /fe-static|\/resource\//i.test(url) ||
+    /catpcha\.byteimg\.com|captcha/i.test(url) ||
+    /pc-weboff\.byteimg\.com|douyinstatic\.com|lf-douyin-pc-web/i.test(url)
   );
 }
 
@@ -246,6 +287,7 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
   title: string;
   coverUrl: string | null;
   hits: MediaHit[];
+  captchaBlocked?: boolean;
 }> {
   const targetUrl = normalizeDouyinUrl(req.url);
   const douyin = isDouyinUrl(targetUrl);
@@ -269,10 +311,12 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
 
   const hits = new Map<string, MediaHit>();
   let douyinDetail: DouyinDetailBrief | null = null;
+  let captchaHit = false;
 
   try {
     if (req.cookie) {
-      const { hostname, protocol } = new URL(targetUrl);
+      const { protocol } = new URL(targetUrl);
+      const domain = resolveCookieDomain(targetUrl, req.cookieDomain);
       const cookies = req.cookie
         .split(';')
         .map((part) => part.trim())
@@ -282,7 +326,7 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
           return {
             name: pair.slice(0, idx),
             value: pair.slice(idx + 1),
-            domain: hostname,
+            domain,
             path: '/',
             secure: protocol === 'https:',
           };
@@ -297,6 +341,11 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
     page.on('response', async (res) => {
       const url = res.url();
       const mime = (res.headers()['content-type'] ?? '').toLowerCase();
+
+      if (isCaptchaAssetUrl(url)) {
+        captchaHit = true;
+        return;
+      }
 
       if (douyin && !douyinDetail && url.includes('/aweme/v1/web/aweme/detail/') && res.status() === 200) {
         try {
@@ -314,13 +363,9 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
       const isMp4 = /\.mp4(\?|$)/i.test(url) || mime.includes('video/mp4');
 
       /**
-       * 图片：只收"像内容图"的，把图标/头像/统计像素排掉。
-       * 判据是尺寸 —— 内容图不会小于 150px。
+       * 图片：只收"像内容图"的，把图标/头像/统计像素/验证码图/营业执照排掉。
        */
-      const isImage =
-        mime.startsWith('image/') &&
-        !/\/(icon|logo|avatar|emoji|sprite)\b/i.test(url) &&
-        !/fe-static|\/resource\//i.test(url);
+      const isImage = mime.startsWith('image/') && !isJunkImageUrl(url);
 
       if (!isM3u8 && !isMp4 && !isImage) return;
 
@@ -392,6 +437,17 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
     }
 
     const detail = douyinDetail as DouyinDetailBrief | null;
+    const captchaBlocked = captchaHit && !detail;
+    if (captchaBlocked) {
+      return {
+        finalUrl: page.url(),
+        title: '',
+        coverUrl: null,
+        hits: [],
+        captchaBlocked: true,
+      };
+    }
+
     const title = detail?.desc || (await page.title().catch(() => ''));
     const coverUrl =
       detail?.coverUrl ||
@@ -447,6 +503,8 @@ async function render(req: RenderRequest): Promise<{
   hasJsContent: boolean;
   /** 诊断用：抖音页面是否成功截获 aweme/detail JSON */
   hasDouyinDetail?: boolean;
+  /** 页面触发了人机验证码（且未拿到正文数据） */
+  captchaBlocked?: boolean;
 }> {
   const targetUrl = normalizeDouyinUrl(req.url);
   const douyin = isDouyinUrl(targetUrl);
@@ -474,8 +532,9 @@ async function render(req: RenderRequest): Promise<{
 
   try {
     if (req.cookie) {
-      // 把 "a=1; b=2" 拆成 playwright 要的 cookie 数组；域名从 URL 推
-      const { hostname, protocol } = new URL(targetUrl);
+      // 把 "a=1; b=2" 拆成 playwright 要的 cookie 数组；根域名覆盖短链重定向
+      const { protocol } = new URL(targetUrl);
+      const domain = resolveCookieDomain(targetUrl, req.cookieDomain);
       const cookies = req.cookie
         .split(';')
         .map((part) => part.trim())
@@ -485,7 +544,7 @@ async function render(req: RenderRequest): Promise<{
           return {
             name: pair.slice(0, idx),
             value: pair.slice(idx + 1),
-            domain: hostname,
+            domain,
             path: '/',
             secure: protocol === 'https:',
           };
@@ -498,22 +557,25 @@ async function render(req: RenderRequest): Promise<{
     page.setDefaultTimeout(TIMEOUT_MS);
 
     // 抖音 SPA 不会把视频数据写进 DOM，而是在前端调 /aweme/v1/web/aweme/detail/。
-    // 提前挂上监听，旁观页面自己签完名拿回来的完整 JSON。
+    // 提前挂上监听，旁观页面自己签完名拿回来的完整 JSON；同时监听人机验证。
     let douyinDetailRaw: string | null = null;
-    if (douyin) {
-      page.on('response', async (res) => {
-        if (douyinDetailRaw) return;
-        if (!res.url().includes('/aweme/v1/web/aweme/detail/') || res.status() !== 200) return;
-        try {
-          const txt = await res.text();
-          if (parseDouyinDetailJson(txt)) {
-            douyinDetailRaw = txt;
-          }
-        } catch {
-          // 忽略读取异常
+    let captchaHit = false;
+    page.on('response', async (res) => {
+      const rurl = res.url();
+      if (isCaptchaAssetUrl(rurl)) {
+        captchaHit = true;
+      }
+      if (!douyin || douyinDetailRaw) return;
+      if (!rurl.includes('/aweme/v1/web/aweme/detail/') || res.status() !== 200) return;
+      try {
+        const txt = await res.text();
+        if (parseDouyinDetailJson(txt)) {
+          douyinDetailRaw = txt;
         }
-      });
-    }
+      } catch {
+        // 忽略读取异常
+      }
+    });
 
     const response = await page.goto(targetUrl, {
       waitUntil: 'domcontentloaded',
@@ -527,9 +589,10 @@ async function render(req: RenderRequest): Promise<{
         await page.goto(afterGoto, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
       }
 
-      // 等 aweme/detail 返回（实测 3.5–7.5s；拿到就立刻继续，不必傻等）
+      // 等 aweme/detail 返回（拿到或明确触发验证码就提前结束，不白等）
       const deadline = Date.now() + 12_000;
       while (!douyinDetailRaw && Date.now() < deadline) {
+        if (captchaHit && Date.now() > deadline - 8_000) break;
         await page.waitForTimeout(250);
       }
     } else {
@@ -577,12 +640,14 @@ async function render(req: RenderRequest): Promise<{
       console.warn(`[browser] 无响应对象，但仍取到 DOM：${req.url}`);
     }
 
+    const captchaBlocked = captchaHit && !douyinDetailRaw;
     return {
       html,
       finalUrl,
       title,
       ...diag,
       ...(douyin ? { hasDouyinDetail: Boolean(douyinDetailRaw) } : {}),
+      ...(captchaBlocked ? { captchaBlocked: true } : {}),
     };
   } finally {
     await context.close().catch(() => {});
@@ -636,6 +701,7 @@ const server = createServer(async (req, res) => {
       const result = await probeVideo(body);
       console.log(
         `[browser] 探测视频 ${Math.round((Date.now() - started) / 100) / 10}s ` +
+          (result.captchaBlocked ? '触发人机验证（已中止）' : '') +
           `命中 ${result.hits.length} 个媒体地址（图 ${result.hits.filter((h) => h.kind === 'image').length}）：` +
           result.hits.slice(0, 4).map((h) => `${h.kind}/${Math.round(h.bytes / 1024)}KB`).join(' '),
       );
@@ -678,6 +744,7 @@ const server = createServer(async (req, res) => {
         (result.hasDouyinDetail !== undefined
           ? `douyin_detail=${result.hasDouyinDetail ? '有' : '无'} `
           : '') +
+        (result.captchaBlocked ? 'captcha=是 ' : '') +
         `title=${JSON.stringify(result.title.slice(0, 30))} ${body.url.slice(0, 70)}`,
     );
     json(res, 200, result);

@@ -86,7 +86,7 @@ imageList[0].urlDefault → imageList[0].urlPre
 4. **图文笔记**：若 `aweme_detail.images` 非空，直接按 `image` 条目保存全部配图
 5. **探测兜底**：`/video` 同样拦截 `aweme/detail`，并过滤 `uuu_265.mp4` 假视频、用 `Content-Range` 还原 206 分段的真实文件大小；worker 只取 `kind === 'mp4'`，不会再把图片或 `m3u8` 误当成 mp4 去下载
 
-⚠️ 注意：抖音风控会随时间变化，如遇到验证码或需登录的作品，可在「设置 → 站点凭据」里添加 `douyin.com` Cookie。
+⚠️ 注意：在 NAS / Linux 容器无登录态访问时，抖音可能会弹出滑块人机验证（日志出现 `captcha=是`、`catpcha.byteimg.com`）。系统会直接中止并提示验证码拦截（不再把验证码图/营业执照误存成图集）。此时请在「设置 → 站点凭据」添加 `douyin.com` 的登录 Cookie（对 `v.douyin.com` 短链与 `iesdouyin.com` 分享链同样自动生效），或在浏览器中打开后用扩展保存。
 
 ## 页脚样板文拦截
 

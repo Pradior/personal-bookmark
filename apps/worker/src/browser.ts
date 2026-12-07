@@ -17,10 +17,13 @@ export type RenderResult = {
   hasJsContent?: boolean;
   /** 诊断：抖音是否截获了 aweme/detail JSON */
   hasDouyinDetail?: boolean;
+  /** 页面触发了人机验证（验证码拦截） */
+  captchaBlocked?: boolean;
 };
 
 export type RenderOptions = {
   cookie?: string;
+  cookieDomain?: string;
   userAgent?: string;
   waitFor?: string;
 };
@@ -170,6 +173,7 @@ export async function renderWithBrowser(
       body: JSON.stringify({
         url,
         cookie: options.cookie,
+        cookieDomain: options.cookieDomain,
         userAgent: options.userAgent,
         waitFor: options.waitFor,
       }),
@@ -214,6 +218,7 @@ export type VideoProbe = {
   title: string;
   coverUrl: string | null;
   hits: MediaHit[];
+  captchaBlocked?: boolean;
 };
 
 /**
@@ -224,7 +229,7 @@ export type VideoProbe = {
  */
 export async function probeVideoWithBrowser(
   url: string,
-  options: { cookie?: string } = {},
+  options: { cookie?: string; cookieDomain?: string; userAgent?: string } = {},
 ): Promise<VideoProbe | null> {
   const base = resolveBrowserUrl();
   if (!base) return null;
@@ -238,7 +243,12 @@ export async function probeVideoWithBrowser(
     const res = await fetch(`${base.replace(/\/+$/, '')}/video`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url, cookie: options.cookie }),
+      body: JSON.stringify({
+        url,
+        cookie: options.cookie,
+        cookieDomain: options.cookieDomain,
+        userAgent: options.userAgent,
+      }),
       signal: controller.signal,
     });
 
