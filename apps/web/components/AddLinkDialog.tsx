@@ -19,17 +19,19 @@ const MAX_LINKS = 20;
 
 type Row = { url: string; state: 'pending' | 'ok' | 'dup' | 'fail'; message?: string };
 
-/** 从一段文本里拆出链接：按空白/换行/中文逗号切，去重、只认 http(s) */
+/**
+ * 从一段文本里拆出链接：支持每行一条，也支持直接粘贴抖音/小红书分享文案
+ * （哪怕链接紧贴中文或括号，如「看看这个https://v.douyin.com/xxx/复制此链接」）。
+ */
 export function parseLinks(input: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const token of input.split(/[\s,，、]+/)) {
-    const raw = token.trim();
-    if (!raw) continue;
-    if (!/^https?:\/\//i.test(raw)) continue;
-    if (seen.has(raw)) continue;
-    seen.add(raw);
-    out.push(raw);
+  const matches = input.match(/https?:\/\/[^\s<>"'，,、。！？；：（）()《》〈〉【】[\]\u4e00-\u9fff]+/gi) ?? [];
+  for (const raw of matches) {
+    const cleaned = raw.replace(/[.,;!?]+$/, '');
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
     if (out.length >= MAX_LINKS) break;
   }
   return out;

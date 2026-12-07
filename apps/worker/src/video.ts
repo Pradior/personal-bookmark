@@ -12,6 +12,17 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { and, eq, sql } from 'drizzle-orm';
 import { asset, assetVariant, type Database } from '@pb/db';
+import { DESKTOP_UA } from '@pb/core';
+
+const MIN_VIDEO_BYTES = 4096;
+
+/** 拒绝明显不是视频的响应（比如风控 HTML 页、错误 JSON、m3u8 文本、或误判的图片） */
+function isPlausibleVideoMime(mime: string): boolean {
+  const m = mime.toLowerCase();
+  if (m.startsWith('video/')) return true;
+  if (m === 'application/octet-stream' || m === 'binary/octet-stream') return true;
+  return false;
+}
 
 /** 当前已占用的视频总字节数 */
 export async function videoUsageBytes(db: Database): Promise<number> {
@@ -98,7 +109,7 @@ export async function ingestVideo(
     const res = await fetch(url, {
       headers: {
         ...(referer ? { referer } : {}),
-        ...(userAgent ? { 'user-agent': userAgent } : {}),
+        'user-agent': userAgent || DESKTOP_UA,
         ...(cookie ? { cookie } : {}),
       },
       signal: controller.signal,
@@ -110,7 +121,12 @@ export async function ingestVideo(
       return null;
     }
 
-    const mime = (res.headers.get('content-type') ?? 'video/mp4').split(';')[0]?.trim() || 'video/mp4';
+    const rawMime = (res.headers.get('content-type') ?? '').split(';')[0]?.trim() || '';
+    if (rawMime && !isPlausibleVideoMime(rawMime)) {
+      console.warn(`[video] 响应不是视频（content-type=${rawMime}），跳过: ${url.slice(0, 120)}`);
+      return null;
+    }
+    const mime = rawMime && rawMime.startsWith('video/') ? rawMime : 'video/mp4';
     const declared = Number(res.headers.get('content-length') ?? 0);
     if (declared > 0 && declared > maxBytes) {
       console.warn(`[video] 超过上限（${Math.round(declared / 1024 / 1024)}MB），跳过`);
@@ -137,6 +153,12 @@ export async function ingestVideo(
     });
 
     await pipeline(source, probe, sink);
+
+    if (written < MIN_VIDEO_BYTES) {
+      console.warn(`[video] 文件过小（${written}B），疑似无效流，跳过: ${url.slice(0, 100)}`);
+      await unlink(partPath).catch(() => undefined);
+      return null;
+    }
 
     const ext = videoExt(mime, url);
     const storageKey = `${bucket}/${assetId}.${ext}`;

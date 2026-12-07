@@ -117,6 +117,97 @@ const empty = await douyinAdapter.capture({
 });
 eq('返回 null 交给 generic', empty, null);
 
+console.log('\n[浏览器拦截注入：PB_DOUYIN_DETAIL + H.264 优先 + 备用节点]');
+const detailPayload = {
+  aweme_detail: {
+    aweme_id: '7692021992307903782',
+    desc: '浏览器拦截到的标题\n第二行补充说明',
+    create_time: 1790940087,
+    author: { nickname: '实测作者' },
+    video: {
+      duration: 278834,
+      origin_cover: {
+        url_list: ['https://p9.douyinpic.com/a.heic', 'https://p9.douyinpic.com/a.jpeg'],
+      },
+      bit_rate: [
+        {
+          is_h265: 1,
+          gear_name: 'adapt_lowest_4_1',
+          play_addr: { url_list: ['https://v11.douyinvod.com/h265-4k.mp4'] },
+        },
+        {
+          is_h265: 0,
+          gear_name: 'normal_1080_0',
+          play_addr: {
+            url_list: [
+              'https://v11.douyinvod.com/h264-1080.mp4',
+              'https://v95.douyinvod.com/h264-1080-bak.mp4',
+            ],
+          },
+        },
+      ],
+    },
+  },
+};
+const injectedHtml =
+  `<html><body><div>开启读屏标签 精选 推荐</div>` +
+  `<script id="PB_DOUYIN_DETAIL" type="application/json">${JSON.stringify(detailPayload)}</script></body></html>`;
+const fromDetail = await douyinAdapter.capture({
+  url: new URL('https://www.douyin.com/video/7692021992307903782'),
+  html: injectedHtml,
+});
+if (!fromDetail) {
+  console.log('  FAIL PB_DOUYIN_DETAIL 解析返回 null');
+  process.exit(1);
+}
+eq('via=browser_detail', fromDetail.meta.via, 'browser_detail');
+eq('标题来自 detail', fromDetail.title, '浏览器拦截到的标题');
+eq('作者来自 detail', fromDetail.author, '实测作者');
+eq('封面跳过 heic 选 jpeg', fromDetail.coverUrl, 'https://p9.douyinpic.com/a.jpeg');
+eq('优先选 H.264 而非 H.265', fromDetail.video?.url, 'https://v11.douyinvod.com/h264-1080.mp4');
+eq('带出备用直链', fromDetail.video?.fallbackUrls?.[0], 'https://v95.douyinvod.com/h264-1080-bak.mp4');
+
+console.log('\n[抖音图文笔记：images[] → type=image]');
+const noteHtml =
+  `<html><body><script id="PB_DOUYIN_DETAIL" type="application/json">` +
+  JSON.stringify({
+    aweme_detail: {
+      aweme_id: '7692021992307909999',
+      aweme_type: 68,
+      desc: '一条抖音图文笔记，分享几张图',
+      author: { nickname: '图文作者' },
+      images: [
+        { url_list: ['https://p3.douyinpic.com/slide1.jpeg'] },
+        { url_list: ['https://p3.douyinpic.com/slide2.jpeg'] },
+      ],
+    },
+  }) +
+  `</script></body></html>`;
+const photoNote = await douyinAdapter.capture({
+  url: new URL('https://www.douyin.com/note/7692021992307909999'),
+  html: noteHtml,
+});
+if (!photoNote) {
+  console.log('  FAIL 图文笔记解析返回 null');
+  process.exit(1);
+}
+eq('图文笔记 type=image', photoNote.type, 'image');
+eq('图文笔记 2 张图', photoNote.images.length, 2);
+eq('图文笔记无 video 字段', photoNote.video, undefined);
+eq('图文笔记无缺视频警告', photoNote.warnings.length, 0);
+
+console.log('\n[抖音 SPA 空壳/验证页：不落进 generic 存一堆无关缩略图]');
+let blockedCaught = false;
+try {
+  await douyinAdapter.capture({
+    url: new URL('https://www.douyin.com/video/7692021992307903782'),
+    html: '<html><body><div>开启读屏标签 精选 推荐 AI抖音 关注</div></body></html>',
+  });
+} catch (err) {
+  blockedCaught = (err as { kind?: string })?.kind === 'blocked';
+}
+truthy('SPA 空壳抛 blocked 阻止 generic 误抓', blockedCaught);
+
 console.log('\n[清洗]');
 const map: Record<string, { assetId: string; sourceAvailable: boolean }> = {};
 for (const img of video.images) map[img.key] = { assetId: `a-${img.key}`, sourceAvailable: true };

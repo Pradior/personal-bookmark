@@ -71,20 +71,22 @@ imageList[0].urlDefault → imageList[0].urlPre
 （`<video preload="metadata" src="...#t=0.1">`），不需要 ffmpeg。
 列表页会一次性批量查出视频 asset id（不是 N+1），只有真的没封面的条目才走这条。
 
-## 抖音的三条路径（不需要浏览器也能成）
+## 抖音抓取链路（2026-12-07 实测重写）
 
-| 路径 | 说明 |
-|---|---|
-| 1. 页面 `_ROUTER_DATA` / `#RENDER_DATA` | 老办法，服务端返回完整 JSON 时最直接 |
-| 2. **分享页** `iesdouyin.com/share/video/<id>/` | 不需要签名，用**移动端 UA** 才返回数据。短链会先跟随跳转拿到 id |
-| 3. `iteminfo` JSON 接口 | `/web/api/v2/aweme/iteminfo/?item_ids=<id>`，不需要签名，偶尔会关 |
-| 4. `og:meta` | 最后兜底，只有标题/封面 |
+实测确认旧路已全部失效：
+- `iesdouyin.com/web/api/v2/aweme/iteminfo/` 返回 HTTP 200 但 **0 字节**
+- `iesdouyin.com/share/video/<id>/` 手机 UA 的 `_ROUTER_DATA` 只剩 AB 测试配置，没有作品数据
+- `douyin.com/video/<id>` 渲染后的 DOM 里没有 `_ROUTER_DATA` / `#RENDER_DATA`；播放器还走 MSE 分段加载（1.5KB 分片），并夹带 199KB 的 H.265 探测假视频 `uuu_265.mp4`
 
-拿到 `video.play_addr.url_list` 后把 `/playwm/` 换成 `/play/` 即去水印
-（同一份文件，只是路径不同）。真正下载交给 worker 的 `ingestVideo`。
+**现在的主路径（需启用 `pb-browser` 容器，无需登录 Cookie）**：
 
-⚠️ 注意：抖音的分享页/详情页会周期性加风控，某天全线失败是可能的。
-失败时的表现是「只保存了封面、文案与原链接」，不是整条失败。
+1. **URL 规整**：带 `?modal_id=<id>` 的流页（精选/发现/用户页）自动转到 `/video/<id>`；`v.douyin.com` 短链与 `iesdouyin.com/share/video/<id>/` 自动跟随跳转到独立视频页
+2. **拦截详情 JSON**：`pb-browser` 在导航前监听 `/aweme/v1/web/aweme/detail/`，拿到页面自己算完 `a_bogus` 签名后的完整 `aweme_detail`，注入 `<script id="PB_DOUYIN_DETAIL">` 交给 `douyinAdapter`
+3. **直链挑选与容错**：优先选 H.264（`play_addr_h264` → `bit_rate` 中 `is_h265=0` → `play_addr`），把 `/playwm/` 换为 `/play/`，同时带出最多 4 个备用 CDN 节点；`ingestVideo` 依次尝试并校验 `content-type` 与最小体积
+4. **图文笔记**：若 `aweme_detail.images` 非空，直接按 `image` 条目保存全部配图
+5. **探测兜底**：`/video` 同样拦截 `aweme/detail`，并过滤 `uuu_265.mp4` 假视频、用 `Content-Range` 还原 206 分段的真实文件大小；worker 只取 `kind === 'mp4'`，不会再把图片或 `m3u8` 误当成 mp4 去下载
+
+⚠️ 注意：抖音风控会随时间变化，如遇到验证码或需登录的作品，可在「设置 → 站点凭据」里添加 `douyin.com` Cookie。
 
 ## 页脚样板文拦截
 

@@ -106,11 +106,138 @@ function release(): void {
 }
 
 /**
+ * 抖音 URL 规整：把带 modal_id / aweme_id 的流页面（精选、发现、用户页）
+ * 直接转到独立视频页 /video/<id>，确保页面会发出 /aweme/v1/web/aweme/detail/。
+ */
+function normalizeDouyinUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase();
+    if (!host.endsWith('douyin.com') && !host.endsWith('iesdouyin.com')) return raw;
+    if (/^\/(?:video|note)\/\d{6,}/i.test(u.pathname)) return raw;
+    const modalId = u.searchParams.get('modal_id') ?? u.searchParams.get('aweme_id');
+    if (modalId && /^\d{6,}$/.test(modalId)) {
+      return `https://www.douyin.com/video/${modalId}`;
+    }
+    return raw;
+  } catch {
+    return raw;
+  }
+}
+
+function isDouyinUrl(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return host === 'douyin.com' || host.endsWith('.douyin.com') || host.endsWith('iesdouyin.com');
+  } catch {
+    return false;
+  }
+}
+
+/** 抖音前端用来测 H.265 硬解能力的 199KB 假视频，绝不能当正片 */
+function isFakeProbeVideo(url: string): boolean {
+  return (
+    /douyinstatic\.com/i.test(url) ||
+    /\/uuu_265\.mp4(\?|$)/i.test(url) ||
+    /\/obj\/douyin-pc-web\//i.test(url)
+  );
+}
+
+/** 从响应头取真实总字节数（206 分段请求要看 Content-Range 里的总数，而不是单段长度） */
+function responseTotalBytes(headers: Record<string, string | undefined>): number {
+  const range = headers['content-range'];
+  if (range) {
+    const m = /\/(\d+)\s*$/.exec(range);
+    if (m?.[1]) {
+      const total = Number(m[1]);
+      if (Number.isFinite(total) && total > 0) return total;
+    }
+  }
+  const len = Number(headers['content-length'] ?? 0);
+  return Number.isFinite(len) ? len : 0;
+}
+
+type DouyinDetailBrief = {
+  raw: string;
+  desc: string;
+  coverUrl: string | null;
+  videoUrls: { url: string; bytes: number }[];
+};
+
+function parseDouyinDetailJson(raw: string): DouyinDetailBrief | null {
+  try {
+    const parsed = JSON.parse(raw) as {
+      aweme_detail?: {
+        aweme_id?: string;
+        desc?: string;
+        video?: {
+          cover_original_scale?: { url_list?: string[] };
+          origin_cover?: { url_list?: string[] };
+          cover?: { url_list?: string[] };
+          play_addr_h264?: { url_list?: string[]; data_size?: number };
+          play_addr?: { url_list?: string[]; data_size?: number };
+          bit_rate?: Array<{
+            is_h265?: number | boolean;
+            play_addr?: { url_list?: string[]; data_size?: number };
+          }>;
+        };
+      };
+    };
+    const a = parsed?.aweme_detail;
+    if (!a?.aweme_id) return null;
+
+    const v = a.video;
+    const coverUrl =
+      v?.cover_original_scale?.url_list?.[0] ??
+      v?.origin_cover?.url_list?.[0] ??
+      v?.cover?.url_list?.[0] ??
+      null;
+
+    const videoUrls: { url: string; bytes: number }[] = [];
+    const seen = new Set<string>();
+    const pushList = (list?: string[], size?: number) => {
+      for (const u of list ?? []) {
+        if (!u || seen.has(u)) continue;
+        seen.add(u);
+        videoUrls.push({
+          url: u.replace(/\/playwm\//g, '/play/'),
+          bytes: typeof size === 'number' && Number.isFinite(size) ? size : 0,
+        });
+      }
+    };
+
+    pushList(v?.play_addr_h264?.url_list, v?.play_addr_h264?.data_size);
+    const h264Gears = (v?.bit_rate ?? []).filter((b) => !b.is_h265);
+    for (const g of h264Gears) pushList(g.play_addr?.url_list, g.play_addr?.data_size);
+    pushList(v?.play_addr?.url_list, v?.play_addr?.data_size);
+
+    return {
+      raw,
+      desc: (a.desc ?? '').trim(),
+      coverUrl,
+      videoUrls,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 把拦截到的抖音 aweme_detail JSON 安全注入 HTML，让下游 adapter 保持纯函数 */
+function injectDouyinDetail(html: string, rawJson: string): string {
+  const safe = rawJson.replace(/<\/script/gi, '<\\/script');
+  const tag = `<script id="PB_DOUYIN_DETAIL" type="application/json">${safe}</script>`;
+  if (/<\/body>/i.test(html)) {
+    return html.replace(/<\/body>/i, `${tag}</body>`);
+  }
+  return `${html}\n${tag}`;
+}
+
+/**
  * 打开页面并在网络层收集媒体请求。
  *
  * 为什么不逆向签名：抖音的 a_bogus 每次请求都不同，页面自己会算；
- * 我们只要在 Network 层看到它请求了哪个 .mp4 —— 这是"用页面当翻译"，
- * 比维护签名算法稳定得多。
+ * 我们只要在 Network 层旁观它发出的 aweme/detail JSON 和 .mp4 请求 ——
+ * 这是"用页面当翻译"，比维护签名算法稳定得多。
  *
  * 返回按体积从大到小排序（大的通常是正片，不是预览片）。
  */
@@ -120,25 +247,32 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
   coverUrl: string | null;
   hits: MediaHit[];
 }> {
+  const targetUrl = normalizeDouyinUrl(req.url);
+  const douyin = isDouyinUrl(targetUrl);
   const b = await getBrowser();
   const context = await b.newContext({
     userAgent: req.userAgent || buildUa(b.version()),
     viewport: { width: 1280, height: 900 },
     locale: 'zh-CN',
     timezoneId: 'Asia/Shanghai',
+    extraHTTPHeaders: {
+      'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
+    },
   });
 
   await context.addInitScript(() => {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
     Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN', 'zh'] });
+    Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
     (window as unknown as { chrome?: unknown }).chrome = { runtime: {} };
   });
 
   const hits = new Map<string, MediaHit>();
+  let douyinDetail: DouyinDetailBrief | null = null;
 
   try {
     if (req.cookie) {
-      const { hostname, protocol } = new URL(req.url);
+      const { hostname, protocol } = new URL(targetUrl);
       const cookies = req.cookie
         .split(';')
         .map((part) => part.trim())
@@ -160,9 +294,21 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
     const page = await context.newPage();
 
     // 关键：在页面开始请求之前就挂上监听
-    page.on('response', (res) => {
+    page.on('response', async (res) => {
       const url = res.url();
       const mime = (res.headers()['content-type'] ?? '').toLowerCase();
+
+      if (douyin && !douyinDetail && url.includes('/aweme/v1/web/aweme/detail/') && res.status() === 200) {
+        try {
+          const txt = await res.text();
+          const brief = parseDouyinDetailJson(txt);
+          if (brief) douyinDetail = brief;
+        } catch {
+          // 响应体读失败就退回普通媒体监听
+        }
+      }
+
+      if (isFakeProbeVideo(url)) return;
 
       const isM3u8 = /\.m3u8(\?|$)/i.test(url) || mime.includes('mpegurl');
       const isMp4 = /\.mp4(\?|$)/i.test(url) || mime.includes('video/mp4');
@@ -178,23 +324,32 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
 
       if (!isM3u8 && !isMp4 && !isImage) return;
 
-      const len = Number(res.headers()['content-length'] ?? 0);
-      if (hits.has(url)) return;
+      const bytes = responseTotalBytes(res.headers());
+      const prev = hits.get(url);
+      if (prev && prev.bytes >= bytes) return;
 
       hits.set(url, {
         url,
         mime: mime || (isM3u8 ? 'application/vnd.apple.mpegurl' : 'video/mp4'),
-        bytes: Number.isFinite(len) ? len : 0,
+        bytes,
         kind: isM3u8 ? 'm3u8' : isImage ? 'image' : 'mp4',
       });
     });
 
-    await page.goto(req.url, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
+    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
+
+    // 短链跳转后如果落到带 modal_id 的流页，再转一次独立视频页
+    if (douyin && !douyinDetail) {
+      const redirected = normalizeDouyinUrl(page.url());
+      if (redirected !== page.url()) {
+        await page.goto(redirected, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
+      }
+    }
 
     /**
      * 有些站点要"真的开播"才会请求正片：
      * 先静音自动播，不行就点播放控件，再不行点画面中央。
-     * 都不生效也没关系，后面还会等 7 秒。
+     * 都不生效也没关系，后面还会等 observeMs。
      */
     const tryClickPlay = async () => {
       await page
@@ -225,17 +380,29 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
 
     await tryClickPlay();
 
-    await page.waitForTimeout(req.observeMs ?? 7000);
+    const observeMs = req.observeMs ?? (douyin ? 10_000 : 7000);
+    if (douyin) {
+      // 抖音一旦拿到 aweme/detail 就直接返回，不必干等满 10 秒
+      const deadline = Date.now() + observeMs;
+      while (!douyinDetail && Date.now() < deadline) {
+        await page.waitForTimeout(250);
+      }
+    } else {
+      await page.waitForTimeout(observeMs);
+    }
 
-    const title = await page.title().catch(() => '');
-    const coverUrl = await page
-      .evaluate(() => {
-        const og = document.querySelector('meta[property="og:image"]')?.getAttribute('content');
-        if (og) return og;
-        const img = document.querySelector('img');
-        return img?.getAttribute('src') ?? null;
-      })
-      .catch(() => null);
+    const detail = douyinDetail as DouyinDetailBrief | null;
+    const title = detail?.desc || (await page.title().catch(() => ''));
+    const coverUrl =
+      detail?.coverUrl ||
+      (await page
+        .evaluate(() => {
+          const og = document.querySelector('meta[property="og:image"]')?.getAttribute('content');
+          if (og) return og;
+          const img = document.querySelector('img');
+          return img?.getAttribute('src') ?? null;
+        })
+        .catch(() => null));
 
     /**
      * 图片过滤：content-length 太小的通常是角标/分隔线。
@@ -247,8 +414,22 @@ async function probeVideo(req: VideoProbeRequest): Promise<{
       (h) => h.kind !== 'image' || h.bytes === 0 || h.bytes >= MIN_IMAGE_BYTES,
     );
 
+    // 抖音 detail 里的 H.264 直链是完整音视频合流文件，排在最前
+    const detailVideos: MediaHit[] = (detail?.videoUrls ?? []).map((v) => ({
+      url: v.url,
+      mime: 'video/mp4',
+      bytes: v.bytes,
+      kind: 'mp4',
+    }));
+    const seenVideo = new Set(detailVideos.map((v) => v.url));
+
     // 视频优先在前，图片按体积从大到小
-    const videos = all.filter((h) => h.kind !== 'image').sort((a, b2) => b2.bytes - a.bytes);
+    const videos = [
+      ...detailVideos,
+      ...all
+        .filter((h) => h.kind !== 'image' && !seenVideo.has(h.url))
+        .sort((a, b2) => b2.bytes - a.bytes),
+    ];
     const images = all.filter((h) => h.kind === 'image').sort((a, b2) => b2.bytes - a.bytes);
 
     return { finalUrl: page.url(), title, coverUrl, hits: [...videos, ...images] };
@@ -264,7 +445,11 @@ async function render(req: RenderRequest): Promise<{
   /** 诊断用：渲染后页面里的可见文字长度、是否出现某个正文容器 */
   textLength: number;
   hasJsContent: boolean;
+  /** 诊断用：抖音页面是否成功截获 aweme/detail JSON */
+  hasDouyinDetail?: boolean;
 }> {
+  const targetUrl = normalizeDouyinUrl(req.url);
+  const douyin = isDouyinUrl(targetUrl);
   const b = await getBrowser();
   const context = await b.newContext({
     userAgent: req.userAgent || buildUa(b.version()),
@@ -290,7 +475,7 @@ async function render(req: RenderRequest): Promise<{
   try {
     if (req.cookie) {
       // 把 "a=1; b=2" 拆成 playwright 要的 cookie 数组；域名从 URL 推
-      const { hostname, protocol } = new URL(req.url);
+      const { hostname, protocol } = new URL(targetUrl);
       const cookies = req.cookie
         .split(';')
         .map((part) => part.trim())
@@ -312,35 +497,70 @@ async function render(req: RenderRequest): Promise<{
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
 
-    const response = await page.goto(req.url, {
+    // 抖音 SPA 不会把视频数据写进 DOM，而是在前端调 /aweme/v1/web/aweme/detail/。
+    // 提前挂上监听，旁观页面自己签完名拿回来的完整 JSON。
+    let douyinDetailRaw: string | null = null;
+    if (douyin) {
+      page.on('response', async (res) => {
+        if (douyinDetailRaw) return;
+        if (!res.url().includes('/aweme/v1/web/aweme/detail/') || res.status() !== 200) return;
+        try {
+          const txt = await res.text();
+          if (parseDouyinDetailJson(txt)) {
+            douyinDetailRaw = txt;
+          }
+        } catch {
+          // 忽略读取异常
+        }
+      });
+    }
+
+    const response = await page.goto(targetUrl, {
       waitUntil: 'domcontentloaded',
       timeout: TIMEOUT_MS,
     });
 
-    // networkidle 在这类站点上经常永远不空闲（有轮询），所以给个上限
-    await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+    if (douyin) {
+      // 短链（v.douyin.com）跳转后若落在带 modal_id 的信息流页，转到独立视频页以触发 detail 接口
+      const afterGoto = normalizeDouyinUrl(page.url());
+      if (!douyinDetailRaw && afterGoto !== page.url()) {
+        await page.goto(afterGoto, { waitUntil: 'domcontentloaded', timeout: TIMEOUT_MS }).catch(() => {});
+      }
 
-    if (req.waitFor) {
-      await page.waitForSelector(req.waitFor, { timeout: 8000 }).catch(() => {});
+      // 等 aweme/detail 返回（实测 3.5–7.5s；拿到就立刻继续，不必傻等）
+      const deadline = Date.now() + 12_000;
+      while (!douyinDetailRaw && Date.now() < deadline) {
+        await page.waitForTimeout(250);
+      }
+    } else {
+      // networkidle 在这类站点上经常永远不空闲（有轮询），所以给个上限
+      await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+
+      if (req.waitFor) {
+        await page.waitForSelector(req.waitFor, { timeout: 8000 }).catch(() => {});
+      }
+
+      if (req.scroll !== false) {
+        // 分几步滚到底，逼出懒加载图片
+        await page
+          .evaluate(async () => {
+            const step = Math.max(400, window.innerHeight * 0.8);
+            for (let y = 0; y < document.body.scrollHeight; y += step) {
+              window.scrollTo(0, y);
+              await new Promise((r) => setTimeout(r, 120));
+            }
+            window.scrollTo(0, 0);
+          })
+          .catch(() => {});
+      }
+
+      await page.waitForTimeout(SETTLE_MS);
     }
 
-    if (req.scroll !== false) {
-      // 分几步滚到底，逼出懒加载图片
-      await page
-        .evaluate(async () => {
-          const step = Math.max(400, window.innerHeight * 0.8);
-          for (let y = 0; y < document.body.scrollHeight; y += step) {
-            window.scrollTo(0, y);
-            await new Promise((r) => setTimeout(r, 120));
-          }
-          window.scrollTo(0, 0);
-        })
-        .catch(() => {});
+    let html = await page.content();
+    if (douyinDetailRaw) {
+      html = injectDouyinDetail(html, douyinDetailRaw);
     }
-
-    await page.waitForTimeout(SETTLE_MS);
-
-    const html = await page.content();
     const finalUrl = page.url();
     const title = await page.title().catch(() => '');
 
@@ -357,7 +577,13 @@ async function render(req: RenderRequest): Promise<{
       console.warn(`[browser] 无响应对象，但仍取到 DOM：${req.url}`);
     }
 
-    return { html, finalUrl, title, ...diag };
+    return {
+      html,
+      finalUrl,
+      title,
+      ...diag,
+      ...(douyin ? { hasDouyinDetail: Boolean(douyinDetailRaw) } : {}),
+    };
   } finally {
     await context.close().catch(() => {});
   }
@@ -449,6 +675,9 @@ const server = createServer(async (req, res) => {
       `[browser] 渲染完成 ${Math.round((Date.now() - started) / 100) / 10}s ` +
         `${result.html.length}B 文字${result.textLength} ` +
         `js_content=${result.hasJsContent ? '有' : '无'} ` +
+        (result.hasDouyinDetail !== undefined
+          ? `douyin_detail=${result.hasDouyinDetail ? '有' : '无'} `
+          : '') +
         `title=${JSON.stringify(result.title.slice(0, 30))} ${body.url.slice(0, 70)}`,
     );
     json(res, 200, result);

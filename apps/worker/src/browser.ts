@@ -15,6 +15,8 @@ export type RenderResult = {
   textLength?: number;
   /** 诊断：渲染后是否出现 #js_content 正文容器 */
   hasJsContent?: boolean;
+  /** 诊断：抖音是否截获了 aweme/detail JSON */
+  hasDouyinDetail?: boolean;
 };
 
 export type RenderOptions = {

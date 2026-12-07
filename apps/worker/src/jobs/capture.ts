@@ -110,6 +110,7 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
      * 客户端送来 HTML（扩展 / 粘贴正文）时不用浏览器 —— 那已经是最好的输入。
      */
     let renderedHtml = clientHtml;
+    let effectiveUrl = url;
     let viaBrowser = false;
 
     if (!renderedHtml && preferBrowser(url)) {
@@ -120,6 +121,9 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       });
       if (rendered) {
         renderedHtml = rendered.html;
+        if (rendered.finalUrl && /^https?:\/\//i.test(rendered.finalUrl)) {
+          effectiveUrl = rendered.finalUrl;
+        }
         viaBrowser = true;
       } else {
         // 浏览器不可用时退回普通抓取，至少还能存下标题和摘要
@@ -135,10 +139,10 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
      * 之前那个 throw 写在浏览器接入之前，结果**把浏览器这条路短路了** ——
      * 日志里只有失败，pb-browser 一条请求都收不到。（2026-11-27 真机）
      */
-    const runAdapters = async (html: string | undefined) => {
+    const runAdapters = async (html: string | undefined, targetUrl = effectiveUrl) => {
       try {
         const r = await captureWithFallback({
-          url: new URL(url),
+          url: new URL(targetUrl),
           html,
           cookie: credential?.cookie,
           userAgent: credential?.userAgent,
@@ -184,7 +188,11 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
             `title=${JSON.stringify((rendered.title ?? '').slice(0, 30))}`,
         );
 
-        const second = await runAdapters(rendered.html);
+        const secondTarget =
+          rendered.finalUrl && /^https?:\/\//i.test(rendered.finalUrl)
+            ? rendered.finalUrl
+            : effectiveUrl;
+        const second = await runAdapters(rendered.html, secondTarget);
         if (second.result) {
           result = second.result;
           tried = second.tried;
@@ -214,7 +222,10 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       const probe = await probeVideoWithBrowser(url, { cookie: credential?.cookie }).catch(
         () => null,
       );
-      const best = probe?.hits.find((h) => h.kind === 'mp4') ?? probe?.hits[0] ?? null;
+      // 严禁落回 hits[0]：hits 里混着图片和 m3u8，必须明确只取 mp4
+      const mp4Hits = (probe?.hits ?? []).filter((h) => h.kind === 'mp4');
+      const best = mp4Hits[0] ?? null;
+      const fallbackMp4s = mp4Hits.slice(1, 5).map((h) => h.url);
 
       /**
        * 探测到的图片也接上：选择器改版的站点（小红书）靠这条兜底。
@@ -249,7 +260,15 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
           images,
           coverUrl: probe?.coverUrl ?? images[0]?.url,
           coverReferer: url,
-          ...(best ? { video: { url: best.url, coverUrl: probe?.coverUrl ?? null } } : {}),
+          ...(best
+            ? {
+                video: {
+                  url: best.url,
+                  ...(fallbackMp4s.length > 0 ? { fallbackUrls: fallbackMp4s } : {}),
+                  coverUrl: probe?.coverUrl ?? null,
+                },
+              }
+            : {}),
           meta: { finalUrl: probe?.finalUrl ?? url, via: 'browser-probe' },
           warnings: [
             best
@@ -370,13 +389,22 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
      * 没有的话对"必须渲染才出流"的站点再试一次浏览器拦截（抖音）。
      */
     let videoSource = result.video ?? null;
-    if (!videoSource && browserEnabled() && preferBrowser(url)) {
+    const mayHaveVideo =
+      result.type !== 'image' && (result.source === 'douyin' || result.source === 'xhs');
+    if (!videoSource && mayHaveVideo && browserEnabled() && preferBrowser(url)) {
       const probe = await probeVideoWithBrowser(url, { cookie: credential?.cookie });
-      const best =
-        probe?.hits.find((h) => h.kind === 'mp4') ?? probe?.hits[0] ?? null;
+      const mp4Hits = (probe?.hits ?? []).filter((h) => h.kind === 'mp4');
+      const best = mp4Hits[0] ?? null;
+      const hasM3u8Only = !best && Boolean(probe?.hits.some((h) => h.kind === 'm3u8'));
       if (best) {
-        videoSource = { url: best.url, coverUrl: probe?.coverUrl ?? null };
+        videoSource = {
+          url: best.url,
+          ...(mp4Hits.length > 1 ? { fallbackUrls: mp4Hits.slice(1, 5).map((h) => h.url) } : {}),
+          coverUrl: probe?.coverUrl ?? null,
+        };
         console.log(`[capture] 浏览器拦截到视频 ${best.kind} ${Math.round(best.bytes / 1024)}KB`);
+      } else if (hasM3u8Only) {
+        result.warnings.push('视频为 HLS 分片流（m3u8），暂不支持离线下载，只保存了封面与链接');
       } else {
         result.warnings.push('没在页面里找到视频流（可能要登录或被风控），只保存了封面与链接');
       }
@@ -386,16 +414,21 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
     let itemType = result.type;
     if (videoSource?.url) {
       await setState({ fetchState: 'assets' });
-      const video = await ingestVideo(db, {
-        url: videoSource.url,
-        referer: result.coverReferer ?? finalUrlOrUndefined(result.meta.finalUrl),
-        cookie: credential?.cookie,
-        userAgent: credential?.userAgent ?? undefined,
-        itemId,
-        assetsDir: env.assetsDir,
-        maxBytes: env.maxVideoBytes,
-        quotaBytes: env.maxVideoTotalBytes,
-      });
+      const videoCandidates = [videoSource.url, ...(videoSource.fallbackUrls ?? [])];
+      let video: Awaited<ReturnType<typeof ingestVideo>> = null;
+      for (const candidateUrl of videoCandidates) {
+        video = await ingestVideo(db, {
+          url: candidateUrl,
+          referer: result.coverReferer ?? finalUrlOrUndefined(result.meta.finalUrl),
+          cookie: credential?.cookie,
+          userAgent: credential?.userAgent ?? undefined,
+          itemId,
+          assetsDir: env.assetsDir,
+          maxBytes: env.maxVideoBytes,
+          quotaBytes: env.maxVideoTotalBytes,
+        });
+        if (video) break;
+      }
 
       if (video && 'quotaExceeded' in video) {
         result.warnings.push(

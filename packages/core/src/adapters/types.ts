@@ -36,6 +36,8 @@ export type CaptureResult = {
    */
   video?: {
     url: string;
+    /** 主地址下载失败时依次尝试的备用 CDN 直链 */
+    fallbackUrls?: string[];
     coverUrl?: string | null;
     /** 平台给的时长（秒），没有就算了 */
     durationSec?: number;
