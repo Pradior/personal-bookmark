@@ -218,7 +218,7 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
         title="新增链接（快捷键 n）"
         aria-label="新增链接"
       >
-        +
+        <IconPlus width={17} height={17} strokeWidth={2.2} />
       </button>
     ) : (
       <button

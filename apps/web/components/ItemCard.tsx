@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ItemSummary } from '@pb/contract';
 import ItemActions from './ItemActions';
+import SiteFaviconCover from './SiteFaviconCover';
 import { highlightTerms } from '@/lib/searchHighlight';
 import { useWorkspace } from './WorkspaceContext';
 import { relativeTime } from '@/lib/time';
@@ -112,6 +113,11 @@ export default function ItemCard({
               preload="metadata"
               muted
               playsInline
+            />
+          ) : item.url ? (
+            <SiteFaviconCover
+              url={item.url}
+              fallbackLabel={SOURCE_LABEL[item.source] ?? '网页'}
             />
           ) : (
             <div className="card-cover-empty">{SOURCE_LABEL[item.source] ?? '—'}</div>

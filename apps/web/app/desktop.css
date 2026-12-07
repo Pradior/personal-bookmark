@@ -70,14 +70,23 @@
 }
 
 .sidebar-search-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
+  padding: 0;
+  line-height: 1;
   border-radius: 999px;
   border: 1px solid var(--ios-glass-border);
   background: var(--ios-glass-bg-dense);
   color: var(--accent);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), var(--ios-glass-specular);
   transition: background 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+}
+
+.sidebar-search-add svg {
+  display: block;
 }
 
 .sidebar-search-add:hover {
@@ -266,6 +275,68 @@
   border-radius: 10px;
 }
 
+/* 无封面图的网页卡片：居中展示网站图标 + 域名 */
+.card-cover-favicon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  background: linear-gradient(145deg, var(--bg-sunken), var(--ios-glass-bg));
+  color: var(--fg-muted);
+}
+
+.card-favicon-badge {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), var(--ios-glass-specular);
+  overflow: hidden;
+}
+
+.card-favicon-badge img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
+}
+
+.card-favicon-host {
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 单列小缩略图只留精致图标，隐藏下方域名避免拥挤 */
+.list-pane[data-layout='list'] .card-cover-favicon {
+  padding: 6px;
+}
+
+.list-pane[data-layout='list'] .card-favicon-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+
+.list-pane[data-layout='list'] .card-favicon-badge img {
+  width: 24px;
+  height: 24px;
+}
+
+.list-pane[data-layout='list'] .card-favicon-host {
+  display: none;
+}
+
 .card-wrap > .item-actions .btn-icon,
 .card-wrap > .card-check {
   border: 1px solid var(--ios-glass-border);
@@ -342,7 +413,18 @@
   color: var(--fg-muted);
 }
 
-/* ── 独立阅读页（桌面端）：玻璃顶栏与悬浮玻璃工具条 ───── */
+/* ── 独立阅读页（桌面端）：显式返回按钮 + 玻璃顶栏 + 悬浮玻璃工具条 ── */
+.reader-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 1px solid var(--ios-glass-border);
+  background: var(--ios-glass-bg-dense);
+  box-shadow: var(--ios-glass-specular);
+  color: var(--fg);
+}
+
 .reader-topbar {
   background: var(--ios-glass-bg);
   -webkit-backdrop-filter: blur(24px) saturate(190%);

@@ -61,7 +61,7 @@
 .mobile-top-actions,
 .mobile-tabbar,
 .mobile-select-toggle,
-.reader-back-btn {
+.notes-mobile-bar {
   display: none;
 }
 
@@ -842,11 +842,240 @@
     white-space: nowrap;
   }
 
-  /* ── 笔记本 / 画布 / 表格 / 回收站：顶部与底部避让悬浮玻璃控件 ── */
+  /* ── 笔记本：移动端拆分为「全屏目录页 ↔ 全屏专注编辑页」 ── */
   .notes-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
     padding-top: calc(env(safe-area-inset-top, 0px) + 60px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
     background: var(--ios-canvas);
+    overflow: hidden;
+  }
+
+  .notes-shell[data-mobile-view='list'] .notes-editor {
+    display: none;
+  }
+
+  .notes-shell[data-mobile-view='editor'] .notes-list {
+    display: none;
+  }
+
+  /* 目录页：全屏清爽列表（覆盖 notes.css 旧的 42vh 截断） */
+  .notes-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    border-right: 0;
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  .notes-page-title {
+    padding: 4px 16px 10px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  .notes-create-bar {
+    padding: 0 16px 10px;
+    gap: 8px;
+  }
+
+  .notes-list-head {
+    padding: 0 16px 12px;
+    border-bottom: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .notes-search .input {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+
+  .notes-list-body {
+    padding: 2px 16px 24px;
+    gap: 10px;
+  }
+
+  .notes-card {
+    padding: 14px 16px;
+    border: 1px solid var(--ios-card-border);
+    border-radius: 18px;
+    background: var(--bg-elev);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+  }
+
+  .notes-card-title {
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  /* 专注编辑页：把整屏留给标题与正文输入 */
+  .notes-editor {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 4px 10px 0;
+    border: 1px solid var(--ios-glass-border);
+    border-radius: 22px;
+    background: var(--bg-elev);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+  }
+
+  .notes-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--ios-card-border);
+    background: var(--ios-glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    flex: none;
+  }
+
+  .notes-mobile-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    padding: 0 10px 0 6px;
+    border: 1px solid var(--ios-glass-border);
+    border-radius: 999px;
+    background: var(--ios-glass-bg-dense);
+    color: var(--fg);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .notes-mobile-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .notes-mobile-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 32px;
+    min-width: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--ios-glass-border);
+    border-radius: 999px;
+    background: var(--ios-glass-bg-dense);
+    color: var(--fg-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .notes-mobile-pill.is-on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .notes-mobile-pill.is-danger {
+    color: var(--danger);
+  }
+
+  .notes-editor-head {
+    padding: 12px 16px 6px;
+    border-bottom: 0;
+  }
+
+  /* 移动端用精简的 .notes-mobile-bar，避免 7 个桌面图标把标题挤成 4 个字 */
+  .notes-editor-head .notes-editor-actions {
+    display: none;
+  }
+
+  .notes-title-input {
+    width: 100%;
+    font-size: 21px;
+    font-weight: 750;
+    line-height: 1.3;
+  }
+
+  /* 格式工具栏压缩为单行横向可滚，不再折两行抢正文空间 */
+  .notes-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 4px 12px 8px;
+    gap: 2px;
+    flex: none;
+  }
+
+  .notes-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 标签与笔记本默认折叠，点「属性」展开；标签文字永不竖排折行 */
+  .notes-shell[data-mobile-meta='closed'] .notes-editor-meta {
+    display: none;
+  }
+
+  .notes-editor-meta {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ios-card-border);
+    background: var(--bg-sunken);
+  }
+
+  .notes-tags {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .notes-tags > span {
+    flex: none;
+    min-width: 44px;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+
+  .notes-tags .input,
+  .notes-tags .select {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+  }
+
+  /* 正文输入区：占满剩余高度，16px 防 iOS 自动放大 */
+  .notes-editor-body,
+  .notes-textarea,
+  .notes-preview {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .notes-textarea {
+    width: 100%;
+    height: 100%;
+    padding: 12px 16px 28px;
+    font-size: 16px;
+    line-height: 1.75;
+  }
+
+  .notes-preview {
+    padding: 12px 16px 28px;
+    overflow-y: auto;
   }
 
   .canvas-home,

@@ -3,6 +3,7 @@
 import {
   IconArchive,
   IconBold,
+  IconChevronLeft,
   IconClock,
   IconCode,
   IconCodeBlock,
@@ -15,10 +16,12 @@ import {
   IconListOrdered,
   IconMindmap,
   IconPin,
+  IconPlus,
   IconQuote,
   IconShare,
   IconSparkle,
   IconStrike,
+  IconTag,
   IconTemplate,
   IconToc,
   IconTrash,
@@ -57,12 +60,25 @@ type Props = {
   filter: { scope: Scope; notebookId: string | null; tag: string | null; q: string };
   /** 是否启用富文本编辑（RICH_EDITOR=1） */
   richEditor?: boolean;
+  /** 移动端默认停在目录页；显式带 ?note= 时才直接进编辑页 */
+  initialMobileEditor?: boolean;
 };
 
 const SAVE_DELAY = 800;
 
-export default function NotesWorkspace({ notebooks, notes, selected, filter, richEditor }: Props) {
+export default function NotesWorkspace({
+  notebooks,
+  notes,
+  selected,
+  filter,
+  richEditor,
+  initialMobileEditor,
+}: Props) {
   const router = useRouter();
+  const [mobileView, setMobileView] = useState<'list' | 'editor'>(
+    initialMobileEditor && selected ? 'editor' : 'list',
+  );
+  const [mobileMetaOpen, setMobileMetaOpen] = useState(false);
 
   /* ── 编辑器状态 ─────────────────────────────────── */
   const [title, setTitle] = useState(selected?.title ?? '');
@@ -219,6 +235,8 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
     });
     if (!res.ok) return;
     const created = (await res.json()) as NoteDetail;
+    setMobileView('editor');
+    setMobileMetaOpen(false);
     router.push(`/notes?note=${created.id}${notebookId ? `&nb=${notebookId}` : ''}`);
     router.refresh();
   }
@@ -235,6 +253,7 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   async function removeNote(id: string) {
     if (!confirm('删除这条笔记？会进回收站，可以恢复。')) return;
     await fetch(`/api/v1/notes/${id}`, { method: 'DELETE' });
+    setMobileView('list');
     router.push('/notes');
     router.refresh();
   }
@@ -661,10 +680,14 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
   const renderedPreview = useMemo(() => mdToHtml(content), [content]);
 
   return (
-    <div className="notes-shell">
+    <div
+      className="notes-shell"
+      data-mobile-view={mobileView}
+      data-mobile-meta={mobileMetaOpen ? 'open' : 'closed'}
+    >
       {/* ① 目录树 */}
 
-      {/* ② 笔记列表 */}
+      {/* ② 笔记列表（手机端默认全屏显示笔记目录） */}
       <section className="notes-list" aria-label="笔记列表">
         <h1 className="notes-page-title">
           {filter.notebookId
@@ -683,7 +706,9 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
             onClick={() => void createNote(filter.notebookId ?? null)}
             title="新建一条笔记"
           >
-            <span className="tree-new-plus">+</span>
+            <span className="tree-new-plus" aria-hidden>
+              <IconPlus width={14} height={14} strokeWidth={2.4} />
+            </span>
             新建笔记
           </button>
           <button
@@ -753,6 +778,8 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
                 className={`notes-card${n.id === currentId ? ' is-active' : ''}`}
                 onClick={() => {
                   void saveNow();
+                  setMobileView('editor');
+                  setMobileMetaOpen(false);
                   navigate({ note: n.id });
                 }}
               >
@@ -789,6 +816,58 @@ export default function NotesWorkspace({ notebooks, notes, selected, filter, ric
           </div>
         ) : (
           <>
+            {/* 移动端专属顶部导航条：返回目录 + 保存状态 + 属性折叠 + 预览 + 删除 */}
+            <div className="notes-mobile-bar">
+              <button
+                type="button"
+                className="notes-mobile-back"
+                onClick={() => {
+                  void saveNow();
+                  setMobileView('list');
+                }}
+              >
+                <IconChevronLeft width={18} height={18} strokeWidth={2.2} />
+                <span>目录</span>
+              </button>
+
+              <div className="notes-mobile-actions">
+                {saveState !== 'idle' ? (
+                  <span className={`notes-save ${saveState}`}>
+                    {saveState === 'saving'
+                      ? '保存中…'
+                      : saveState === 'saved'
+                        ? '已保存'
+                        : '保存失败'}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className={`notes-mobile-pill${mobileMetaOpen ? ' is-on' : ''}`}
+                  onClick={() => setMobileMetaOpen((v) => !v)}
+                  aria-expanded={mobileMetaOpen}
+                >
+                  <IconTag width={14} height={14} />
+                  <span>属性</span>
+                </button>
+                <button
+                  type="button"
+                  className={`notes-mobile-pill${preview ? ' is-on' : ''}`}
+                  onClick={() => setPreview((v) => !v)}
+                  aria-label="预览"
+                >
+                  <IconEye width={15} height={15} />
+                </button>
+                <button
+                  type="button"
+                  className="notes-mobile-pill is-danger"
+                  onClick={() => void removeNote(selected.id)}
+                  aria-label="删除笔记"
+                >
+                  <IconTrash width={15} height={15} />
+                </button>
+              </div>
+            </div>
+
             <div className="notes-editor-head">
               <input
                 className="notes-title-input"

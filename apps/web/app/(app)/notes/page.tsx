@@ -52,6 +52,7 @@ export default async function NotesPage({ searchParams }: Props) {
       selected={selected}
       filter={{ scope, notebookId, tag, q }}
       richEditor={env.richEditor}
+      initialMobileEditor={Boolean(params.note)}
     />
   );
 }

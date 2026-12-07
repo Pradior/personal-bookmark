@@ -10,6 +10,9 @@ export default function ReaderBackButton() {
   const router = useRouter();
 
   function goBack() {
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
     if (typeof window !== 'undefined' && window.history.length > 1) {
       router.back();
     } else {
