@@ -208,6 +208,57 @@ try {
 }
 truthy('SPA 空壳抛 blocked 阻止 generic 误抓', blockedCaught);
 
+console.log('\n[无文案视频：不显示无标题，自动回退页面标题/作者]');
+const emptyDescHtml =
+  `<html><head><title>evelyn在抖音记录美好生活20261118 - 抖音</title></head><body>` +
+  `<script id="PB_DOUYIN_DETAIL" type="application/json">` +
+  JSON.stringify({
+    aweme_detail: {
+      aweme_id: '7709523779763985787',
+      desc: '',
+      caption: '',
+      author: { nickname: 'evelyn' },
+      video_tag: [{ tag_name: '随拍' }, { tag_name: '生活记录' }],
+      video: {
+        cover: { url_list: ['https://p3.douyinpic.com/c.jpeg'] },
+        play_addr: { url_list: ['https://v11.douyinvod.com/v.mp4'] },
+      },
+    },
+  }) +
+  `</script></body></html>`;
+const noDescItem = await douyinAdapter.capture({
+  url: new URL('https://www.douyin.com/video/7709523779763985787'),
+  html: emptyDescHtml,
+});
+if (!noDescItem) {
+  console.log('  FAIL 无文案视频解析返回 null');
+  process.exit(1);
+}
+eq('回退页面标题（去站名后缀）', noDescItem.title, 'evelyn在抖音记录美好生活20261118');
+truthy('正文含标签兜底', noDescItem.contentHtml.includes('#随拍 #生活记录'));
+
+const captionOnlyHtml =
+  `<html><head><title>抖音-记录美好生活</title></head><body>` +
+  `<script id="PB_DOUYIN_DETAIL" type="application/json">` +
+  JSON.stringify({
+    aweme_detail: {
+      aweme_id: '7709523779763985788',
+      desc: '',
+      caption: '写在 caption 里的文案',
+      author: { nickname: '小张' },
+      video: {
+        cover: { url_list: ['https://p3.douyinpic.com/c2.jpeg'] },
+        play_addr: { url_list: ['https://v11.douyinvod.com/v2.mp4'] },
+      },
+    },
+  }) +
+  `</script></body></html>`;
+const capItem = await douyinAdapter.capture({
+  url: new URL('https://www.douyin.com/video/7709523779763985788'),
+  html: captionOnlyHtml,
+});
+eq('desc 为空时读 caption', capItem?.title, '写在 caption 里的文案');
+
 console.log('\n[清洗]');
 const map: Record<string, { assetId: string; sourceAvailable: boolean }> = {};
 for (const img of video.images) map[img.key] = { assetId: `a-${img.key}`, sourceAvailable: true };

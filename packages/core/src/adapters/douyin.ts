@@ -54,13 +54,26 @@ type AwemeImageNode = {
 
 type AwemeNode = {
   desc?: string;
+  caption?: string;
+  item_title?: string;
+  preview_title?: string;
   create_time?: number;
   aweme_id?: string;
   aweme_type?: number;
   author?: { nickname?: string; unique_id?: string };
   video?: VideoNode;
   images?: AwemeImageNode[] | null;
+  video_tag?: Array<{ tag_name?: string }>;
 };
+
+/** 去掉页面 <title> 末尾站名；纯通用占位标题（如"抖音-记录美好生活"）返回空 */
+function cleanDouyinPageTitle(raw: string): string | undefined {
+  const stripped = raw.replace(/\s*[-–—]\s*抖音\s*$/i, '').trim();
+  if (!stripped) return undefined;
+  if (/^抖音[-–—]?记录美好生活$/i.test(stripped)) return undefined;
+  if (/^在抖音记录美好生活\d*$/i.test(stripped)) return undefined;
+  return stripped.slice(0, 120);
+}
 
 /** 从 url_list 里挑最稳的图：跳过 .heic（若存在 jpeg/webp），补全协议 */
 function pickImageFromList(list: string[] | undefined): string | undefined {
@@ -286,12 +299,20 @@ export const douyinAdapter: Adapter = {
 
     // ── 有结构化数据：自己拼正文 + 带出视频直链（或图文笔记图片）─────────
     if (aweme) {
-      const desc = (aweme.desc ?? '').trim();
+      const desc = (aweme.desc || aweme.caption || aweme.preview_title || '').trim();
+      const itemTitle = (aweme.item_title ?? '').trim();
       const author = aweme.author?.nickname?.trim() || undefined;
       const slideUrls = (aweme.images ?? [])
         .map((img) => pickImageFromList(img.url_list) ?? pickImageFromList(img.download_url_list))
         .filter((u): u is string => Boolean(u));
       const isPhotoNote = slideUrls.length > 0;
+
+      const pageTitle = cleanDouyinPageTitle($('title').first().text());
+      const resolvedTitle =
+        itemTitle.slice(0, 120) ||
+        (desc ? desc.split(/\n/)[0]?.trim().slice(0, 120) : undefined) ||
+        pageTitle ||
+        (author ? `${author} 的抖音${isPhotoNote ? '图文' : '视频'}` : undefined);
 
       const coverUrl = isPhotoNote ? slideUrls[0] : pickCover(aweme.video);
       const playUrls = isPhotoNote ? [] : pickPlayUrls(aweme.video);
@@ -309,10 +330,18 @@ export const douyinAdapter: Adapter = {
       const images: CaptureImage[] = [];
       const parts: string[] = [];
 
+      if (resolvedTitle) {
+        parts.push(`<h1>${escapeHtml(resolvedTitle)}</h1>`);
+      }
       if (desc) {
-        const firstLine = desc.split(/\n/)[0]?.trim() ?? '';
-        if (firstLine) parts.push(`<h1>${escapeHtml(firstLine.slice(0, 120))}</h1>`);
         parts.push(toParagraphs(desc));
+      } else {
+        const tagNames = (aweme.video_tag ?? [])
+          .map((t) => t.tag_name?.trim())
+          .filter((t): t is string => Boolean(t));
+        if (tagNames.length > 0) {
+          parts.push(`<p>${escapeHtml(tagNames.map((t) => `#${t}`).join(' '))}</p>`);
+        }
       }
 
       if (isPhotoNote) {
@@ -342,13 +371,13 @@ export const douyinAdapter: Adapter = {
         `<p><a href="${escapeHtml(finalUrl)}">在原站打开这条${isPhotoNote ? '图文' : '视频'}</a></p>`,
       );
 
-      const contentText = normalizeText(desc);
+      const contentText = normalizeText(desc || resolvedTitle || '');
       if (contentText.length < 5 && images.length === 0) return null;
 
       return {
         type: isPhotoNote ? 'image' : 'video',
         source: 'douyin',
-        title: desc ? desc.split(/\n/)[0]?.slice(0, 120) : undefined,
+        title: resolvedTitle,
         author,
         siteName: '抖音',
         excerpt: contentText.slice(0, 120) || undefined,

@@ -339,9 +339,7 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       userAgent: credential?.userAgent,
       cookie: credential?.cookie,
     });
-    if (viaBrowser) {
-      result.warnings.push('正文由无头浏览器渲染后解析');
-    }
+    // viaBrowser 属于正常抓取通道信息，不放进 warnings —— 否则卡片会误报「⚠ 内容不完整」
     if (hint?.images?.length) {
       console.log(
         `[capture] 客户端提示图片 ${hint.images.length} 张，合并后共 ${result.images.length} 张`,
@@ -510,6 +508,7 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
         imagesStored: okCount,
         warnings: result.warnings,
         finalUrl: result.meta.finalUrl,
+        viaBrowser: viaBrowser || undefined,
         videoAssetId: videoAssetId ?? undefined,
       },
     });

@@ -139,7 +139,11 @@ export default function ItemCard({
 
           <div className="card-meta">
             <span className="card-source">{SOURCE_LABEL[item.source] ?? item.source}</span>
-            {item.siteName && item.source !== 'wechat' ? <span>{item.siteName}</span> : null}
+            {item.siteName &&
+            item.source !== 'wechat' &&
+            item.siteName !== SOURCE_LABEL[item.source] ? (
+              <span>{item.siteName}</span>
+            ) : null}
             <span>{relativeTime(item.savedAt)}</span>
           </div>
         </div>
