@@ -54,4 +54,4 @@ export const env = {
  * 所以不接 package.json（workspace 里那个是 0.0.0 占位）。
  * 1.0 = 三条采集通道 + 阅读 + 检索 + 分类 + 导出备份都已可用。
  */
-export const APP_VERSION = '1.11.0';
+export const APP_VERSION = '1.11.1';

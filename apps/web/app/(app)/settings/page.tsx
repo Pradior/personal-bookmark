@@ -86,7 +86,6 @@ export default async function SettingsPage({ searchParams }: Props) {
       <div className="settings-content">
         <header className="settings-head">
           <h1>{current.label}</h1>
-          <ThemeSwitch />
         </header>
 
         {section === 'overview' ? (

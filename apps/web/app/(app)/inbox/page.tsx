@@ -55,9 +55,8 @@ export default async function InboxPage({ searchParams }: Props) {
           }
           hint={
             <>
-              <span className="kbd">Ctrl</span>
-              <span className="kbd">V</span>
-              <span>粘到上面的输入框</span>
+              <span className="kbd">N</span>
+              <span>快速打开新增链接弹窗</span>
             </>
           }
         />

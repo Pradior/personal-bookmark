@@ -111,11 +111,21 @@ export default function DetailPane() {
   if (!selectedId) {
     return (
       <div className="detail-empty">
-        <IconLayers width={22} height={22} />
-        <span>单击左侧条目在这里预览</span>
-        <span className="subtle" style={{ fontSize: 12 }}>
+        <div className="detail-empty-mark">
+          <IconLayers width={24} height={24} />
+        </div>
+        <span className="detail-empty-title">单击左侧条目在这里预览</span>
+        <span className="subtle" style={{ fontSize: 12.5 }}>
           双击进入独立阅读页
         </span>
+        <div className="detail-empty-hints">
+          <span>
+            <kbd className="kbd">J</kbd> <kbd className="kbd">K</kbd> 切换
+          </span>
+          <span>
+            <kbd className="kbd">N</kbd> 新增链接
+          </span>
+        </div>
       </div>
     );
   }

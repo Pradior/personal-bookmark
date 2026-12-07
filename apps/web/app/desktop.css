@@ -1,0 +1,522 @@
+/* ==========================================================================
+   桌面端界面打磨 —— 液态玻璃质感 + 三栏工作区（与移动版风格同源）
+   --------------------------------------------------------------------------
+   保留桌面端既有特色：
+     - 三栏架构（左侧导航 | 中间列表 | 右侧实时预览）
+     - 柔和环境光斑 + 毛玻璃通透层次
+     - 8 套强调色 + 浅色/深色/护眼三主题自动联动
+
+   重点修复桌面端实测问题：
+     1. 中间栏默认 400px 导致宫格模式（minmax 230px）永远塌成单列 → 扩宽至
+        436px（宽屏 476px）并收紧 minmax 至 176px，让双列宫格真正成立
+     2. 按钮/筛选条/卡片/弹窗/设置页与移动版液态玻璃语言割裂 → 统一胶囊圆角、
+        玻璃描边、顶部高光与柔和阴影
+     3. 笔记 / 画布 / 表格 / 设置四页顶栏高度与层次不统一 → 统一对齐到 56px
+        玻璃顶栏体系与 16px 圆角内容卡片
+     4. 深色模式下侧栏数字角标发糊、右栏空状态单薄 → 提升对比度与视觉引导
+   ========================================================================== */
+
+@media (min-width: 1280px) {
+  :root {
+    --list-w: 436px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --list-w: 476px;
+  }
+}
+
+/* ── 侧边栏：通透液态玻璃 + 胶囊搜索/新增 + 清晰层级 ──── */
+.sidebar {
+  border-right: 1px solid var(--ios-card-border);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: var(--ios-glass-specular);
+  padding: 14px 12px 12px;
+}
+
+.brand {
+  padding: 4px 8px 12px;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* 快速查找 + 新增：胶囊玻璃输入框 + 圆形/胶囊加号 */
+.sidebar-search {
+  gap: 8px;
+  padding: 0 2px 14px;
+}
+
+.sidebar-search-form {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg-dense);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), var(--ios-glass-specular);
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+.sidebar-search-form:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.sidebar-search-add {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--ios-glass-border);
+  background: var(--ios-glass-bg-dense);
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), var(--ios-glass-specular);
+  transition: background 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+}
+
+.sidebar-search-add:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  transform: translateY(-0.5px);
+}
+
+/* 导航项：圆润高亮 + 更清晰的计数徽标 */
+.nav-item {
+  padding: 8px 10px;
+  border-radius: 11px;
+  font-size: 13.5px;
+}
+
+.nav-item[aria-current='page'] {
+  background: var(--ios-glass-pill-active);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), var(--ios-glass-specular);
+}
+
+.count {
+  min-width: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.count.is-zero {
+  opacity: 0.6;
+}
+
+/* 侧栏底部主题切换胶囊 */
+.theme-switch {
+  padding: 3px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg-dense);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.theme-switch button {
+  border-radius: 999px;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.theme-switch button[aria-pressed='true'] {
+  background: var(--ios-glass-pill-active);
+  color: var(--accent);
+  font-weight: 650;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+/* ── 中间列表区：玻璃顶栏 + 胶囊工具 + 真正的双列宫格 ──── */
+.list-pane {
+  border-right: 1px solid var(--ios-card-border);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme='dark'] .list-pane {
+  background: rgba(14, 14, 17, 0.32);
+}
+
+.topbar {
+  height: 60px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ios-card-border);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  backdrop-filter: blur(22px) saturate(190%);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.topbar-title {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.sort-select {
+  height: 32px;
+  padding: 0 26px 0 12px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background-color: var(--ios-glass-bg-dense);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04), var(--ios-glass-specular);
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  background-position:
+    calc(100% - 13px) 13px,
+    calc(100% - 9px) 13px;
+}
+
+.layout-toggle {
+  padding: 3px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg-dense);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04), var(--ios-glass-specular);
+}
+
+.layout-btn {
+  width: 28px;
+  height: 26px;
+  border-radius: 999px;
+}
+
+.layout-btn.is-on {
+  background: var(--ios-glass-pill-active);
+  color: var(--accent);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+/* 类别筛选条：与移动版一致的液态玻璃胶囊 */
+.source-chips {
+  gap: 6px;
+  padding: 10px 16px 8px;
+}
+
+.source-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg-dense);
+  box-shadow: var(--ios-glass-specular);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.source-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--fg);
+}
+
+.source-chip.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 3px 10px var(--accent-soft);
+}
+
+/* 列表卡片：真正能摆下双列宫格 + 16px 柔和圆角 + 玻璃按钮 */
+.list-body {
+  padding: 6px 16px 24px;
+}
+
+.list-pane[data-layout='grid'] .cards {
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  border-radius: 16px;
+  border: 1px solid var(--ios-card-border);
+  background: var(--bg-elev);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+  transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease);
+}
+
+.card:hover {
+  transform: translateY(-1.5px);
+  border-color: var(--border-strong);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+}
+
+[data-theme='dark'] .card:hover {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.list-pane[data-layout='grid'] .card-text {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--ios-card-border);
+}
+
+.list-pane[data-layout='grid'] .card-title {
+  font-size: 13.5px;
+  line-height: 1.42;
+}
+
+.list-pane[data-layout='list'] .card-cover {
+  border-radius: 10px;
+}
+
+.card-wrap > .item-actions .btn-icon,
+.card-wrap > .card-check {
+  border: 1px solid var(--ios-glass-border);
+  background: var(--ios-glass-bg-dense);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.card-wrap > .card-check {
+  border-radius: 8px;
+}
+
+/* ── 右侧预览区：统一玻璃顶栏 + 精致空状态 ────────────── */
+.pane-reader-head {
+  height: 60px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ios-card-border);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  backdrop-filter: blur(22px) saturate(190%);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.pane-reader-head .tb-btn,
+.reader-topbar .tb-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.pane-reader-head .tb-btn:hover,
+.reader-topbar .tb-btn:hover {
+  background: var(--ios-glass-bg-dense);
+  border-color: var(--ios-glass-border);
+}
+
+.detail-empty {
+  gap: 8px;
+}
+
+.detail-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 18px;
+  background: var(--ios-glass-bg-dense);
+  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+  color: var(--accent);
+}
+
+.detail-empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.detail-empty-hints {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg);
+  box-shadow: var(--ios-glass-specular);
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+/* ── 独立阅读页（桌面端）：玻璃顶栏与悬浮玻璃工具条 ───── */
+.reader-topbar {
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  border-bottom: 1px solid var(--ios-card-border);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.reader-fab {
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg-dense);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+}
+
+/* ── 弹窗、菜单、Aa 面板：统一液态玻璃浮层 ────────────── */
+.modal {
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 20px;
+  background: var(--ios-glass-bg-dense);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+}
+
+.actions-menu,
+.reader-settings-panel {
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 16px;
+  background: var(--ios-glass-bg-dense);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+}
+
+/* ── 笔记 / 画布 / 表格 / 设置：统一顶栏与卡片圆角 ────── */
+.notes-list {
+  border-right: 1px solid var(--ios-card-border);
+  background: rgba(255, 255, 255, 0.24);
+}
+
+[data-theme='dark'] .notes-list {
+  background: rgba(14, 14, 17, 0.32);
+}
+
+.notes-list-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ios-card-border);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+.notes-create-bar .tree-new,
+.notes-create-bar .tree-more {
+  border-radius: 999px;
+}
+
+.notes-search .input {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ios-glass-border);
+  border-radius: 999px;
+  background: var(--ios-glass-bg-dense);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.notes-card {
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.canvas-home,
+.tables-home {
+  padding: 0;
+}
+
+.canvas-home-head,
+.tables-home-head {
+  height: 60px;
+  margin-bottom: 0;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--ios-card-border);
+  background: var(--ios-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  backdrop-filter: blur(22px) saturate(190%);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.canvas-home-head h1,
+.tables-home-head h1 {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.canvas-new-buttons .btn,
+.tables-home-head .btn {
+  border-radius: 999px;
+}
+
+.canvas-new-buttons .btn {
+  border-color: var(--ios-glass-border);
+  background: var(--ios-glass-bg-dense);
+  box-shadow: var(--ios-glass-specular);
+}
+
+.canvas-empty,
+.tables-empty {
+  padding: 56px 24px;
+  max-width: 560px;
+}
+
+.canvas-list,
+.tables-list {
+  padding: 20px 24px 40px;
+  gap: 14px;
+}
+
+.canvas-card,
+.tables-card {
+  border-radius: 16px;
+  border: 1px solid var(--ios-card-border);
+  background: var(--bg-elev);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+}
+
+/* 设置页：玻璃二级导航 + 16px 卡片 + 清晰标题 */
+.settings-nav {
+  border-right: 1px solid var(--ios-card-border);
+  background: rgba(255, 255, 255, 0.28);
+  padding: 18px 12px;
+}
+
+[data-theme='dark'] .settings-nav {
+  background: rgba(14, 14, 17, 0.34);
+}
+
+.settings-nav-title {
+  padding: 0 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+  text-transform: none;
+}
+
+.settings-nav a {
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.settings-nav a.is-active {
+  background: var(--ios-glass-pill-active);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), var(--ios-glass-specular);
+}
+
+.settings-head h1 {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.panel {
+  border-radius: 16px;
+  border: 1px solid var(--ios-card-border);
+  background: var(--ios-glass-bg-dense);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), var(--ios-glass-specular);
+}
+
+[data-theme='dark'] .panel {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), var(--ios-glass-specular);
+}
