@@ -39,29 +39,34 @@ console.log('\n[CSS 被引入]');
   ok('layout 引入了 mobile.css', layout.includes("import './mobile.css'"));
 }
 
-console.log('\n[导航抽屉的规则都在]');
+console.log('\n[iOS 26 液态玻璃导航与抽屉]');
 {
   ok('有 .nav-toggle', /\.nav-toggle \{/.test(css));
-  ok('窄屏显示汉堡按钮', /@media \(max-width: 1023px\)[\s\S]*?\.nav-toggle \{[\s\S]*?display: flex/.test(css));
+  ok('窄屏显示悬浮玻璃菜单圆球', /@media \(max-width: 1023px\)[\s\S]*?\.nav-toggle \{[\s\S]*?display: flex/.test(css));
+  ok('有右上角玻璃操作胶囊', /\.mobile-top-actions \{[\s\S]*?display: flex/.test(css));
+  ok('有底部悬浮液态玻璃 Tab 栏', /\.mobile-tabbar \{[\s\S]*?display: flex/.test(css));
+  ok('有独立圆形搜索按钮', /\.mobile-tabbar-search \{/.test(css));
   ok('有抽屉面板', /\.nav-drawer-panel \{/.test(css));
   ok('抽屉里的侧栏强制显示', /\.nav-drawer-body \.sidebar \{[\s\S]*?display: flex/.test(css));
-  ok('顶栏给汉堡让位', /\.topbar,[\s\S]{0,40}\.reader-topbar \{[\s\S]*?padding-left: 54px/.test(css));
+  ok('列表顶栏给顶部悬浮玻璃控件留足安全高度', /\.topbar \{[\s\S]*?env\(safe-area-inset-top, 0px\) \+ 64px/.test(css));
 }
 
-console.log('\n[卡片的竖排 bug 被修]');
+console.log('\n[卡片与多选态]');
 {
   ok('meta 允许换行', /\.card-meta \{[\s\S]*?flex-wrap: wrap/.test(css));
   ok('meta 每项不拆字', /\.card-meta > \* \{[\s\S]*?white-space: nowrap/.test(css));
-  ok('文字列允许收缩', /grid-template-columns: 72px minmax\(0, 1fr\)/.test(css));
-  ok('超窄屏隐藏缩略图', /@media \(max-width: 380px\)/.test(css));
+  ok('单列卡片文字列允许收缩', /grid-template-columns: 76px minmax\(0, 1fr\)/.test(css));
+  ok('非多选态默认隐藏卡片复选框', /\.item-list:not\(\.is-selecting\) \.card-wrap > \.card-check/.test(css));
+  ok('超窄屏隐藏单列缩略图', /@media \(max-width: 360px\)/.test(css));
 }
 
-console.log('\n[阅读页顶栏]');
+console.log('\n[阅读页顶栏与底部居中玻璃条]');
 {
   ok('窄屏隐藏 meta', /\.reader-meta \{\s*display: none/.test(css));
+  ok('窄屏有显式返回按钮', /\.reader-back-btn \{[\s\S]*?display: inline-flex/.test(css));
+  ok('底部阅读浮条居中悬浮', /\.reader-fab \{[\s\S]*?left: 50%/.test(css));
   const reader = readFileSync(join(webRoot, 'app', 'item', '[id]', 'page.tsx'), 'utf8');
-  // 顶栏已改成纯图标（上一篇/下一篇/原文/全屏），文字标签不存在了；
-  // 现在要保证的是：图标按钮都带 aria-label，读屏能用。
+  ok('阅读页顶栏有返回按钮组件', reader.includes('ReaderBackButton'));
   ok('阅读页顶栏有全屏按钮', reader.includes('ReaderFullscreen'));
   ok('上下篇是图标按钮', reader.includes('IconArrowUp') && reader.includes('IconArrowDown'));
   ok('图标都带 aria-label', (reader.match(/aria-label="/g) ?? []).length >= 2);

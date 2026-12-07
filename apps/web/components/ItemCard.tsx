@@ -23,6 +23,16 @@ const PROCESSING_LABEL: Record<string, string> = {
   assets: '正在下载图片…',
 };
 
+/** 过滤历史版本写入的纯信息提示，避免已成功抓取的条目误报「内容不完整」 */
+function cleanFetchWarning(raw: string | null): string | null {
+  if (!raw) return null;
+  const parts = raw
+    .split(/\s*;\s*/)
+    .map((s) => s.trim())
+    .filter((s) => s && s !== '正文由无头浏览器渲染后解析');
+  return parts.length > 0 ? parts.join('；') : null;
+}
+
 export default function ItemCard({
   item,
   selected,
@@ -48,6 +58,8 @@ export default function ItemCard({
   const workspace = useWorkspace();
   // 只有在右栏真的存在（>=1280px）时才拦截单击
   const interceptClick = Boolean(workspace?.wide);
+
+  const warningText = failed ? item.fetchError : cleanFetchWarning(item.fetchError);
 
   return (
     /**
@@ -131,8 +143,8 @@ export default function ItemCard({
             <div className="card-note is-error">⚠ {item.fetchError ?? '抓取失败'}</div>
           ) : processing ? (
             <div className="card-note is-working">{PROCESSING_LABEL[item.fetchState]}</div>
-          ) : item.fetchError ? (
-            <div className="card-note subtle" title={item.fetchError}>
+          ) : warningText ? (
+            <div className="card-note subtle" title={warningText}>
               ⚠ 内容不完整
             </div>
           ) : null}

@@ -334,7 +334,10 @@ export const douyinAdapter: Adapter = {
         parts.push(`<h1>${escapeHtml(resolvedTitle)}</h1>`);
       }
       if (desc) {
-        parts.push(toParagraphs(desc));
+        // 单行文案与 h1 完全相同时不重复渲染一遍，避免阅读页连着出现两段一样的字
+        if (desc !== resolvedTitle) {
+          parts.push(toParagraphs(desc));
+        }
       } else {
         const tagNames = (aweme.video_tag ?? [])
           .map((t) => t.tag_name?.trim())

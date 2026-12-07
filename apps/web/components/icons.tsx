@@ -395,3 +395,20 @@ export function IconArrowDown(props: Props) {
     </svg>
   );
 }
+
+export function IconChevronLeft(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  );
+}
+
+export function IconPlus(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </svg>
+  );
+}

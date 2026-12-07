@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import ItemActions from '@/components/ItemActions';
+import ReaderBackButton from '@/components/ReaderBackButton';
 import ReaderFullscreen from '@/components/ReaderFullscreen';
 import { IconArrowDown, IconArrowUp, IconGlobe } from '@/components/icons';
 import ItemTaxonomy from '@/components/ItemTaxonomy';
@@ -58,11 +59,22 @@ export default async function ReaderPage({ params }: Props) {
     .filter(Boolean)
     .join(' · ');
 
+  const displayWarning = row.fetchError
+    ? row.fetchError
+        .split(/\s*;\s*/)
+        .map((s) => s.trim())
+        .filter((s) => s && s !== '正文由无头浏览器渲染后解析')
+        .join('；') || null
+    : null;
+
   return (
     <main className="reader-page">
       <header className="reader-topbar">
-        {/* 左上角：全屏（Cubox 的 ⤢ 在同一个位置） */}
-        <ReaderFullscreen />
+        <ReaderBackButton />
+        {/* 桌面左上角：全屏（iOS PWA 下自动隐藏，改为左侧返回按钮） */}
+        <span className="reader-fullscreen-slot">
+          <ReaderFullscreen />
+        </span>
 
         <div className="reader-head" style={{ flex: 1, minWidth: 0 }}>
           <h1 className="reader-title">{row.title ?? '（无标题）'}</h1>
@@ -135,13 +147,13 @@ export default async function ReaderPage({ params }: Props) {
             <strong>正在处理…</strong> 正文和图片还在下载，稍等片刻刷新本页。
           </div>
         </div>
-      ) : row.fetchError ? (
+      ) : displayWarning ? (
         // 抓取"成功"但有警告（图片缺失、只拿到摘要等）—— 把真实原因说出来，
         // 否则用户只看到内容不全却不知道该怎么补
         <div className="banner" style={{ margin: '0 0 16px' }}>
           <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
             <strong>内容可能不完整：</strong>
-            {row.fetchError}
+            {displayWarning}
             <br />
             <span className="subtle">
               用浏览器扩展在这个页面再保存一次（勾选「已收藏过则覆盖更新」）可以补全。

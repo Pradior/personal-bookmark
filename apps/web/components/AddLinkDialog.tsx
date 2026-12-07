@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { IconPlus } from './icons';
 
 /**
  * 新增链接（弹窗）
@@ -38,11 +39,13 @@ export function parseLinks(input: string): string[] {
 }
 
 type Props = {
-  /** icon = 侧栏里的小方块（只有一个 +）；button = 顶栏的「+ 新增」 */
-  variant?: 'button' | 'icon';
+  /** icon = 侧栏里的小方块；glass = 移动端顶栏液态玻璃胶囊里的 +；button = 顶栏的「+ 新增」 */
+  variant?: 'button' | 'icon' | 'glass';
+  /** 是否注册全局快捷键 n（页面同时挂两处触发器时避免重复弹两次） */
+  shortcut?: boolean;
 };
 
-export default function AddLinkDialog({ variant = 'button' }: Props) {
+export default function AddLinkDialog({ variant = 'button', shortcut = true }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -72,6 +75,7 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
 
   // /inbox#save 深链 + 快捷键 n
   useEffect(() => {
+    if (!shortcut) return;
     if (typeof window !== 'undefined' && window.location.hash === '#save') openDialog();
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -84,7 +88,7 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openDialog]);
+  }, [openDialog, shortcut]);
 
   // 打开后锁住背景滚动
   useEffect(() => {
@@ -196,7 +200,17 @@ export default function AddLinkDialog({ variant = 'button' }: Props) {
   const links = parseLinks(text);
 
   const trigger =
-    variant === 'icon' ? (
+    variant === 'glass' ? (
+      <button
+        type="button"
+        className="mobile-top-btn"
+        onClick={openDialog}
+        title="新增链接"
+        aria-label="新增链接"
+      >
+        <IconPlus width={20} height={20} strokeWidth={2} />
+      </button>
+    ) : variant === 'icon' ? (
       <button
         type="button"
         className="sidebar-search-add"

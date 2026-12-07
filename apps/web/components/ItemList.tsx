@@ -32,6 +32,7 @@ export default function ItemList({
   const router = useRouter();
   const workspace = useWorkspace();
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectMode, setSelectMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmPurge, setConfirmPurge] = useState(false);
@@ -101,16 +102,32 @@ export default function ItemList({
     }
   }
 
+  const selecting = selectMode || selected.size > 0;
+
   return (
-    <div className="item-list">
+    <div className={`item-list${selecting ? ' is-selecting' : ''}`}>
       <div className="list-toolbar">
         <label className="check-all">
           <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="全选" />
           <span>{allSelected ? '取消全选' : '全选'}</span>
         </label>
-        <span className="subtle" style={{ fontSize: 12 }}>
+        <span className="subtle list-count" style={{ fontSize: 12 }}>
           {selected.size > 0 ? `已选 ${selected.size} / ${items.length}` : `共 ${items.length} 条`}
         </span>
+        <button
+          type="button"
+          className={`mobile-select-toggle${selecting ? ' is-on' : ''}`}
+          onClick={() => {
+            if (selecting) {
+              setSelectMode(false);
+              setSelected(new Set());
+            } else {
+              setSelectMode(true);
+            }
+          }}
+        >
+          {selecting ? '完成' : '多选'}
+        </button>
       </div>
 
       <div className="cards">
