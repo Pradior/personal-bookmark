@@ -22,8 +22,8 @@ import { env } from '@/lib/env';
  */
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FBFAF8' },
-    { media: '(prefers-color-scheme: dark)', color: '#151412' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
   ],
   colorScheme: 'light dark',
   width: 'device-width',
@@ -34,13 +34,12 @@ export const metadata: Metadata = {
   title: env.appName,
   description: '把中文互联网的碎片内容，完整、可检索、永久地搬回自己家。',
   applicationName: env.appName,
-  // 图标放在 public/ 里显式声明，而不是用 app/icon.png 约定：
-  // 约定只能给一个尺寸，这里要 16/32/ico/180 四套分别指定
+  // 图标放在 public/ 里显式声明，保留完整透明底与多尺寸
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon.ico', sizes: '32x32' },
       { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
     ],
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
     shortcut: [{ url: '/favicon.ico' }],

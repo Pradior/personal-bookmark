@@ -16,7 +16,7 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     // 与 globals.css 的 --bg / --accent 保持一致，启动画面不会闪一下别的颜色
-    background_color: '#FBFAF8',
+    background_color: '#ffffff',
     theme_color: '#0f766e',
     icons: [
       {
