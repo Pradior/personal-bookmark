@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 export type ItemActionState = {
   id: string;
   status: 'inbox' | 'reading' | 'archived' | 'trashed';
+  /** 是否已收藏（星标） */
+  starred: boolean;
   /** 速记没有来源链接，不能重新抓取 */
   hasUrl: boolean;
   collectionId: string | null;
@@ -27,12 +29,19 @@ export default function ItemActions({
   item,
   variant = 'card',
   onDeleted,
+  onPatched,
 }: {
   item: ItemActionState;
   /** card = 列表里的 ⋯；reader = 阅读页顶栏 */
   variant?: 'card' | 'reader';
   /** 删除成功后回调；不给就自己 refresh / 跳转 */
   onDeleted?: () => void;
+  /** 更新成功后的回调（用于右栏预览即时同步状态） */
+  onPatched?: (patch: {
+    status?: 'inbox' | 'reading' | 'archived' | 'trashed';
+    starred?: boolean;
+    collectionId?: string | null;
+  }) => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -94,7 +103,13 @@ export default function ItemActions({
         setError(payload?.error?.message ?? `失败（HTTP ${res.status}）`);
         return;
       }
+      const updated = (await res.json().catch(() => null)) as {
+        status?: 'inbox' | 'reading' | 'archived' | 'trashed';
+        starred?: boolean;
+        collectionId?: string | null;
+      } | null;
       setOpen(false);
+      if (updated) onPatched?.(updated);
       router.refresh();
     } catch {
       setError('网络请求失败');
@@ -116,7 +131,13 @@ export default function ItemActions({
         setError(payload?.error?.message ?? `重新抓取失败（HTTP ${res.status}）`);
         return;
       }
+      const updated = (await res.json().catch(() => null)) as {
+        status?: 'inbox' | 'reading' | 'archived' | 'trashed';
+        starred?: boolean;
+        collectionId?: string | null;
+      } | null;
       setOpen(false);
+      if (updated) onPatched?.(updated);
       router.refresh();
     } catch {
       setError('网络请求失败');
@@ -214,6 +235,68 @@ export default function ItemActions({
             </>
           ) : (
             <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void patch({ starred: !item.starred })}
+                disabled={busy}
+              >
+                {item.starred ? '★ 取消收藏' : '☆ 收藏'}
+              </button>
+
+              <div className="actions-sep" role="separator" />
+
+              {item.status === 'archived' ? (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void patch({ status: 'inbox' })}
+                    disabled={busy}
+                  >
+                    标为未读
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void patch({ status: 'reading' })}
+                    disabled={busy}
+                  >
+                    加入待读
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void patch({ status: 'archived' })}
+                    disabled={busy}
+                  >
+                    标为已读（归档）
+                  </button>
+                  {item.status === 'reading' ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void patch({ status: 'inbox' })}
+                      disabled={busy}
+                    >
+                      标为未读
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => void patch({ status: 'reading' })}
+                      disabled={busy}
+                    >
+                      标为待读
+                    </button>
+                  )}
+                </>
+              )}
+
               {item.hasUrl ? (
                 <button type="button" role="menuitem" onClick={() => void retry()} disabled={busy}>
                   重新抓取
@@ -223,22 +306,6 @@ export default function ItemActions({
                   重新抓取
                 </button>
               )}
-
-              {item.status === 'archived' ? (
-                <button type="button" role="menuitem" onClick={() => void patch({ status: 'inbox' })} disabled={busy}>
-                  移回收件箱
-                </button>
-              ) : (
-                <button type="button" role="menuitem" onClick={() => void patch({ status: 'archived' })} disabled={busy}>
-                  归档
-                </button>
-              )}
-
-              {item.status !== 'reading' ? (
-                <button type="button" role="menuitem" onClick={() => void patch({ status: 'reading' })} disabled={busy}>
-                  标为待读
-                </button>
-              ) : null}
 
               <div className="actions-sep" role="separator" />
 

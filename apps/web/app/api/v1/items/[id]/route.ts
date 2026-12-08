@@ -34,6 +34,7 @@ export async function GET(
       type: row.type,
       source: row.source,
       status: row.status,
+      starred: row.starred,
       url: row.url,
       title: row.title,
       author: row.author,
@@ -61,7 +62,7 @@ export async function GET(
   }
 }
 
-/** 允许改：状态（归档/待读）、标题、所属集合 */
+/** 允许改：状态（未读/待读/归档）、收藏（星标）、标题、所属集合、阅读进度 */
 export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
@@ -76,6 +77,7 @@ export async function PATCH(
 
     const raw = (await req.json().catch(() => ({}))) as {
       status?: string;
+      starred?: boolean;
       title?: string;
       /** null = 移出集合 */
       collectionId?: string | null;
@@ -83,10 +85,25 @@ export async function PATCH(
       readProgress?: number;
     };
 
+    const db = getDb();
     const patch: Record<string, unknown> = { updatedAt: new Date() };
-    if (raw.status === 'inbox' || raw.status === 'reading' || raw.status === 'archived') {
-      patch.status = raw.status;
-      patch.readAt = raw.status === 'archived' ? new Date() : null;
+    const explicitStatus =
+      raw.status === 'inbox' || raw.status === 'reading' || raw.status === 'archived'
+        ? raw.status
+        : null;
+
+    if (explicitStatus) {
+      patch.status = explicitStatus;
+      patch.readAt = explicitStatus === 'archived' ? new Date() : null;
+      if (explicitStatus === 'inbox' && raw.readProgress === undefined) {
+        patch.readProgress = 0;
+      }
+      if (explicitStatus === 'archived' && raw.readProgress === undefined) {
+        patch.readProgress = 1;
+      }
+    }
+    if (typeof raw.starred === 'boolean') {
+      patch.starred = raw.starred;
     }
     if (typeof raw.title === 'string' && raw.title.trim().length > 0) {
       patch.title = raw.title.trim().slice(0, 500);
@@ -99,22 +116,45 @@ export async function PATCH(
     }
 
     /**
-     * 阅读进度：clamp 到 0~1。
-     *
-     * 刻意**不**跟着写 readAt 或改 status —— 进度和"读完了"是两件事：
-     * 有人读到 80% 就归档，有人读完了也不归档。自动改状态会让人觉得
-     * 应用在替他做决定（SPEC 里那条"AI 不替用户拍板"同理）。
+     * 阅读进度：clamp 到 0~1，并自动驱动「未读 → 待读 → 已读归档」流转：
+     *   - 滚动超过 5%：新收录的未读条目自动进入「待读（reading）」
+     *   - 读到 90% 及以上（或短文/视频看完）：自动标为已读（archived），移出「未读」与「待读」
+     * 已经手动归档或回收站的条目不会被阅读进度倒退改回待读。
      */
     if (typeof raw.readProgress === 'number' && Number.isFinite(raw.readProgress)) {
-      patch.readProgress = Math.min(1, Math.max(0, raw.readProgress));
+      const progress = Math.min(1, Math.max(0, raw.readProgress));
+      patch.readProgress = progress;
+
+      if (!explicitStatus) {
+        const current = await db
+          .select({ status: item.status })
+          .from(item)
+          .where(eq(item.id, id))
+          .limit(1);
+        const curStatus = current[0]?.status;
+        if (curStatus === 'inbox' || curStatus === 'reading') {
+          if (progress >= 0.9) {
+            patch.status = 'archived';
+            patch.readAt = new Date();
+          } else if (progress >= 0.05 && curStatus === 'inbox') {
+            patch.status = 'reading';
+          }
+        }
+      }
     }
 
-    const db = getDb();
     const updated = await db
       .update(item)
       .set(patch)
       .where(eq(item.id, id))
-      .returning({ id: item.id, status: item.status, title: item.title, collectionId: item.collectionId });
+      .returning({
+        id: item.id,
+        status: item.status,
+        starred: item.starred,
+        title: item.title,
+        collectionId: item.collectionId,
+        readProgress: item.readProgress,
+      });
 
     if (!updated[0]) throw new ApiError(404, 'NOT_FOUND', '条目不存在');
 

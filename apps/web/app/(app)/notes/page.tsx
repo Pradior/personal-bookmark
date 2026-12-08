@@ -11,6 +11,7 @@ type Props = {
     tag?: string;
     scope?: string;
     note?: string;
+    panel?: string;
   }>;
 };
 
@@ -52,7 +53,8 @@ export default async function NotesPage({ searchParams }: Props) {
       selected={selected}
       filter={{ scope, notebookId, tag, q }}
       richEditor={env.richEditor}
-      initialMobileEditor={Boolean(params.note)}
+      initialMobileEditor={Boolean(params.note) || params.panel === 'templates'}
+      initialPanel={params.panel === 'templates' ? 'templates' : null}
     />
   );
 }

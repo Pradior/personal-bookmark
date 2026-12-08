@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import ItemActions from './ItemActions';
+import ItemReadButton from './ItemReadButton';
+import ItemStarButton from './ItemStarButton';
 import ReaderFrame from './ReaderFrame';
 import VideoPlayer from './VideoPlayer';
 import ReaderSettings from './ReaderSettings';
 import { useReadingProgress } from '@/lib/useReadingProgress';
-import { IconExpand, IconGlobe, IconLayers } from './icons';
+import { IconCollapse, IconExpand, IconExternalLink, IconGlobe, IconLayers } from './icons';
 import { useWorkspace } from './WorkspaceContext';
 import { DEFAULT_PREFS, fontStackOf, loadPrefs, savePrefs } from '@/lib/readerPrefs';
 
@@ -18,6 +21,7 @@ type Preview = {
   siteName: string | null;
   url: string | null;
   status: 'inbox' | 'reading' | 'archived' | 'trashed';
+  starred: boolean;
   collectionId: string | null;
   wordCount: number;
   /** 服务端存的阅读进度 0~1（跨设备同步） */
@@ -41,6 +45,7 @@ type Preview = {
  * "后发的请求先回来"导致的错位。
  */
 export default function DetailPane() {
+  const router = useRouter();
   const workspace = useWorkspace();
   const selectedId = workspace?.selectedId ?? null;
 
@@ -48,10 +53,19 @@ export default function DetailPane() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
+  const [fullscreen, setFullscreen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /** 正文 iframe 加载完（高度撑开），进度恢复要等它 */
   const [frameReady, setFrameReady] = useState(false);
+
+  const handleAutoStatus = useCallback(
+    (nextStatus: Preview['status']) => {
+      setPreview((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+      router.refresh();
+    },
+    [router],
+  );
 
   // 滚动容器是右栏这一层，不是 window —— 所以要把 bodyRef 传给 hook
   const getScroller = useCallback(() => bodyRef.current, []);
@@ -60,11 +74,30 @@ export default function DetailPane() {
     initialProgress: preview?.readProgress ?? 0,
     ready: frameReady && Boolean(preview?.contentHtml),
     getScroller,
+    autoFinishShort: !preview?.videoAssetId,
+    onStatusChange: handleAutoStatus,
   });
 
   useEffect(() => {
     setPrefs(loadPrefs());
   }, []);
+
+  // 全屏模式下按 Esc 退出全屏
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
+
+  // 没有选中条目时自动退出全屏
+  useEffect(() => {
+    if (!selectedId && fullscreen) setFullscreen(false);
+  }, [fullscreen, selectedId]);
 
   // 换条目先回到顶部；如果那条有存下来的进度，hook 会再把它恢复过去
   useEffect(() => {
@@ -133,8 +166,21 @@ export default function DetailPane() {
   const current = preview?.id === selectedId ? preview : null;
 
   return (
-    <div className="pane-reader">
+    <div className={`pane-reader${fullscreen ? ' is-fullscreen' : ''}`}>
       <div className="pane-reader-head">
+        {fullscreen ? (
+          <button
+            type="button"
+            className="reader-exit-btn"
+            onClick={() => setFullscreen(false)}
+            title="退出全屏（Esc）"
+            aria-label="退出全屏"
+          >
+            <IconCollapse width={16} height={16} />
+            <span>退出全屏</span>
+          </button>
+        ) : null}
+
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="pane-reader-title">
             {current?.title ?? (loading ? '加载中…' : '（无标题）')}
@@ -150,6 +196,16 @@ export default function DetailPane() {
 
         {current ? (
           <>
+            <ItemStarButton
+              itemId={current.id}
+              starred={current.starred}
+              onChanged={(next) => setPreview((p) => (p ? { ...p, starred: next } : p))}
+            />
+            <ItemReadButton
+              itemId={current.id}
+              status={current.status}
+              onChanged={(next) => setPreview((p) => (p ? { ...p, status: next } : p))}
+            />
             <ReaderSettings
               prefs={prefs}
               onChange={(next) => {
@@ -157,13 +213,24 @@ export default function DetailPane() {
                 savePrefs(next);
               }}
             />
+            <button
+              type="button"
+              className={fullscreen ? 'reader-exit-btn is-compact' : 'tb-btn'}
+              onClick={() => setFullscreen((v) => !v)}
+              title={fullscreen ? '退出全屏（Esc）' : '全屏阅读'}
+              aria-label={fullscreen ? '退出全屏' : '全屏阅读'}
+              aria-pressed={fullscreen}
+            >
+              {fullscreen ? <IconCollapse width={16} height={16} /> : <IconExpand />}
+              {fullscreen ? <span>退出全屏</span> : null}
+            </button>
             <Link
               href={`/item/${current.id}`}
               className="tb-btn"
-              title="在独立页面打开（双击卡片也一样）"
-              aria-label="展开到独立页面"
+              title="在独立阅读页打开（支持高亮与标签）"
+              aria-label="在独立页面打开"
             >
-              <IconExpand />
+              <IconExternalLink />
             </Link>
             {current.url ? (
               <a
@@ -182,15 +249,29 @@ export default function DetailPane() {
               item={{
                 id: current.id,
                 status: current.status,
+                starred: current.starred,
                 hasUrl: Boolean(current.url),
                 collectionId: current.collectionId,
               }}
+              onPatched={(patch) =>
+                setPreview((p) =>
+                  p
+                    ? {
+                        ...p,
+                        ...(patch.status !== undefined ? { status: patch.status } : {}),
+                        ...(patch.starred !== undefined ? { starred: patch.starred } : {}),
+                        ...(patch.collectionId !== undefined ? { collectionId: patch.collectionId } : {}),
+                      }
+                    : p,
+                )
+              }
             />
           </>
         ) : null}
       </div>
 
       <div className="pane-reader-body" ref={bodyRef}>
+        <div className={fullscreen ? 'pane-reader-inner' : undefined}>
         {error ? (
           <p className="form-error" role="alert">
             {error}
@@ -208,26 +289,34 @@ export default function DetailPane() {
               <Link href={`/item/${current.id}`}>去独立页面重试抓取 →</Link>
             </div>
           </div>
-        ) : current?.contentHtml ? (
+        ) : current?.contentHtml || current?.videoAssetId ? (
           <>
             <div className="read-progress" aria-hidden>
               <div className="read-progress-bar" style={{ transform: `scaleX(${progress})` }} />
             </div>
             {current.videoAssetId ? (
-              <VideoPlayer assetId={current.videoAssetId} posterAssetId={null} />
+              <VideoPlayer
+                assetId={current.videoAssetId}
+                posterAssetId={null}
+                itemId={current.id}
+                onCompleted={() => handleAutoStatus('archived')}
+              />
             ) : null}
-            <ReaderFrame
-              html={current.contentHtml}
-              fontSize={prefs.font}
-              lineHeight={prefs.line}
-              align={prefs.align}
-              fontFamily={fontStackOf(prefs.family)}
-              onReady={() => setFrameReady(true)}
-            />
+            {current.contentHtml ? (
+              <ReaderFrame
+                html={current.contentHtml}
+                fontSize={prefs.font}
+                lineHeight={prefs.line}
+                align={prefs.align}
+                fontFamily={fontStackOf(prefs.family)}
+                onReady={() => setFrameReady(true)}
+              />
+            ) : null}
           </>
         ) : (
           <p className="subtle">还没有正文内容。</p>
         )}
+        </div>
       </div>
     </div>
   );

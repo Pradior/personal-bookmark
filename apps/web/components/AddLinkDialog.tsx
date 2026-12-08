@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { IconPlus } from './icons';
+import { IconCanvas, IconGrid, IconLink, IconPen, IconPlus, IconTemplate } from './icons';
 
 /**
  * 新增链接（弹窗）
@@ -45,8 +45,22 @@ type Props = {
   shortcut?: boolean;
 };
 
+const CANVAS_TYPES: {
+  kind: 'whiteboard' | 'flow' | 'arch' | 'chart' | 'poster';
+  label: string;
+}[] = [
+  { kind: 'whiteboard', label: '白板' },
+  { kind: 'flow', label: '流程图' },
+  { kind: 'arch', label: '架构图' },
+  { kind: 'chart', label: '信息图' },
+  { kind: 'poster', label: '海报' },
+];
+
 export default function AddLinkDialog({ variant = 'button', shortcut = true }: Props) {
   const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [creating, setCreating] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState('');
@@ -54,6 +68,8 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -62,16 +78,117 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
   useEffect(() => setMounted(true), []);
 
   const openDialog = useCallback(() => {
+    setMenuOpen(false);
     setOpen(true);
     setText('');
     setRows([]);
     requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
 
+  const toggleMenu = useCallback(() => {
+    if (menuOpen) {
+      setMenuOpen(false);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const menuWidth = 264;
+      const vw = window.innerWidth || 1200;
+      const left = Math.max(12, Math.min(rect.left, vw - menuWidth - 12));
+      setMenuPos({ top: rect.bottom + 8, left });
+    }
+    setMenuOpen(true);
+  }, [menuOpen]);
+
   const close = useCallback(() => {
     if (busy) return;
     setOpen(false);
   }, [busy]);
+
+  // 菜单：点外部、按 Esc、缩放时关闭
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const node = e.target as Node;
+      if (menuRef.current?.contains(node) || triggerRef.current?.contains(node)) return;
+      setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    const onResize = () => setMenuOpen(false);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [menuOpen]);
+
+  async function createNoteAndGo() {
+    if (creating) return;
+    setCreating('note');
+    try {
+      // 如果当前就在某个笔记本下，顺手建在该笔记本里
+      const nbParam =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('nb')
+          : null;
+      const notebookId = nbParam && nbParam !== 'none' ? nbParam : null;
+      const res = await fetch('/api/v1/notes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ notebookId, title: '', contentMd: '' }),
+      });
+      if (!res.ok) return;
+      const created = (await res.json()) as { id: string };
+      setMenuOpen(false);
+      router.push(`/notes?note=${created.id}${notebookId ? `&nb=${notebookId}` : ''}`);
+      router.refresh();
+    } finally {
+      setCreating(null);
+    }
+  }
+
+  async function createTableAndGo() {
+    if (creating) return;
+    setCreating('table');
+    try {
+      const res = await fetch('/api/v1/tables', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: '未命名表格' }),
+      });
+      if (!res.ok) return;
+      const table = (await res.json()) as { id: string };
+      setMenuOpen(false);
+      router.push(`/tables/${table.id}`);
+      router.refresh();
+    } finally {
+      setCreating(null);
+    }
+  }
+
+  async function createCanvasAndGo(kind: 'whiteboard' | 'flow' | 'arch' | 'chart' | 'poster') {
+    if (creating) return;
+    setCreating(kind);
+    try {
+      const res = await fetch('/api/v1/canvases', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind }),
+      });
+      if (!res.ok) return;
+      const created = (await res.json()) as { id: string };
+      setMenuOpen(false);
+      router.push(`/canvas/${created.id}`);
+      router.refresh();
+    } finally {
+      setCreating(null);
+    }
+  }
 
   // /inbox#save 深链 + 快捷键 n
   useEffect(() => {
@@ -202,26 +319,33 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
   const trigger =
     variant === 'glass' ? (
       <button
+        ref={triggerRef}
         type="button"
-        className="mobile-top-btn"
-        onClick={openDialog}
-        title="新增链接"
-        aria-label="新增链接"
+        className={`mobile-top-btn${menuOpen ? ' is-active' : ''}`}
+        onClick={toggleMenu}
+        title="新建（链接 / 笔记 / 表格 / 画布）"
+        aria-label="新建内容"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
       >
         <IconPlus width={20} height={20} strokeWidth={2} />
       </button>
     ) : variant === 'icon' ? (
       <button
+        ref={triggerRef}
         type="button"
-        className="sidebar-search-add"
-        onClick={openDialog}
-        title="新增链接（快捷键 n）"
-        aria-label="新增链接"
+        className={`sidebar-search-add${menuOpen ? ' is-open' : ''}`}
+        onClick={toggleMenu}
+        title="新建（链接 / 笔记 / 表格 / 画布；快捷键 n 直接新增链接）"
+        aria-label="新建内容"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
       >
         <IconPlus width={17} height={17} strokeWidth={2.2} />
       </button>
     ) : (
       <button
+        ref={triggerRef}
         type="button"
         className="btn btn-primary btn-sm add-link-trigger"
         onClick={openDialog}
@@ -234,6 +358,111 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
   return (
     <>
       {trigger}
+
+      {menuOpen && mounted
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="quick-create-menu"
+              role="menu"
+              aria-label="新建内容"
+              style={menuPos ? { top: menuPos.top, left: menuPos.left } : undefined}
+            >
+              <div className="quick-create-section">网络摘取</div>
+              <button
+                type="button"
+                role="menuitem"
+                className="quick-create-item"
+                onClick={openDialog}
+              >
+                <span className="quick-create-icon">
+                  <IconLink width={16} height={16} />
+                </span>
+                <span className="quick-create-text">
+                  <span className="quick-create-label">新增链接 / 上传视频</span>
+                  <span className="quick-create-hint">公众号、小红书、抖音、网页（快捷键 N）</span>
+                </span>
+              </button>
+
+              <div className="quick-create-sep" role="separator" />
+              <div className="quick-create-section">笔记本</div>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="quick-create-item"
+                onClick={() => void createNoteAndGo()}
+                disabled={creating !== null}
+              >
+                <span className="quick-create-icon">
+                  <IconPen width={16} height={16} />
+                </span>
+                <span className="quick-create-text">
+                  <span className="quick-create-label">
+                    {creating === 'note' ? '正在创建笔记…' : '新建笔记'}
+                  </span>
+                  <span className="quick-create-hint">空白 Markdown 笔记</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="quick-create-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  router.push('/notes?panel=templates');
+                }}
+              >
+                <span className="quick-create-icon">
+                  <IconTemplate width={16} height={16} />
+                </span>
+                <span className="quick-create-text">
+                  <span className="quick-create-label">从模板新建笔记</span>
+                  <span className="quick-create-hint">会议纪要 / 读书 / 周报 / 复盘</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="quick-create-item"
+                onClick={() => void createTableAndGo()}
+                disabled={creating !== null}
+              >
+                <span className="quick-create-icon">
+                  <IconGrid width={16} height={16} />
+                </span>
+                <span className="quick-create-text">
+                  <span className="quick-create-label">
+                    {creating === 'table' ? '正在创建表格…' : '新建多维表格'}
+                  </span>
+                  <span className="quick-create-hint">书单、待办、资料清单</span>
+                </span>
+              </button>
+
+              <div className="quick-create-canvas-head">
+                <IconCanvas width={14} height={14} />
+                <span>新建画布</span>
+              </div>
+              <div className="quick-create-grid">
+                {CANVAS_TYPES.map((c) => (
+                  <button
+                    key={c.kind}
+                    type="button"
+                    role="menuitem"
+                    className="quick-create-chip"
+                    onClick={() => void createCanvasAndGo(c.kind)}
+                    disabled={creating !== null}
+                  >
+                    {creating === c.kind ? '创建中…' : c.label}
+                  </button>
+                ))}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {open && mounted
         ? createPortal(
@@ -310,7 +539,7 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
                             : row.state === 'ok'
                               ? '已保存'
                               : row.state === 'dup'
-                                ? '已收藏过'
+                                ? '已存在'
                                 : '失败'}
                         </span>
                       </li>
@@ -328,7 +557,7 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
                     onClick={() => void submit()}
                     disabled={busy || links.length === 0}
                   >
-                    {busy ? '保存中…' : links.length > 0 ? `收藏 ${links.length} 条` : '收藏'}
+                    {busy ? '保存中…' : links.length > 0 ? `保存 ${links.length} 条` : '保存'}
                   </button>
                 </div>
               </div>

@@ -31,13 +31,14 @@ export default function ReaderFullscreen() {
   return (
     <button
       type="button"
-      className="tb-btn"
+      className={on ? 'reader-exit-btn' : 'tb-btn'}
       onClick={() => void toggle()}
-      title={on ? '退出全屏' : '全屏阅读'}
-      aria-label={on ? '退出全屏' : '全屏阅读'}
+      title={on ? '退出全屏（Esc）' : '浏览器全屏阅读'}
+      aria-label={on ? '退出全屏' : '浏览器全屏阅读'}
       aria-pressed={on}
     >
-      {on ? <IconCollapse /> : <IconExpand />}
+      {on ? <IconCollapse width={16} height={16} /> : <IconExpand />}
+      {on ? <span>退出全屏</span> : null}
     </button>
   );
 }

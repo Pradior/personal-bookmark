@@ -685,6 +685,7 @@
     flex: none;
     width: 38px;
     height: 38px;
+    padding: 0;
     border: 1px solid var(--ios-glass-border);
     border-radius: 999px;
     background: var(--ios-glass-bg);
@@ -692,6 +693,12 @@
     backdrop-filter: blur(16px) saturate(180%);
     box-shadow: var(--ios-glass-specular);
     color: var(--fg);
+  }
+
+  .reader-topbar .reader-back-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
   }
 
   .reader-page {
@@ -871,16 +878,26 @@
     background: transparent;
   }
 
-  .notes-page-title {
+  .notes-list-topbar {
+    height: auto;
     padding: 4px 16px 10px;
+    border-bottom: 0;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  .notes-page-title,
+  .notes-list-topbar .notes-page-title {
+    padding: 0;
     font-size: 30px;
     font-weight: 800;
     letter-spacing: -0.025em;
   }
 
-  .notes-create-bar {
-    padding: 0 16px 10px;
-    gap: 8px;
+  .nav-col-del {
+    opacity: 0.72;
   }
 
   .notes-list-head {

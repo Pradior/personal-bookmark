@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { and, desc, asc, eq, gte, lte, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, asc, eq, gte, inArray, lte, lt, or, sql, type SQL } from 'drizzle-orm';
 import { ItemListQuery, type ItemSummary, type Page } from '@pb/contract';
 import { getDb, item } from '@pb/db';
 import { authenticate } from '@/lib/session';
@@ -27,7 +27,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const descending = q.sort !== 'saved_asc';
 
     const conditions: SQL[] = [];
-    if (q.status !== 'all') conditions.push(eq(item.status, q.status));
+    if (q.status === 'all') {
+      conditions.push(sql`${item.status} <> 'trashed'`);
+    } else if (q.status === 'todo') {
+      conditions.push(inArray(item.status, ['inbox', 'reading']));
+    } else {
+      conditions.push(eq(item.status, q.status));
+    }
+    if (q.starred) conditions.push(eq(item.starred, true));
     if (q.collection) conditions.push(eq(item.collectionId, q.collection));
     if (q.source) conditions.push(eq(item.source, q.source));
     if (q.type) conditions.push(eq(item.type, q.type));
@@ -66,6 +73,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         type: item.type,
         source: item.source,
         status: item.status,
+        starred: item.starred,
         url: item.url,
         title: item.title,
         author: item.author,
@@ -103,6 +111,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       type: r.type,
       source: r.source,
       status: r.status,
+      starred: r.starred,
       url: r.url,
       title: r.title,
       author: r.author,

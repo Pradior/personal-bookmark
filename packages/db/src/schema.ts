@@ -118,6 +118,8 @@ export const item = pgTable(
     type: itemTypeEnum('type').notNull().default('article'),
     source: itemSourceEnum('source').notNull().default('web'),
     status: itemStatusEnum('status').notNull().default('inbox'),
+    /** 是否星标收藏（独立于未读/待读/归档状态） */
+    starred: boolean('starred').notNull().default(false),
 
     /**
      * 原始链接，用于「原文 ↗」，不去参数。
@@ -193,6 +195,7 @@ export const item = pgTable(
       .on(t.canonicalUrl)
       .where(sql`"canonical_url" IS NOT NULL`),
     index('item_status_saved_idx').on(t.status, t.savedAt),
+    index('item_starred_idx').on(t.starred, t.savedAt),
     index('item_collection_idx').on(t.collectionId, t.savedAt),
     index('item_source_idx').on(t.source),
     index('item_trashed_idx').on(t.trashedAt),

@@ -23,6 +23,8 @@ type Props = {
   highlights?: HighlightAnchor[];
   /** 服务端存下来的阅读进度 0~1（跨设备同步） */
   initialProgress?: number;
+  /** 是否包含视频（有视频时短文案不自动标记已读，等播完再记） */
+  hasVideo?: boolean;
 };
 
 /**
@@ -46,6 +48,7 @@ export default function ReaderBody({
   sourceUrl,
   highlights,
   initialProgress = 0,
+  hasVideo = false,
 }: Props) {
   const router = useRouter();
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS);
@@ -77,6 +80,10 @@ export default function ReaderBody({
     initialProgress,
     ready: frameReady,
     getScroller: useCallback(() => null, []),
+    autoFinishShort: !hasVideo,
+    onStatusChange: useCallback(() => {
+      router.refresh();
+    }, [router]),
   });
 
   const archive = useCallback(async () => {

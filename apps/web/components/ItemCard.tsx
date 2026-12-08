@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { ItemSummary } from '@pb/contract';
 import ItemActions from './ItemActions';
 import SiteFaviconCover from './SiteFaviconCover';
+import { IconStar } from './icons';
 import { highlightTerms } from '@/lib/searchHighlight';
 import { useWorkspace } from './WorkspaceContext';
 import { relativeTime } from '@/lib/time';
@@ -156,6 +157,11 @@ export default function ItemCard({
           ) : null}
 
           <div className="card-meta">
+            {item.starred ? (
+              <span className="card-star" title="已收藏" aria-label="已收藏">
+                <IconStar filled width={12} height={12} />
+              </span>
+            ) : null}
             <span className="card-source">{SOURCE_LABEL[item.source] ?? item.source}</span>
             {item.siteName &&
             item.source !== 'wechat' &&
@@ -173,6 +179,7 @@ export default function ItemCard({
         item={{
           id: item.id,
           status: item.status,
+          starred: item.starred,
           hasUrl: Boolean(item.url),
           collectionId: item.collectionId,
         }}

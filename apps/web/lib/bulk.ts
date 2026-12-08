@@ -17,6 +17,8 @@ export type BulkAction =
   | 'archive'
   | 'inbox'
   | 'reading'
+  | 'star'
+  | 'unstar'
   | 'collection';
 
 export type BulkResult = {
@@ -102,10 +104,10 @@ export async function purgeItems(ids: string[]): Promise<BulkResult> {
   return { affected: removed.length, filesDeleted: files.deleted, filesFailed: files.failed };
 }
 
-/** 批量改状态 / 改集合 */
+/** 批量改状态 / 收藏 / 改集合 */
 export async function bulkUpdate(
   ids: string[],
-  patch: { status?: 'inbox' | 'reading' | 'archived'; collectionId?: string | null },
+  patch: { status?: 'inbox' | 'reading' | 'archived'; starred?: boolean; collectionId?: string | null },
 ): Promise<BulkResult> {
   const db = getDb();
   const safe = guardIds(ids);
@@ -114,9 +116,12 @@ export async function bulkUpdate(
   if (patch.status) {
     set.status = patch.status;
     set.readAt = patch.status === 'archived' ? new Date() : null;
+    if (patch.status === 'inbox') set.readProgress = 0;
+    if (patch.status === 'archived') set.readProgress = 1;
     // 从回收站被改动状态时，顺带清掉 trashedAt，不然它还会出现在回收站
     set.trashedAt = null;
   }
+  if (typeof patch.starred === 'boolean') set.starred = patch.starred;
   if (patch.collectionId !== undefined) set.collectionId = patch.collectionId;
 
   const rows = await db

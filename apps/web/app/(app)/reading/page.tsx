@@ -1,35 +1,38 @@
 import AutoRefresh from '@/components/AutoRefresh';
 import EmptyState from '@/components/EmptyState';
-import ItemCard from '@/components/ItemCard';
+import ItemList from '@/components/ItemList';
 import ListPage from '@/components/ListPage';
 import { IconBookOpen } from '@/components/icons';
 import { hasProcessing, listItems } from '@/lib/items';
+import { listCollections } from '@/lib/taxonomy';
 import { parseViewOptions } from '@/lib/viewOptions';
 
 export const dynamic = 'force-dynamic';
 
-type Props = { searchParams: Promise<{ sort?: string; layout?: string }> };
+type Props = { searchParams: Promise<{ sort?: string; source?: string; layout?: string }> };
 
 export default async function ReadingPage({ searchParams }: Props) {
   const view = parseViewOptions(await searchParams);
-  const items = await listItems({ status: 'reading', sort: view.sort });
+  const [items, collections] = await Promise.all([
+    listItems({
+      status: 'todo',
+      source: view.source === 'all' ? undefined : view.source,
+      sort: view.sort,
+    }),
+    listCollections().catch(() => []),
+  ]);
   const list = items ?? [];
 
   return (
     <ListPage title="待读" basePath="/reading" view={view} dbReady={items !== null}>
       <AutoRefresh active={hasProcessing(list)} />
       {list.length > 0 ? (
-        <div className="cards">
-          {list.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
+        <ItemList items={list} mode="browse" collections={collections} />
       ) : (
         <EmptyState
           mark={<IconBookOpen width={24} height={24} />}
-          title="还没有在读的内容"
-          desc="已经开读但没读完的条目会留在这里，方便接着读。"
-          hint={<span>阅读进度会在 Sprint 4 接上</span>}
+          title="待读清单已清空"
+          desc="新收录的文章和还没读完的内容会自动出现在这里；读完或点「标为已读」后会自动移入归档。"
         />
       )}
     </ListPage>

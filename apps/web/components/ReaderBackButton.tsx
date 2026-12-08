@@ -14,10 +14,19 @@ export default function ReaderBackButton() {
       void document.exitFullscreen().catch(() => undefined);
     }
     if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/inbox');
+      try {
+        const ref = document.referrer ? new URL(document.referrer) : null;
+        const fromList =
+          ref && ref.origin === window.location.origin && !ref.pathname.startsWith('/item/');
+        if (fromList) {
+          router.back();
+          return;
+        }
+      } catch {
+        /* 忽略 */
+      }
     }
+    router.push('/inbox');
   }
 
   return (
@@ -26,9 +35,10 @@ export default function ReaderBackButton() {
       className="tb-btn reader-back-btn"
       onClick={goBack}
       title="返回列表"
-      aria-label="返回"
+      aria-label="返回列表"
     >
-      <IconChevronLeft width={20} height={20} strokeWidth={2.1} />
+      <IconChevronLeft width={18} height={18} strokeWidth={2.2} />
+      <span className="reader-back-label">返回列表</span>
     </button>
   );
 }

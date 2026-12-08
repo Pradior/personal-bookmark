@@ -8,7 +8,17 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const Body = z.object({
-  action: z.enum(['trash', 'restore', 'purge', 'archived', 'inbox', 'reading', 'collection']),
+  action: z.enum([
+    'trash',
+    'restore',
+    'purge',
+    'archived',
+    'inbox',
+    'reading',
+    'star',
+    'unstar',
+    'collection',
+  ]),
   ids: z.array(z.string().uuid()).min(1).max(500),
   /** action='collection' 时用；null = 移出集合 */
   collectionId: z.string().uuid().nullable().optional(),
@@ -35,6 +45,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json(await restoreItems(body.ids));
       case 'purge':
         return NextResponse.json(await purgeItems(body.ids));
+      case 'star':
+        return NextResponse.json(await bulkUpdate(body.ids, { starred: true }));
+      case 'unstar':
+        return NextResponse.json(await bulkUpdate(body.ids, { starred: false }));
       case 'collection':
         return NextResponse.json(
           await bulkUpdate(body.ids, { collectionId: body.collectionId ?? null }),

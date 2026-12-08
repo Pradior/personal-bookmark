@@ -1,9 +1,10 @@
 import AutoRefresh from '@/components/AutoRefresh';
 import EmptyState from '@/components/EmptyState';
-import ItemCard from '@/components/ItemCard';
+import ItemList from '@/components/ItemList';
 import ListPage from '@/components/ListPage';
-import { IconLayers } from '@/components/icons';
+import { IconStar } from '@/components/icons';
 import { hasProcessing, listItems } from '@/lib/items';
+import { listCollections } from '@/lib/taxonomy';
 import { parseViewOptions } from '@/lib/viewOptions';
 
 export const dynamic = 'force-dynamic';
@@ -12,28 +13,27 @@ type Props = { searchParams: Promise<{ sort?: string; source?: string; layout?: 
 
 export default async function AllItemsPage({ searchParams }: Props) {
   const view = parseViewOptions(await searchParams);
-  const items = await listItems({
-    status: 'all',
-    source: view.source === 'all' ? undefined : view.source,
-    sort: view.sort,
-  });
+  const [items, collections] = await Promise.all([
+    listItems({
+      status: 'all',
+      starred: true,
+      source: view.source === 'all' ? undefined : view.source,
+      sort: view.sort,
+    }),
+    listCollections().catch(() => []),
+  ]);
   const list = items ?? [];
 
   return (
     <ListPage title="已收藏" basePath="/all" view={view} dbReady={items !== null}>
       <AutoRefresh active={hasProcessing(list)} />
       {list.length > 0 ? (
-        <div className="cards">
-          {list.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
+        <ItemList items={list} mode="browse" collections={collections} />
       ) : (
         <EmptyState
-          mark={<IconLayers width={24} height={24} />}
-          title="还没有任何条目"
-          desc="所有保存过的内容都会出现在这里，包括已归档的。"
-          hint={<span>公众号、小红书、抖音、速记，都在这一个列表里</span>}
+          mark={<IconStar width={24} height={24} />}
+          title="还没有收藏的内容"
+          desc="新抓取的文章不会自动加入收藏。点击文章顶栏的「☆」或在「⋯」菜单里选择「收藏」即可保存喜欢的内容。"
         />
       )}
     </ListPage>

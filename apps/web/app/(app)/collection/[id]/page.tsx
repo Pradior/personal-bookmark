@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation';
 import AutoRefresh from '@/components/AutoRefresh';
+import CollectionActions from '@/components/CollectionActions';
 import EmptyState from '@/components/EmptyState';
 import InboxKeyboard from '@/components/InboxKeyboard';
-import ItemCard from '@/components/ItemCard';
+import ItemList from '@/components/ItemList';
 import ListPage from '@/components/ListPage';
 import { IconFolder } from '@/components/icons';
 import { hasProcessing, listItems } from '@/lib/items';
@@ -26,20 +27,20 @@ export default async function CollectionPage({ params }: Props) {
   const list = items ?? [];
 
   return (
-    <ListPage title={`集合 · ${target.name}`} dbReady={items !== null}>
+    <ListPage
+      title={`集合 · ${target.name}`}
+      dbReady={items !== null}
+      headerExtra={<CollectionActions id={target.id} name={target.name} />}
+    >
       <AutoRefresh active={hasProcessing(list)} />
       <InboxKeyboard itemCount={list.length} />
       {list.length > 0 ? (
-        <div className="cards">
-          {list.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
+        <ItemList items={list} mode="browse" collections={collections} />
       ) : (
         <EmptyState
           mark={<IconFolder width={24} height={24} />}
           title={`「${target.name}」还没有条目`}
-          desc="打开任意条目，在顶部的「集合」下拉里选它即可归类。"
+          desc="打开任意条目，在顶部的「集合」下拉或「⋯」菜单里选它即可归类。"
         />
       )}
     </ListPage>

@@ -4,6 +4,7 @@ import { collection, getDb, item, note, notebook, tag } from '@pb/db';
 
 export type SidebarCounts = {
   inbox: number;
+  starred: number;
   reading: number;
   all: number;
   archived: number;
@@ -36,7 +37,7 @@ export type SidebarData = {
 };
 
 const EMPTY: SidebarData = {
-  counts: { inbox: 0, reading: 0, all: 0, archived: 0, trashed: 0 },
+  counts: { inbox: 0, starred: 0, reading: 0, all: 0, archived: 0, trashed: 0 },
   collections: [],
   tags: [],
   notebooks: [],
@@ -59,13 +60,33 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
       .from(item)
       .groupBy(item.status);
 
-    const counts: SidebarCounts = { inbox: 0, reading: 0, all: 0, archived: 0, trashed: 0 };
+    const counts: SidebarCounts = {
+      inbox: 0,
+      starred: 0,
+      reading: 0,
+      all: 0,
+      archived: 0,
+      trashed: 0,
+    };
+    let inProgress = 0;
     for (const row of statusRows) {
       const n = Number(row.n);
-      counts[row.status] = n;
+      if (row.status === 'reading') {
+        inProgress = n;
+      } else {
+        counts[row.status] = n;
+      }
       // 「全部条目」不把回收站算进去，否则数字会虚高
       if (row.status !== 'trashed') counts.all += n;
     }
+    // 「待读」= 新收录未读 + 正在读但还没读完的条目；读完归档后自动离开待读
+    counts.reading = counts.inbox + inProgress;
+
+    const [starredRow] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(item)
+      .where(sql`${item.starred} = true AND ${item.status} <> 'trashed'`);
+    counts.starred = Number(starredRow?.n ?? 0);
 
     const collections = await db
       .select({

@@ -5,7 +5,10 @@ import { neighborFilter, searchFilter, tagExistsFilter } from './sqlFragments';
 import { tagsOf } from './taxonomy';
 
 export type ListOptions = {
-  status?: 'inbox' | 'reading' | 'archived' | 'trashed' | 'all';
+  /** todo = 未读 + 阅读中（待读列表） */
+  status?: 'inbox' | 'reading' | 'todo' | 'archived' | 'trashed' | 'all';
+  /** true = 只看已收藏（星标）条目 */
+  starred?: boolean;
   limit?: number;
   /** 只看某个集合下的条目 */
   collectionId?: string;
@@ -73,9 +76,12 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
     const where = [];
     if (status === 'all') {
       where.push(sql`${item.status} <> 'trashed'`);
+    } else if (status === 'todo') {
+      where.push(inArray(item.status, ['inbox', 'reading']));
     } else {
       where.push(eq(item.status, status));
     }
+    if (options.starred) where.push(eq(item.starred, true));
     if (options.collectionId) where.push(eq(item.collectionId, options.collectionId));
     if (options.source) where.push(eq(item.source, options.source));
     if (options.tagName) {
@@ -133,6 +139,7 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
         type: r.type,
         source: r.source,
         status: r.status,
+        starred: r.starred,
         url: r.url,
         title: r.title,
         author: r.author,

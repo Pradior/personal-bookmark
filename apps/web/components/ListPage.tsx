@@ -23,6 +23,8 @@ type Props = {
   basePath?: string;
   /** 视图选项（排序 / 类别 / 布局） */
   view?: ViewOptions;
+  /** 顶栏右侧额外操作（如集合的重命名/删除按钮） */
+  headerExtra?: ReactNode;
 };
 
 /**
@@ -36,7 +38,7 @@ type Props = {
  *
  * 是客户端组件的唯一原因：右栏预览需要「当前选中哪一条」这个状态。
  */
-export default function ListPage({ title, dbReady, children, basePath, view }: Props) {
+export default function ListPage({ title, dbReady, children, basePath, view, headerExtra }: Props) {
   const path = basePath ?? '/';
 
   return (
@@ -44,6 +46,8 @@ export default function ListPage({ title, dbReady, children, basePath, view }: P
       <main className="list-pane" data-layout={view?.layout ?? 'grid'}>
         <div className="topbar">
           <h1 className="topbar-title">{title}</h1>
+
+          {headerExtra ? <div className="topbar-extra">{headerExtra}</div> : null}
 
           {view ? (
             <div className="topbar-tools">

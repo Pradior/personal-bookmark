@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import ItemActions from '@/components/ItemActions';
+import ItemReadButton from '@/components/ItemReadButton';
+import ItemStarButton from '@/components/ItemStarButton';
 import ReaderBackButton from '@/components/ReaderBackButton';
 import ReaderFullscreen from '@/components/ReaderFullscreen';
 import { IconArrowDown, IconArrowUp, IconGlobe } from '@/components/icons';
@@ -104,6 +106,9 @@ export default async function ReaderPage({ params }: Props) {
           ) : null}
         </div>
 
+        <ItemStarButton itemId={row.id} starred={row.starred} />
+        <ItemReadButton itemId={row.id} status={row.status} />
+
         {/* 速记没有来源链接，就不显示「原文」 */}
         {row.url ? (
           <a
@@ -123,6 +128,7 @@ export default async function ReaderPage({ params }: Props) {
           item={{
             id: row.id,
             status: row.status,
+            starred: row.starred,
             hasUrl: Boolean(row.url),
             collectionId: row.collectionId,
           }}
@@ -173,6 +179,7 @@ export default async function ReaderPage({ params }: Props) {
         <VideoPlayer
           assetId={video.assetId}
           posterAssetId={row.coverAssetId}
+          itemId={row.id}
         />
       ) : null}
 
@@ -188,6 +195,7 @@ export default async function ReaderPage({ params }: Props) {
             sourceUrl={row.url}
             highlights={highlights}
             initialProgress={row.readProgress}
+            hasVideo={Boolean(video)}
           />
           <HighlightList initial={highlights} />
         </>

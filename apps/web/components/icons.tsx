@@ -412,3 +412,33 @@ export function IconPlus(props: Props) {
     </svg>
   );
 }
+
+/** 收藏（星标） */
+export function IconStar({ filled = false, ...props }: Props & { filled?: boolean }) {
+  return (
+    <svg {...base(props)} fill={filled ? 'currentColor' : 'none'}>
+      <path d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9L12 3.2Z" />
+    </svg>
+  );
+}
+
+/** 已读 / 完成 */
+export function IconCheck(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8.5 12.2 2.4 2.4 4.8-5.2" />
+    </svg>
+  );
+}
+
+/** 在独立页面打开 */
+export function IconExternalLink(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M14 4h6v6" />
+      <path d="M10 14 20 4" />
+      <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+    </svg>
+  );
+}

@@ -4,7 +4,8 @@ import { ItemSource, ItemStatus, ItemType, CursorQuery } from './common';
 /* ── 列表查询（SPEC §5.6） ─────────────────────────── */
 
 export const ItemListQuery = CursorQuery.extend({
-  status: z.union([ItemStatus, z.literal('all')]).default('all'),
+  status: z.union([ItemStatus, z.literal('all'), z.literal('todo')]).default('all'),
+  starred: z.coerce.boolean().optional(),
   collection: z.string().uuid().optional(),
   tag: z.union([z.string(), z.array(z.string())]).optional(),
   source: ItemSource.optional(),
@@ -27,6 +28,8 @@ export const ItemSummary = z.object({
   type: ItemType,
   source: ItemSource,
   status: ItemStatus,
+  /** 是否收藏（星标） */
+  starred: z.boolean().default(false),
   /** 速记没有来源链接，为 null */
   url: z.string().nullable(),
   title: z.string().nullable(),
@@ -64,6 +67,7 @@ export type ItemDetail = z.infer<typeof ItemDetail>;
 
 export const SidebarCounts = z.object({
   inbox: z.number().int(),
+  starred: z.number().int(),
   reading: z.number().int(),
   all: z.number().int(),
   archived: z.number().int(),

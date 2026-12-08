@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 /**
  * 视频播放器
@@ -16,10 +17,28 @@ type Props = {
   posterAssetId?: string | null;
   /** 画质/来源说明，显示在下方 */
   note?: string | null;
+  /** 所属条目 id：播完自动记为已读（离开未读与待读） */
+  itemId?: string;
+  /** 播完时触发 */
+  onCompleted?: () => void;
 };
 
-export default function VideoPlayer({ assetId, posterAssetId, note }: Props) {
+export default function VideoPlayer({ assetId, posterAssetId, note, itemId, onCompleted }: Props) {
+  const router = useRouter();
   const [failed, setFailed] = useState(false);
+
+  async function markWatched() {
+    if (itemId) {
+      await fetch(`/api/v1/items/${itemId}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ readProgress: 1 }),
+        keepalive: true,
+      }).catch(() => undefined);
+      router.refresh();
+    }
+    onCompleted?.();
+  }
 
   return (
     <div className="video-box">
@@ -37,6 +56,7 @@ export default function VideoPlayer({ assetId, posterAssetId, note }: Props) {
           playsInline
           poster={posterAssetId ? `/api/v1/assets/${posterAssetId}/thumb` : undefined}
           onError={() => setFailed(true)}
+          onEnded={() => void markWatched()}
         >
           <source src={`/api/v1/assets/${assetId}`} type="video/mp4" />
           <source src={`/api/v1/assets/${assetId}`} />

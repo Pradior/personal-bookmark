@@ -16,7 +16,6 @@ import {
   IconListOrdered,
   IconMindmap,
   IconPin,
-  IconPlus,
   IconQuote,
   IconShare,
   IconSparkle,
@@ -62,6 +61,8 @@ type Props = {
   richEditor?: boolean;
   /** 移动端默认停在目录页；显式带 ?note= 时才直接进编辑页 */
   initialMobileEditor?: boolean;
+  /** 从统一「+」入口进入时默认展开的面板（例如 templates） */
+  initialPanel?: 'templates' | null;
 };
 
 const SAVE_DELAY = 800;
@@ -73,6 +74,7 @@ export default function NotesWorkspace({
   filter,
   richEditor,
   initialMobileEditor,
+  initialPanel = null,
 }: Props) {
   const router = useRouter();
   const [mobileView, setMobileView] = useState<'list' | 'editor'>(
@@ -99,7 +101,11 @@ export default function NotesWorkspace({
   /** 右侧面板：历史 / 目录 / 分享 / 模板，同一时间只开一个 */
   const [panel, setPanel] = useState<
     'history' | 'toc' | 'share' | 'templates' | 'ai' | null
-  >(null);
+  >(initialPanel);
+
+  useEffect(() => {
+    if (initialPanel) setPanel(initialPanel);
+  }, [initialPanel]);
   const [revisions, setRevisions] = useState<
     { id: string; title: string; contentMd: string; wordCount: number; createdAt: string }[]
   >([]);
@@ -512,171 +518,6 @@ export default function NotesWorkspace({
 
   /* ── 渲染 ───────────────────────────────────────── */
 
-  /* ── 新建菜单（对齐 EdgeEver 的「更多类型」） ─────── */
-  const [moreOpen, setMoreOpen] = useState(false);
-  /** 菜单用 fixed 定位：父级是 overflow:auto 的滚动容器，absolute 会被裁切 */
-  const [morePos, setMorePos] = useState<{ top: number; right: number } | null>(null);
-  const moreRef = useRef<HTMLDivElement | null>(null);
-  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
-
-  // 点外面或按 Esc 关掉下拉
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMoreOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [moreOpen]);
-
-  // 滚动或缩放时位置就失效了，直接关掉比错位好
-  useEffect(() => {
-    if (!moreOpen) return;
-    const close = () => setMoreOpen(false);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [moreOpen]);
-
-  /** 打开菜单前先量按钮位置；滚动/缩放时关掉（否则位置会错） */
-  function toggleMore() {
-    if (moreOpen) {
-      setMoreOpen(false);
-      return;
-    }
-    const rect = moreBtnRef.current?.getBoundingClientRect();
-    if (rect) {
-      setMorePos({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
-    }
-    setMoreOpen(true);
-  }
-
-  /** 新建一张多维表格并跳过去 */
-  async function createTableAndGo() {
-    const res = await fetch('/api/v1/tables', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: '未命名表格' }),
-    });
-    if (!res.ok) return;
-    const table = (await res.json()) as { id: string };
-    setMoreOpen(false);
-    router.push(`/tables/${table.id}`);
-  }
-
-
-  /** 新建一块画布并跳过去（流程图/架构图/信息图/海报/白板） */
-  async function createCanvasAndGo(kind: 'whiteboard' | 'flow' | 'arch' | 'chart' | 'poster') {
-    const res = await fetch('/api/v1/canvases', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind }),
-    });
-    if (!res.ok) return;
-    const created = (await res.json()) as { id: string };
-    setMoreOpen(false);
-    router.push(`/canvas/${created.id}`);
-  }
-
-  /** 菜单项：只放真能用的，未实现的明确标「待做」 */
-  const noteTypes: {
-    id: string;
-    label: string;
-    icon: string;
-    hint: string;
-    enabled: boolean;
-    run?: () => void;
-  }[] = [
-    {
-      id: 'note',
-      label: '普通笔记',
-      icon: '📄',
-      hint: '空白笔记',
-      enabled: true,
-      run: () => void createNote(filter.notebookId ?? null),
-    },
-    {
-      id: 'mindmap',
-      label: '思维导图',
-      icon: '🧠',
-      hint: selected ? '用当前笔记的标题生成（只读）' : '先选一条笔记',
-      enabled: Boolean(selected),
-      run: () => {
-        setMindmapOpen(true);
-        setMoreOpen(false);
-      },
-    },
-    {
-      id: 'table',
-      label: '多维表格',
-      icon: '📊',
-      hint: '新建一张表：书单、待购、任务都行',
-      enabled: true,
-      run: () => void createTableAndGo(),
-    },
-    {
-      id: 'template',
-      label: '从模板新建笔记',
-      icon: '📋',
-      hint: '会议纪要 / 读书 / 周报 / 复盘…',
-      enabled: true,
-      run: () => {
-        setPanel('templates');
-        setMoreOpen(false);
-      },
-    },
-    {
-      id: 'flow',
-      label: '流程图',
-      icon: '🔀',
-      hint: '三个框 + 箭头起步',
-      enabled: true,
-      run: () => void createCanvasAndGo('flow'),
-    },
-    {
-      id: 'arch',
-      label: '架构图',
-      icon: '🧩',
-      hint: '分层：接入 / 服务 / 存储',
-      enabled: true,
-      run: () => void createCanvasAndGo('arch'),
-    },
-    {
-      id: 'chart',
-      label: '信息图',
-      icon: '🥧',
-      hint: '标题 + 三个数据块',
-      enabled: true,
-      run: () => void createCanvasAndGo('chart'),
-    },
-    {
-      id: 'poster',
-      label: '海报',
-      icon: '🖼',
-      hint: '竖版画框，可导出图片',
-      enabled: true,
-      run: () => void createCanvasAndGo('poster'),
-    },
-    {
-      id: 'whiteboard',
-      label: '白板',
-      icon: '🎨',
-      hint: '自由画，支持手绘与图形',
-      enabled: true,
-      run: () => void createCanvasAndGo('whiteboard'),
-    },
-  ];
-
   const renderedPreview = useMemo(() => mdToHtml(content), [content]);
 
   return (
@@ -687,65 +528,19 @@ export default function NotesWorkspace({
     >
       {/* ① 目录树 */}
 
-      {/* ② 笔记列表（手机端默认全屏显示笔记目录） */}
+      {/* ② 笔记列表（手机端默认全屏显示笔记目录；新建入口已合二为一到侧栏「+」） */}
       <section className="notes-list" aria-label="笔记列表">
-        <h1 className="notes-page-title">
-          {filter.notebookId
-            ? (notebooks.find((nb) => nb.id === filter.notebookId)?.name ?? '笔记本')
-            : filter.scope === 'pinned'
-              ? '置顶'
-              : filter.scope === 'archived'
-                ? '归档'
-                : '全部笔记'}
-        </h1>
-
-        <div className="notes-create-bar" ref={moreRef}>
-          <button
-            type="button"
-            className="tree-new"
-            onClick={() => void createNote(filter.notebookId ?? null)}
-            title="新建一条笔记"
-          >
-            <span className="tree-new-plus" aria-hidden>
-              <IconPlus width={14} height={14} strokeWidth={2.4} />
-            </span>
-            新建笔记
-          </button>
-          <button
-            ref={moreBtnRef}
-            type="button"
-            className={`tree-more${moreOpen ? ' is-open' : ''}`}
-            onClick={toggleMore}
-            aria-expanded={moreOpen}
-          >
-            更多类型
-            <span className="tree-more-caret">{moreOpen ? '▴' : '▾'}</span>
-          </button>
-
-          {moreOpen ? (
-            <ul
-              className="tree-menu"
-              role="menu"
-              style={morePos ? { top: morePos.top, right: morePos.right } : undefined}
-            >
-              {noteTypes.map((type) => (
-                <li key={type.id}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={`tree-menu-item${type.enabled ? '' : ' is-disabled'}`}
-                    disabled={!type.enabled}
-                    onClick={() => type.run?.()}
-                    title={type.hint}
-                  >
-                    <span className="tree-menu-icon">{type.icon}</span>
-                    <span className="tree-menu-label">{type.label}</span>
-                    {type.enabled ? null : <span className="tree-menu-tag">待做</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+        <div className="notes-list-topbar">
+          <h1 className="notes-page-title">
+            {filter.notebookId
+              ? (notebooks.find((nb) => nb.id === filter.notebookId)?.name ?? '笔记本')
+              : filter.scope === 'pinned'
+                ? '置顶'
+                : filter.scope === 'archived'
+                  ? '归档'
+                  : '全部笔记'}
+          </h1>
+          <span className="notes-count">共 {notes.length} 篇</span>
         </div>
 
         <div className="notes-list-head">
@@ -760,16 +555,24 @@ export default function NotesWorkspace({
               className="input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索标题与正文"
+              placeholder="搜索笔记标题与正文"
               aria-label="搜索笔记"
             />
           </form>
-
         </div>
 
         <div className="notes-list-body">
           {notes.length === 0 ? (
-            <p className="notes-empty">这里还没有笔记</p>
+            <div className="notes-empty">
+              <p style={{ margin: '0 0 10px' }}>这里还没有笔记</p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => void createNote(filter.notebookId ?? null)}
+              >
+                新建第一篇笔记
+              </button>
+            </div>
           ) : (
             notes.map((n) => (
               <button
@@ -807,7 +610,7 @@ export default function NotesWorkspace({
       <section className="notes-editor" aria-label="编辑器">
         {!selected ? (
           <div className="notes-editor-empty">
-            <p>选一条笔记开始写，或者点左上「新建笔记」。</p>
+            <p>选一条笔记开始写，或者点侧栏「+」新建笔记。</p>
             <p className="subtle">支持 Markdown：# 标题、**粗体**、- 列表、&gt; 引用、``` 代码块</p>
             <p className="subtle" style={{ marginTop: 10, fontSize: 12, lineHeight: 1.8 }}>
               打开一条笔记后：标题右边有 🗺 导图、☰ 目录、🕘 历史、📌 置顶、🗄 归档；

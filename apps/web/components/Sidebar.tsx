@@ -12,10 +12,10 @@ import {
   IconCanvas,
   IconGrid,
   IconInbox,
-  IconLayers,
   IconPen,
   IconSearch,
   IconSettings,
+  IconStar,
   IconTag,
   IconTrash,
 } from './icons';
@@ -27,7 +27,14 @@ type Props = {
 
 
 export default function Sidebar({ appName, data }: Props) {
-  const counts = data?.counts ?? { inbox: 0, reading: 0, all: 0, archived: 0, trashed: 0 };
+  const counts = data?.counts ?? {
+    inbox: 0,
+    starred: 0,
+    reading: 0,
+    all: 0,
+    archived: 0,
+    trashed: 0,
+  };
   const all = data?.collections ?? [];
 
   return (
@@ -64,9 +71,9 @@ export default function Sidebar({ appName, data }: Props) {
             <Count n={counts.inbox} />
           </NavItem>
           <NavItem href="/all">
-            <IconLayers className="glyph" />
+            <IconStar className="glyph" />
             <span className="label">已收藏</span>
-            <Count n={counts.all} />
+            <Count n={counts.starred} />
           </NavItem>
           <NavItem href="/reading">
             <IconBookOpen className="glyph" />

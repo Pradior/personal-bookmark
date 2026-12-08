@@ -164,8 +164,14 @@ export default function ItemList({
             </>
           ) : (
             <>
+              <button className="btn" type="button" onClick={() => void run('star')} disabled={busy}>
+                收藏
+              </button>
+              <button className="btn" type="button" onClick={() => void run('unstar')} disabled={busy}>
+                取消收藏
+              </button>
               <button className="btn" type="button" onClick={() => void run('archived')} disabled={busy}>
-                归档
+                已读
               </button>
               <button className="btn" type="button" onClick={() => void run('reading')} disabled={busy}>
                 待读

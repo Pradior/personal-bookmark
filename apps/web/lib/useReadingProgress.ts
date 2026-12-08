@@ -32,6 +32,10 @@ export type ReadingProgressOptions = {
   ready: boolean;
   /** 滚动容器；返回 null 表示滚的是 window */
   getScroller: () => HTMLElement | null;
+  /** 内容不足一屏时，停留几秒自动计为已读（视频条目应传 false，等播完再记） */
+  autoFinishShort?: boolean;
+  /** 服务端因阅读进度自动切换了条目状态（如 inbox → reading → archived）时回调 */
+  onStatusChange?: (nextStatus: 'inbox' | 'reading' | 'archived' | 'trashed') => void;
 };
 
 export type ReadingProgressState = {
@@ -51,10 +55,15 @@ export function useReadingProgress({
   initialProgress,
   ready,
   getScroller,
+  autoFinishShort = true,
+  onStatusChange,
 }: ReadingProgressOptions): ReadingProgressState {
   const [progress, setProgress] = useState(clamp01(initialProgress));
 
   const lastSaved = useRef(clamp01(initialProgress));
+  const lastStatus = useRef<string | null>(null);
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
   const restored = useRef(false);
   const restoring = useRef(false);
   const pending = useRef<number | null>(null);
@@ -72,6 +81,7 @@ export function useReadingProgress({
   /** 真正发请求 */
   const save = useCallback(
     (value: number) => {
+      if (!itemId) return;
       lastSaved.current = value;
       void fetch(`/api/v1/items/${itemId}`, {
         method: 'PATCH',
@@ -79,9 +89,17 @@ export function useReadingProgress({
         body: JSON.stringify({ readProgress: Number(value.toFixed(4)) }),
         // keepalive：页面正在卸载时也能把请求发出去
         keepalive: true,
-      }).catch(() => {
-        // 失败不重试、不提示：下次滚动会再发。进度丢一点无所谓
-      });
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body: { status?: 'inbox' | 'reading' | 'archived' | 'trashed' } | null) => {
+          if (body?.status && body.status !== lastStatus.current) {
+            lastStatus.current = body.status;
+            onStatusChangeRef.current?.(body.status);
+          }
+        })
+        .catch(() => {
+          // 失败不重试、不提示：下次滚动会再发。进度丢一点无所谓
+        });
     },
     [itemId],
   );
@@ -100,10 +118,25 @@ export function useReadingProgress({
   useEffect(() => {
     setProgress(clamp01(initialProgress));
     lastSaved.current = clamp01(initialProgress);
+    lastStatus.current = null;
     restored.current = false;
     restoring.current = false;
     pending.current = null;
   }, [itemId, initialProgress]);
+
+  // 短文（内容不足一屏、不会触发 scroll 事件）：停留 2.5 秒后记为已读完
+  useEffect(() => {
+    if (!ready || !itemId || !autoFinishShort || lastSaved.current >= 0.9) return;
+    const check = setTimeout(() => {
+      if (restoring.current) return;
+      const value = measure();
+      if (value >= 0.95 && lastSaved.current < 0.9) {
+        setProgress(1);
+        save(1);
+      }
+    }, 2500);
+    return () => clearTimeout(check);
+  }, [autoFinishShort, itemId, measure, ready, save]);
 
   // 恢复上次位置：正文准备就绪后重试，直到 position 真的生效
   useEffect(() => {

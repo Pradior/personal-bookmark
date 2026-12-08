@@ -8,10 +8,10 @@ import ThemeSwitch from './ThemeSwitch';
 import {
   IconBookOpen,
   IconInbox,
-  IconLayers,
   IconPen,
   IconSearch,
   IconSettings,
+  IconStar,
 } from './icons';
 
 /**
@@ -33,7 +33,7 @@ const TABS = [
   {
     href: '/all',
     label: '收藏',
-    icon: IconLayers,
+    icon: IconStar,
     match: (p: string) =>
       p === '/all' ||
       p === '/archived' ||
