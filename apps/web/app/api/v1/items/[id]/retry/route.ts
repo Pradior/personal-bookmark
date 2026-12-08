@@ -37,6 +37,11 @@ export async function POST(
     const updated = await db
       .update(item)
       .set({
+        // 重新抓取后归位到「未读」，清零阅读进度，避免留在已读/回收站
+        status: 'inbox',
+        readAt: null,
+        readProgress: 0,
+        trashedAt: null,
         fetchState: 'queued',
         fetchError: null,
         // 清掉上一次可能抽到的垃圾内容

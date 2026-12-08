@@ -68,19 +68,20 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
       archived: 0,
       trashed: 0,
     };
-    let inProgress = 0;
+    let unread = 0;
     for (const row of statusRows) {
       const n = Number(row.n);
-      if (row.status === 'reading') {
-        inProgress = n;
+      if (row.status === 'inbox' || row.status === 'reading') {
+        unread += n;
       } else {
         counts[row.status] = n;
       }
-      // 「全部条目」不把回收站算进去，否则数字会虚高
+      // 「全部」不把回收站算进去
       if (row.status !== 'trashed') counts.all += n;
     }
-    // 「待读」= 新收录未读 + 正在读但还没读完的条目；读完归档后自动离开待读
-    counts.reading = counts.inbox + inProgress;
+    // 「未读」= 新抓取 + 尚未读完的条目
+    counts.inbox = unread;
+    counts.reading = unread;
 
     const [starredRow] = await db
       .select({ n: sql<number>`count(*)::int` })

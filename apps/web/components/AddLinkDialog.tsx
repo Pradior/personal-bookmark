@@ -3,7 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { IconCanvas, IconGrid, IconLink, IconPen, IconPlus, IconTemplate } from './icons';
+import {
+  IconArch,
+  IconCanvas,
+  IconChart,
+  IconFlow,
+  IconGrid,
+  IconLink,
+  IconPen,
+  IconPlus,
+  IconPoster,
+  IconTemplate,
+} from './icons';
 
 /**
  * 新增链接（弹窗）
@@ -48,12 +59,14 @@ type Props = {
 const CANVAS_TYPES: {
   kind: 'whiteboard' | 'flow' | 'arch' | 'chart' | 'poster';
   label: string;
+  hint: string;
+  Icon: typeof IconCanvas;
 }[] = [
-  { kind: 'whiteboard', label: '白板' },
-  { kind: 'flow', label: '流程图' },
-  { kind: 'arch', label: '架构图' },
-  { kind: 'chart', label: '信息图' },
-  { kind: 'poster', label: '海报' },
+  { kind: 'whiteboard', label: '白板', hint: '自由画布，手绘与图形', Icon: IconCanvas },
+  { kind: 'flow', label: '流程图', hint: '步骤节点与箭头起步', Icon: IconFlow },
+  { kind: 'arch', label: '架构图', hint: '分层系统与模块关系', Icon: IconArch },
+  { kind: 'chart', label: '信息图', hint: '标题与核心数据块', Icon: IconChart },
+  { kind: 'poster', label: '海报', hint: '竖版画框，可导出图片', Icon: IconPoster },
 ];
 
 export default function AddLinkDialog({ variant = 'button', shortcut = true }: Props) {
@@ -92,10 +105,12 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
     }
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) {
-      const menuWidth = 264;
+      const menuWidth = 268;
       const vw = window.innerWidth || 1200;
+      const vh = window.innerHeight || 800;
       const left = Math.max(12, Math.min(rect.left, vw - menuWidth - 12));
-      setMenuPos({ top: rect.bottom + 8, left });
+      const top = Math.max(12, Math.min(rect.bottom + 8, Math.max(12, vh - 520)));
+      setMenuPos({ top, left });
     }
     setMenuOpen(true);
   }, [menuOpen]);
@@ -441,24 +456,32 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
                 </span>
               </button>
 
-              <div className="quick-create-canvas-head">
-                <IconCanvas width={14} height={14} />
-                <span>新建画布</span>
-              </div>
-              <div className="quick-create-grid">
-                {CANVAS_TYPES.map((c) => (
+              <div className="quick-create-sep" role="separator" />
+              <div className="quick-create-section">新建画布</div>
+
+              {CANVAS_TYPES.map((c) => {
+                const CanvasIcon = c.Icon;
+                return (
                   <button
                     key={c.kind}
                     type="button"
                     role="menuitem"
-                    className="quick-create-chip"
+                    className="quick-create-item"
                     onClick={() => void createCanvasAndGo(c.kind)}
                     disabled={creating !== null}
                   >
-                    {creating === c.kind ? '创建中…' : c.label}
+                    <span className="quick-create-icon">
+                      <CanvasIcon width={16} height={16} />
+                    </span>
+                    <span className="quick-create-text">
+                      <span className="quick-create-label">
+                        {creating === c.kind ? '正在创建画布…' : c.label}
+                      </span>
+                      <span className="quick-create-hint">{c.hint}</span>
+                    </span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>,
             document.body,
           )

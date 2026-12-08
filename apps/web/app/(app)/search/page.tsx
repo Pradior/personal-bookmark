@@ -1,11 +1,16 @@
+import Link from 'next/link';
 import AutoRefresh from '@/components/AutoRefresh';
 import EmptyState from '@/components/EmptyState';
 import InboxKeyboard from '@/components/InboxKeyboard';
 import ItemList from '@/components/ItemList';
 import ListPage from '@/components/ListPage';
 import LoadMore from '@/components/LoadMore';
-import { IconSearch } from '@/components/icons';
+import { IconPen, IconSearch } from '@/components/icons';
 import { hasProcessing, listItemsPage } from '@/lib/items';
+import { listNotes } from '@/lib/notebooks';
+import { highlightTerms } from '@/lib/searchHighlight';
+import { listCollections } from '@/lib/taxonomy';
+import { relativeTime } from '@/lib/time';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,13 +20,16 @@ export default async function SearchPage({ searchParams }: Props) {
   const { q } = await searchParams;
   const keyword = (q ?? '').trim().slice(0, 200);
 
-  // 第一页 50 条；剩下的靠"加载更多"用游标续拉。
-  // 之前是硬取 100 条然后没了 —— 超过 100 条的结果直接看不到。
-  const page = keyword
-    ? await listItemsPage({ status: 'all', search: keyword, limit: 50 })
-    : { items: [], nextCursor: null };
+  const [page, matchedNotes, collections] = keyword
+    ? await Promise.all([
+        listItemsPage({ status: 'all', search: keyword, limit: 50 }),
+        listNotes({ scope: 'all', search: keyword, limit: 30 }).catch(() => []),
+        listCollections().catch(() => []),
+      ])
+    : [{ items: [], nextCursor: null }, [], []];
 
   const list = page?.items ?? [];
+  const hasAny = list.length > 0 || matchedNotes.length > 0;
 
   return (
     <ListPage title={keyword ? `搜索 · ${keyword}` : '搜索'} dbReady={page !== null}>
@@ -34,8 +42,8 @@ export default async function SearchPage({ searchParams }: Props) {
           type="search"
           name="q"
           defaultValue={keyword}
-          placeholder="搜索标题、正文或摘要…"
-          aria-label="搜索"
+          placeholder="搜索网络摘取与笔记的标题、正文或摘要…"
+          aria-label="搜索摘取与笔记"
           className="page-search-input"
           autoComplete="off"
         />
@@ -44,33 +52,68 @@ export default async function SearchPage({ searchParams }: Props) {
         </button>
       </form>
 
-      <div className="banner" style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 12.5, lineHeight: 1.6 }}>
-          搜索范围：标题、正文、摘要。中文按子串匹配（不依赖分词），所以「面包超人」也能命中
-          「面包超人的新单元」。不含回收站。命中的词在标题和摘要里会高亮。
-        </div>
-      </div>
-
       {!keyword ? (
         <EmptyState
           mark={<IconSearch width={24} height={24} />}
-          title="输入关键词开始搜索"
-          desc="在上方搜索框里输入关键词，点击搜索即可。"
+          title="统一搜索摘取与笔记"
+          desc="输入关键词，同时检索网络摘取（标题、正文、摘要）和笔记本里的全部笔记，不含回收站。"
         />
-      ) : list.length > 0 ? (
+      ) : hasAny ? (
         <>
-          <ItemList items={list} mode="browse" query={keyword} />
-          <LoadMore
-            initialCursor={page?.nextCursor ?? null}
-            filters={{ status: 'all', q: keyword }}
-            query={keyword}
-          />
+          {matchedNotes.length > 0 ? (
+            <section className="search-section" aria-label="匹配的笔记">
+              <div className="search-section-title">
+                <IconPen width={14} height={14} />
+                <span>笔记（{matchedNotes.length}）</span>
+              </div>
+              <div className="search-notes-list">
+                {matchedNotes.map((n) => (
+                  <Link
+                    key={n.id}
+                    href={`/notes?note=${n.id}`}
+                    className="search-note-card"
+                  >
+                    <div className="search-note-title">
+                      {n.pinned ? <span className="notes-pin">📌</span> : null}
+                      {highlightTerms(n.title.trim() || '（无标题笔记）', keyword)}
+                    </div>
+                    {n.excerpt ? (
+                      <div className="search-note-excerpt">
+                        {highlightTerms(n.excerpt, keyword)}
+                      </div>
+                    ) : null}
+                    <div className="search-note-meta">
+                      <span>笔记</span>
+                      <span>{relativeTime(n.updatedAt)}</span>
+                      {n.wordCount > 0 ? <span>{n.wordCount} 字</span> : null}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {list.length > 0 ? (
+            <section className="search-section" aria-label="匹配的网络摘取">
+              {matchedNotes.length > 0 ? (
+                <div className="search-section-title">
+                  <span>网络摘取（{list.length}）</span>
+                </div>
+              ) : null}
+              <ItemList items={list} mode="browse" collections={collections} query={keyword} />
+              <LoadMore
+                initialCursor={page?.nextCursor ?? null}
+                filters={{ status: 'all', q: keyword }}
+                query={keyword}
+              />
+            </section>
+          ) : null}
         </>
       ) : (
         <EmptyState
           mark={<IconSearch width={24} height={24} />}
           title={`没有找到「${keyword}」`}
-          desc="换个说法试试，或者确认这条内容是否还在收件箱里。"
+          desc="换个关键词试试，或检查条目是否在回收站中。"
         />
       )}
     </ListPage>

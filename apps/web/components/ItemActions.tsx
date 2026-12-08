@@ -131,13 +131,8 @@ export default function ItemActions({
         setError(payload?.error?.message ?? `重新抓取失败（HTTP ${res.status}）`);
         return;
       }
-      const updated = (await res.json().catch(() => null)) as {
-        status?: 'inbox' | 'reading' | 'archived' | 'trashed';
-        starred?: boolean;
-        collectionId?: string | null;
-      } | null;
       setOpen(false);
-      if (updated) onPatched?.(updated);
+      onPatched?.({ status: 'inbox' });
       router.refresh();
     } catch {
       setError('网络请求失败');
@@ -220,7 +215,7 @@ export default function ItemActions({
                 onClick={() => void patch({ status: 'inbox' })}
                 disabled={busy}
               >
-                恢复到收件箱
+                恢复到未读
               </button>
               <div className="actions-sep" role="separator" />
               <button
@@ -247,54 +242,23 @@ export default function ItemActions({
               <div className="actions-sep" role="separator" />
 
               {item.status === 'archived' ? (
-                <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void patch({ status: 'inbox' })}
-                    disabled={busy}
-                  >
-                    标为未读
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void patch({ status: 'reading' })}
-                    disabled={busy}
-                  >
-                    加入待读
-                  </button>
-                </>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void patch({ status: 'inbox' })}
+                  disabled={busy}
+                >
+                  标为未读
+                </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void patch({ status: 'archived' })}
-                    disabled={busy}
-                  >
-                    标为已读（归档）
-                  </button>
-                  {item.status === 'reading' ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void patch({ status: 'inbox' })}
-                      disabled={busy}
-                    >
-                      标为未读
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => void patch({ status: 'reading' })}
-                      disabled={busy}
-                    >
-                      标为待读
-                    </button>
-                  )}
-                </>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void patch({ status: 'archived' })}
+                  disabled={busy}
+                >
+                  标为已读
+                </button>
               )}
 
               {item.hasUrl ? (

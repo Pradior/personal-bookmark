@@ -7,11 +7,10 @@ import NotebookNav from './NotebookNav';
 import NavItem from './NavItem';
 import ThemeSwitch from './ThemeSwitch';
 import {
-  IconArchive,
-  IconBookOpen,
   IconCanvas,
   IconGrid,
   IconInbox,
+  IconLayers,
   IconPen,
   IconSearch,
   IconSettings,
@@ -55,35 +54,31 @@ export default function Sidebar({ appName, data }: Props) {
             type="search"
             name="q"
             placeholder="快速查找"
-            aria-label="快速查找"
+            aria-label="搜索摘取与笔记"
+            title="统一搜索网络摘取与笔记"
           />
         </form>
         <AddLinkDialog variant="icon" />
       </div>
 
       <div className="sidebar-scroll">
-        {/* ── 大类一：网络摘取 ── */}
+        {/* ── 大类一：网络摘取（全部 / 收藏 / 未读 / 回收站） ── */}
         <div className="nav-group">
           <div className="nav-group-title">网络摘取</div>
+          <NavItem href="/all">
+            <IconLayers className="glyph" />
+            <span className="label">全部</span>
+            <Count n={counts.all} />
+          </NavItem>
+          <NavItem href="/starred">
+            <IconStar className="glyph" />
+            <span className="label">收藏</span>
+            <Count n={counts.starred} />
+          </NavItem>
           <NavItem href="/inbox">
             <IconInbox className="glyph" />
             <span className="label">未读</span>
             <Count n={counts.inbox} />
-          </NavItem>
-          <NavItem href="/all">
-            <IconStar className="glyph" />
-            <span className="label">已收藏</span>
-            <Count n={counts.starred} />
-          </NavItem>
-          <NavItem href="/reading">
-            <IconBookOpen className="glyph" />
-            <span className="label">待读</span>
-            <Count n={counts.reading} />
-          </NavItem>
-          <NavItem href="/archived">
-            <IconArchive className="glyph" />
-            <span className="label">归档</span>
-            <Count n={counts.archived} />
           </NavItem>
           <NavItem href="/trash">
             <IconTrash className="glyph" />
@@ -92,8 +87,6 @@ export default function Sidebar({ appName, data }: Props) {
           </NavItem>
 
           <CollectionNav collections={all} />
-
-
         </div>
 
         {/* ── 大类二：笔记本（对齐 EdgeEver 的树） ── */}

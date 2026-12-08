@@ -442,3 +442,52 @@ export function IconExternalLink(props: Props) {
     </svg>
   );
 }
+
+/** 流程图：分支节点与连线 */
+export function IconFlow(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="4" width="6" height="5" rx="1.5" />
+      <rect x="15" y="4" width="6" height="5" rx="1.5" />
+      <rect x="9" y="15" width="6" height="5" rx="1.5" />
+      <path d="M6 9v3h12V9" />
+      <path d="M12 12v3" />
+    </svg>
+  );
+}
+
+/** 架构图：三层系统模块 */
+export function IconArch(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="3.5" width="16" height="4" rx="1.2" />
+      <rect x="4" y="10" width="7" height="4" rx="1.2" />
+      <rect x="13" y="10" width="7" height="4" rx="1.2" />
+      <rect x="4" y="16.5" width="16" height="4" rx="1.2" />
+    </svg>
+  );
+}
+
+/** 信息图：柱状数据图 */
+export function IconChart(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 19.5h16" />
+      <rect x="5.5" y="11" width="3" height="8.5" rx="1" />
+      <rect x="10.5" y="6.5" width="3" height="13" rx="1" />
+      <rect x="15.5" y="9" width="3" height="10.5" rx="1" />
+    </svg>
+  );
+}
+
+/** 海报：竖版画框 */
+export function IconPoster(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M8.5 8h7" />
+      <path d="M8.5 11.5h4.5" />
+      <rect x="8.5" y="14.5" width="7" height="3.5" rx="0.8" />
+    </svg>
+  );
+}

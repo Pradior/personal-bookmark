@@ -32,9 +32,7 @@ export type ReadingProgressOptions = {
   ready: boolean;
   /** 滚动容器；返回 null 表示滚的是 window */
   getScroller: () => HTMLElement | null;
-  /** 内容不足一屏时，停留几秒自动计为已读（视频条目应传 false，等播完再记） */
-  autoFinishShort?: boolean;
-  /** 服务端因阅读进度自动切换了条目状态（如 inbox → reading → archived）时回调 */
+  /** 服务端因阅读进度自动切换了条目状态（如未读 → 已读）时回调 */
   onStatusChange?: (nextStatus: 'inbox' | 'reading' | 'archived' | 'trashed') => void;
 };
 
@@ -55,13 +53,14 @@ export function useReadingProgress({
   initialProgress,
   ready,
   getScroller,
-  autoFinishShort = true,
   onStatusChange,
 }: ReadingProgressOptions): ReadingProgressState {
   const [progress, setProgress] = useState(clamp01(initialProgress));
 
   const lastSaved = useRef(clamp01(initialProgress));
   const lastStatus = useRef<string | null>(null);
+  /** 只有用户真的滚动过才在卸载/切走时 flush，避免点击卡片或点「重新抓取」误把条目标成已读 */
+  const userScrolled = useRef(false);
   const onStatusChangeRef = useRef(onStatusChange);
   onStatusChangeRef.current = onStatusChange;
   const restored = useRef(false);
@@ -109,6 +108,10 @@ export function useReadingProgress({
       clearTimeout(timer.current);
       timer.current = null;
     }
+    if (!userScrolled.current) {
+      pending.current = null;
+      return;
+    }
     const value = pending.current ?? measure();
     pending.current = null;
     if (isWorthSaving(value, lastSaved.current, MIN_DELTA)) save(value);
@@ -119,24 +122,11 @@ export function useReadingProgress({
     setProgress(clamp01(initialProgress));
     lastSaved.current = clamp01(initialProgress);
     lastStatus.current = null;
+    userScrolled.current = false;
     restored.current = false;
     restoring.current = false;
     pending.current = null;
   }, [itemId, initialProgress]);
-
-  // 短文（内容不足一屏、不会触发 scroll 事件）：停留 2.5 秒后记为已读完
-  useEffect(() => {
-    if (!ready || !itemId || !autoFinishShort || lastSaved.current >= 0.9) return;
-    const check = setTimeout(() => {
-      if (restoring.current) return;
-      const value = measure();
-      if (value >= 0.95 && lastSaved.current < 0.9) {
-        setProgress(1);
-        save(1);
-      }
-    }, 2500);
-    return () => clearTimeout(check);
-  }, [autoFinishShort, itemId, measure, ready, save]);
 
   // 恢复上次位置：正文准备就绪后重试，直到 position 真的生效
   useEffect(() => {
@@ -194,6 +184,7 @@ export function useReadingProgress({
 
       // 恢复期间不上报，否则会把 0 写回去
       if (restoring.current || !ready) return;
+      userScrolled.current = true;
       pending.current = value;
 
       if (timer.current) return;

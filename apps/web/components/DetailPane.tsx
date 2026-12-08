@@ -72,9 +72,8 @@ export default function DetailPane() {
   const { progress, flush } = useReadingProgress({
     itemId: selectedId ?? '',
     initialProgress: preview?.readProgress ?? 0,
-    ready: frameReady && Boolean(preview?.contentHtml),
+    ready: frameReady && Boolean(preview?.contentHtml) && preview?.fetchState === 'done',
     getScroller,
-    autoFinishShort: !preview?.videoAssetId,
     onStatusChange: handleAutoStatus,
   });
 

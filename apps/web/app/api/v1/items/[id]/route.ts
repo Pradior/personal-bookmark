@@ -116,29 +116,29 @@ export async function PATCH(
     }
 
     /**
-     * 阅读进度：clamp 到 0~1，并自动驱动「未读 → 待读 → 已读归档」流转：
-     *   - 滚动超过 5%：新收录的未读条目自动进入「待读（reading）」
-     *   - 读到 90% 及以上（或短文/视频看完）：自动标为已读（archived），移出「未读」与「待读」
-     * 已经手动归档或回收站的条目不会被阅读进度倒退改回待读。
+     * 阅读进度：clamp 到 0~1。
+     * 仅当条目已抓取完成（fetchState = 'done'）且确实读到末尾（>= 0.92）时，
+     * 自动标为已读（内部 status='archived'，即移出「未读」、保留在「全部」）。
+     * 抓取中/失败的条目绝不会因为阅读进度被误判为已读。
      */
     if (typeof raw.readProgress === 'number' && Number.isFinite(raw.readProgress)) {
       const progress = Math.min(1, Math.max(0, raw.readProgress));
       patch.readProgress = progress;
 
-      if (!explicitStatus) {
+      if (!explicitStatus && progress >= 0.92) {
         const current = await db
-          .select({ status: item.status })
+          .select({ status: item.status, fetchState: item.fetchState })
           .from(item)
           .where(eq(item.id, id))
           .limit(1);
-        const curStatus = current[0]?.status;
-        if (curStatus === 'inbox' || curStatus === 'reading') {
-          if (progress >= 0.9) {
-            patch.status = 'archived';
-            patch.readAt = new Date();
-          } else if (progress >= 0.05 && curStatus === 'inbox') {
-            patch.status = 'reading';
-          }
+        const cur = current[0];
+        if (
+          cur &&
+          cur.fetchState === 'done' &&
+          (cur.status === 'inbox' || cur.status === 'reading')
+        ) {
+          patch.status = 'archived';
+          patch.readAt = new Date();
         }
       }
     }

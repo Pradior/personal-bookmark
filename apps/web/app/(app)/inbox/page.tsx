@@ -22,7 +22,7 @@ export default async function InboxPage({ searchParams }: Props) {
 
   const [page, collections] = await Promise.all([
     listItemsPage({
-      status: 'inbox',
+      status: 'todo',
       source: view.source === 'all' ? undefined : view.source,
       sort: view.sort,
     }),
@@ -41,7 +41,7 @@ export default async function InboxPage({ searchParams }: Props) {
           <ItemList items={list} mode="inbox" collections={collections} />
           <LoadMore
             initialCursor={page?.nextCursor ?? null}
-            filters={{ status: 'inbox', source: view.source === 'all' ? undefined : view.source, sort: view.sort }}
+            filters={{ status: 'todo', source: view.source === 'all' ? undefined : view.source, sort: view.sort }}
           />
         </>
       ) : (

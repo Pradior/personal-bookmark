@@ -171,10 +171,10 @@ export default function ItemList({
                 取消收藏
               </button>
               <button className="btn" type="button" onClick={() => void run('archived')} disabled={busy}>
-                已读
+                标为已读
               </button>
-              <button className="btn" type="button" onClick={() => void run('reading')} disabled={busy}>
-                待读
+              <button className="btn" type="button" onClick={() => void run('inbox')} disabled={busy}>
+                标为未读
               </button>
               <button
                 className="btn"

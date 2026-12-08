@@ -88,7 +88,6 @@ export default function NotesWorkspace({
   const [tags, setTags] = useState((selected?.tags ?? []).join(' '));
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [preview, setPreview] = useState(false);
-  const [search, setSearch] = useState(filter.q);
 
   /* ── 附件 ───────────────────────────────────────── */
   const [attachments, setAttachments] = useState<
@@ -543,23 +542,18 @@ export default function NotesWorkspace({
           <span className="notes-count">共 {notes.length} 篇</span>
         </div>
 
-        <div className="notes-list-head">
-          <form
-            className="notes-search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              navigate({ q: search || null });
-            }}
-          >
-            <input
-              className="input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="搜索笔记标题与正文"
-              aria-label="搜索笔记"
-            />
-          </form>
-        </div>
+        {filter.q ? (
+          <div className="notes-filter-bar">
+            <span>筛选：{filter.q}</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => navigate({ q: null })}
+            >
+              清除
+            </button>
+          </div>
+        ) : null}
 
         <div className="notes-list-body">
           {notes.length === 0 ? (

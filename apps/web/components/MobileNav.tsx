@@ -6,8 +6,8 @@ import { usePathname } from 'next/navigation';
 import AddLinkDialog from './AddLinkDialog';
 import ThemeSwitch from './ThemeSwitch';
 import {
-  IconBookOpen,
   IconInbox,
+  IconLayers,
   IconPen,
   IconSearch,
   IconSettings,
@@ -25,27 +25,26 @@ import {
  */
 const TABS = [
   {
-    href: '/inbox',
-    label: '未读',
-    icon: IconInbox,
-    match: (p: string) => p === '/' || p === '/inbox',
-  },
-  {
     href: '/all',
-    label: '收藏',
-    icon: IconStar,
+    label: '全部',
+    icon: IconLayers,
     match: (p: string) =>
       p === '/all' ||
-      p === '/archived' ||
       p === '/trash' ||
       p.startsWith('/collection/') ||
       p.startsWith('/tag/'),
   },
   {
-    href: '/reading',
-    label: '待读',
-    icon: IconBookOpen,
-    match: (p: string) => p === '/reading',
+    href: '/starred',
+    label: '收藏',
+    icon: IconStar,
+    match: (p: string) => p === '/starred',
+  },
+  {
+    href: '/inbox',
+    label: '未读',
+    icon: IconInbox,
+    match: (p: string) => p === '/' || p === '/inbox',
   },
   {
     href: '/notes',

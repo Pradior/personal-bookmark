@@ -62,6 +62,10 @@ export async function saveLinkCapture(input: SaveLinkInput): Promise<SaveLinkRes
       await db
         .update(item)
         .set({
+          status: 'inbox',
+          readAt: null,
+          readProgress: 0,
+          trashedAt: null,
           fetchState: 'queued',
           fetchError: null,
           title: null,

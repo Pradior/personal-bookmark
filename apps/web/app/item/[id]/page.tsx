@@ -195,7 +195,6 @@ export default async function ReaderPage({ params }: Props) {
             sourceUrl={row.url}
             highlights={highlights}
             initialProgress={row.readProgress}
-            hasVideo={Boolean(video)}
           />
           <HighlightList initial={highlights} />
         </>

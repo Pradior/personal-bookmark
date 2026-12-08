@@ -58,7 +58,7 @@ export default function ItemReadButton({ itemId, status, onChanged }: Props) {
       className={`tb-btn item-read-btn${isRead ? ' is-read' : ''}`}
       onClick={() => void toggle()}
       disabled={busy}
-      title={isRead ? '已读（点此重新标为未读）' : '标为已读（移出待读并归档）'}
+      title={isRead ? '已读（点此重新标为未读）' : '标为已读（移出未读，保留在全部）'}
       aria-label={isRead ? '标为未读' : '标为已读'}
       aria-pressed={isRead}
     >
