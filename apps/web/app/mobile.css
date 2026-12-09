@@ -1213,6 +1213,23 @@
     width: 100%;
     justify-content: center;
   }
+
+  /* ── 移动端正文编辑模式适配 ── */
+  .content-editor-bar {
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    padding: 8px 10px;
+  }
+
+  .content-editor-actions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .content-editor-source {
+    min-height: 360px;
+    font-size: 12.5px;
+  }
 }
 
 /* ── PWA 安装引导 ──────────────────────────────────── */

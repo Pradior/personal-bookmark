@@ -7,6 +7,7 @@ import type { HtmlHeading } from '@pb/core/htmlOutline';
 import HighlightList, { type RichHighlight } from './HighlightList';
 import ItemActions from './ItemActions';
 import ItemAiPanel from './ItemAiPanel';
+import ItemContentEditor from './ItemContentEditor';
 import ItemManageControls from './ItemEditModal';
 import ItemReadButton from './ItemReadButton';
 import ItemStarButton from './ItemStarButton';
@@ -16,7 +17,7 @@ import ReaderFrame from './ReaderFrame';
 import VideoPlayer from './VideoPlayer';
 import ReaderSettings from './ReaderSettings';
 import { useReadingProgress } from '@/lib/useReadingProgress';
-import { IconCollapse, IconExpand, IconExternalLink, IconGlobe, IconLayers } from './icons';
+import { IconCollapse, IconExpand, IconExternalLink, IconGlobe, IconLayers, IconPen } from './icons';
 import { useWorkspace } from './WorkspaceContext';
 import { DEFAULT_PREFS, fontStackOf, loadPrefs, savePrefs } from '@/lib/readerPrefs';
 
@@ -71,6 +72,7 @@ export default function DetailPane() {
   const [error, setError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [fullscreen, setFullscreen] = useState(false);
+  const [editingContent, setEditingContent] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /** 正文 iframe 加载完（高度撑开），进度恢复要等它 */
@@ -89,7 +91,11 @@ export default function DetailPane() {
   const { progress, flush } = useReadingProgress({
     itemId: selectedId ?? '',
     initialProgress: preview?.readProgress ?? 0,
-    ready: frameReady && Boolean(preview?.contentHtml) && preview?.fetchState === 'done',
+    ready:
+      !editingContent &&
+      frameReady &&
+      Boolean(preview?.contentHtml) &&
+      preview?.fetchState === 'done',
     getScroller,
     onStatusChange: handleAutoStatus,
   });
@@ -98,9 +104,9 @@ export default function DetailPane() {
     setPrefs(loadPrefs());
   }, []);
 
-  // 全屏模式下按 Esc 退出全屏
+  // 全屏模式下按 Esc 退出全屏（编辑正文时由编辑器优先处理 Esc）
   useEffect(() => {
-    if (!fullscreen) return;
+    if (!fullscreen || editingContent) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setFullscreen(false);
@@ -108,15 +114,16 @@ export default function DetailPane() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fullscreen]);
+  }, [editingContent, fullscreen]);
 
   // 没有选中条目时自动退出全屏
   useEffect(() => {
     if (!selectedId && fullscreen) setFullscreen(false);
   }, [fullscreen, selectedId]);
 
-  // 换条目先回到顶部；如果那条有存下来的进度，hook 会再把它恢复过去
+  // 换条目先回到顶部、退出编辑；如果那条有存下来的进度，hook 会再把它恢复过去
   useEffect(() => {
+    setEditingContent(false);
     bodyRef.current?.scrollTo({ top: 0 });
   }, [selectedId]);
 
@@ -222,6 +229,16 @@ export default function DetailPane() {
               status={current.status}
               onChanged={(next) => setPreview((p) => (p ? { ...p, status: next } : p))}
             />
+            <button
+              type="button"
+              className={`tb-btn item-edit-btn${editingContent ? ' is-active' : ''}`}
+              onClick={() => setEditingContent((v) => !v)}
+              title={editingContent ? '退出正文编辑' : '编辑正文内容'}
+              aria-label={editingContent ? '退出正文编辑' : '编辑正文内容'}
+              aria-pressed={editingContent}
+            >
+              <IconPen />
+            </button>
             <ReaderSettings
               prefs={prefs}
               onChange={(next) => {
@@ -303,16 +320,25 @@ export default function DetailPane() {
             <div className="sk-line" />
             <div className="sk-line sk-mid" />
           </div>
-        ) : current?.fetchState === 'failed' ? (
+        ) : current?.fetchState === 'failed' && !editingContent ? (
           <div className="banner is-warn" style={{ margin: 0 }}>
             <div>
               <strong>只保存了链接。</strong>
               {current.fetchError ? ` ${current.fetchError}` : ' 正文没能抓下来。'}
               <br />
-              <Link href={`/item/${current.id}`}>去独立页面重试抓取 →</Link>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+                <Link href={`/item/${current.id}`}>去独立页面重试抓取 →</Link>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEditingContent(true)}
+                >
+                  手动编辑/粘贴正文
+                </button>
+              </div>
             </div>
           </div>
-        ) : current?.contentHtml || current?.videoAssetId || current?.pdfAssetId ? (
+        ) : current && (editingContent || current.contentHtml || current.videoAssetId || current.pdfAssetId) ? (
           <>
             <div className="read-progress" aria-hidden>
               <div className="read-progress-bar" style={{ transform: `scaleX(${progress})` }} />
@@ -336,19 +362,25 @@ export default function DetailPane() {
                 shareToken: current.shareToken ?? null,
                 hasSnapshot: current.hasSnapshot ?? false,
               }}
+              editingContent={editingContent}
+              onEditContent={() => setEditingContent((v) => !v)}
               onSaved={(next) =>
                 setPreview((p) => (p ? { ...p, ...next } : p))
               }
             />
-            <ItemTocBar
-              headings={current.headings ?? []}
-              readMinutes={current.readMinutes ?? 0}
-            />
-            <ItemAiPanel
-              itemId={current.id}
-              initialSummary={current.aiSummary ?? null}
-              initialKeyPoints={current.aiKeyPoints ?? []}
-            />
+            {!editingContent ? (
+              <>
+                <ItemTocBar
+                  headings={current.headings ?? []}
+                  readMinutes={current.readMinutes ?? 0}
+                />
+                <ItemAiPanel
+                  itemId={current.id}
+                  initialSummary={current.aiSummary ?? null}
+                  initialKeyPoints={current.aiKeyPoints ?? []}
+                />
+              </>
+            ) : null}
             {current.pdfAssetId ? (
               <div className="pdf-viewer-wrap" style={{ marginBottom: 14 }}>
                 <iframe
@@ -366,7 +398,35 @@ export default function DetailPane() {
                 onCompleted={() => handleAutoStatus('archived')}
               />
             ) : null}
-            {current.contentHtml ? (
+            {editingContent ? (
+              <ItemContentEditor
+                itemId={current.id}
+                initialHtml={current.contentHtml ?? ''}
+                fontSize={prefs.font}
+                lineHeight={prefs.line}
+                align={prefs.align}
+                fontFamily={fontStackOf(prefs.family)}
+                onCancel={() => setEditingContent(false)}
+                onSaved={(saved) => {
+                  setPreview((p) =>
+                    p
+                      ? {
+                          ...p,
+                          contentHtml: saved.contentHtml,
+                          wordCount: saved.wordCount,
+                          readMinutes: saved.readMinutes,
+                          headings: saved.headings,
+                          fetchState: saved.fetchState,
+                          fetchError: saved.fetchError,
+                        }
+                      : p,
+                  );
+                  setEditingContent(false);
+                  setFrameReady(false);
+                  router.refresh();
+                }}
+              />
+            ) : current.contentHtml ? (
               <>
                 <ReaderFrame
                   itemId={current.id}
@@ -382,6 +442,19 @@ export default function DetailPane() {
               </>
             ) : null}
           </>
+        ) : current ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
+            <p className="subtle" style={{ margin: 0 }}>
+              还没有正文内容。
+            </p>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setEditingContent(true)}
+            >
+              手动编辑正文
+            </button>
+          </div>
         ) : (
           <p className="subtle">还没有正文内容。</p>
         )}

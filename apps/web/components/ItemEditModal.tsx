@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 
@@ -14,6 +14,8 @@ type Props = {
     shareToken?: string | null;
     hasSnapshot?: boolean;
   };
+  editingContent?: boolean;
+  onEditContent?: () => void;
   onSaved?: (next: {
     title: string | null;
     author: string | null;
@@ -23,9 +25,9 @@ type Props = {
 };
 
 /**
- * 单条内容管理条：编辑元信息（标题/作者/来源/摘要）+ 公开分享链接 + 原始快照查看/下载
+ * 单条内容管理条：编辑正文 + 编辑元信息（标题/作者/来源/摘要）+ 公开分享链接 + 原始快照查看/下载
  */
-export default function ItemManageControls({ item, onSaved }: Props) {
+export default function ItemManageControls({ item, editingContent, onEditContent, onSaved }: Props) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [title, setTitle] = useState(item.title ?? '');
@@ -39,6 +41,21 @@ export default function ItemManageControls({ item, onSaved }: Props) {
   const [shareToken, setShareToken] = useState<string | null>(item.shareToken ?? null);
   const [shareBusy, setShareBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [eventEditing, setEventEditing] = useState(false);
+
+  useEffect(() => {
+    if (editingContent !== undefined) return;
+    const onState = (e: Event) => {
+      const detail = (e as CustomEvent<{ itemId?: string; editing?: boolean }>).detail;
+      if (detail?.itemId === item.id) {
+        setEventEditing(Boolean(detail.editing));
+      }
+    };
+    window.addEventListener('pb:edit-content-state', onState);
+    return () => window.removeEventListener('pb:edit-content-state', onState);
+  }, [editingContent, item.id]);
+
+  const isEditingContent = editingContent ?? eventEditing;
 
   const shareUrl =
     shareToken && typeof window !== 'undefined'
@@ -118,6 +135,22 @@ export default function ItemManageControls({ item, onSaved }: Props) {
   return (
     <>
       <div className="item-manage-strip">
+        <button
+          type="button"
+          className={`btn btn-ghost btn-sm${isEditingContent ? ' is-active' : ''}`}
+          onClick={() => {
+            if (onEditContent) {
+              onEditContent();
+            } else {
+              window.dispatchEvent(
+                new CustomEvent('pb:edit-content', { detail: { itemId: item.id, toggle: true } }),
+              );
+            }
+          }}
+        >
+          {isEditingContent ? '正在编辑正文' : '编辑正文'}
+        </button>
+
         <button
           type="button"
           className="btn btn-ghost btn-sm"

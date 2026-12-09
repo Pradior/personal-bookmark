@@ -279,9 +279,9 @@ export const wechatAdapter: Adapter = {
       if (!Number.isNaN(parsed)) publishedAt = new Date(parsed);
     }
 
-    // 4) 清掉干扰块（二维码、赞赏、推荐位都不该进归档）
+    // 4) 清掉干扰块（二维码、赞赏、推荐位、代码块纯行号空列表都不该进归档）
     $content.find('#js_pc_qr_code, #js_pc_qr_code_bottom, .qr_code_pc, #js_pc_qr, #js_profile_qrcode').remove();
-    $content.find('script, noscript, iframe, mp-common-profile, mpprofile').remove();
+    $content.find('script, noscript, iframe, mp-common-profile, mpprofile, .code-snippet__line-index').remove();
 
     // 5) 收集图片，顺便把 src 换成占位符（真地址优先级在 shared.ts 里统一）
     const { images } = harvestImages($, $content, {

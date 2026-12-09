@@ -10,6 +10,7 @@ import ItemReadButton from '@/components/ItemReadButton';
 import ItemStarButton from '@/components/ItemStarButton';
 import ItemTocBar from '@/components/ItemTocBar';
 import ReaderBackButton from '@/components/ReaderBackButton';
+import ReaderEditButton from '@/components/ReaderEditButton';
 import ReaderFullscreen from '@/components/ReaderFullscreen';
 import { IconArrowDown, IconArrowUp, IconGlobe } from '@/components/icons';
 import ItemTaxonomy from '@/components/ItemTaxonomy';
@@ -128,6 +129,7 @@ export default async function ReaderPage({ params }: Props) {
 
         <ItemStarButton itemId={row.id} starred={row.starred} />
         <ItemReadButton itemId={row.id} status={row.status} />
+        <ReaderEditButton itemId={row.id} />
 
         {/* 速记没有来源链接，就不显示「原文」 */}
         {row.url ? (
@@ -245,26 +247,19 @@ export default async function ReaderPage({ params }: Props) {
         />
       ) : null}
 
-      {outlined.html ? (
-        <>
-          <ReaderBody
-            itemId={row.id}
-            html={outlined.html}
-            prevId={neighbors.prevId}
-            nextId={neighbors.nextId}
-            prevTitle={neighbors.prevTitle}
-            nextTitle={neighbors.nextTitle}
-            sourceUrl={row.url}
-            highlights={highlights}
-            initialProgress={row.readProgress}
-          />
-          <HighlightList itemId={row.id} initial={highlights} />
-        </>
-      ) : video || pdfAssetId ? null : (
-        <div className="reader-body">
-          <p className="subtle">还没有正文内容。</p>
-        </div>
-      )}
+      <ReaderBody
+        itemId={row.id}
+        html={outlined.html ?? ''}
+        prevId={neighbors.prevId}
+        nextId={neighbors.nextId}
+        prevTitle={neighbors.prevTitle}
+        nextTitle={neighbors.nextTitle}
+        sourceUrl={row.url}
+        highlights={highlights}
+        initialProgress={row.readProgress}
+        hasMedia={Boolean(video || pdfAssetId)}
+      />
+      {outlined.html ? <HighlightList itemId={row.id} initial={highlights} /> : null}
     </main>
   );
 }

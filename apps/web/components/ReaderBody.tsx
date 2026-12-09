@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HighlightAnchor } from '@pb/core/highlight';
+import ItemContentEditor from './ItemContentEditor';
 import ReaderFrame from './ReaderFrame';
 import ReaderSettings from './ReaderSettings';
 import { useReadingProgress } from '@/lib/useReadingProgress';
@@ -23,6 +24,8 @@ type Props = {
   highlights?: HighlightAnchor[];
   /** 服务端存下来的阅读进度 0~1（跨设备同步） */
   initialProgress?: number;
+  /** 是否已有视频/PDF 附件（无正文且无附件时才显示空提示） */
+  hasMedia?: boolean;
 };
 
 /**
@@ -46,13 +49,36 @@ export default function ReaderBody({
   sourceUrl,
   highlights,
   initialProgress = 0,
+  hasMedia = false,
 }: Props) {
   const router = useRouter();
   const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_PREFS);
   const [archiving, setArchiving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [currentHtml, setCurrentHtml] = useState(html);
   const ready = useRef(false);
   /** 正文 iframe 加载完（高度已撑开），进度恢复要等它 */
   const [frameReady, setFrameReady] = useState(false);
+
+  useEffect(() => {
+    setCurrentHtml(html);
+  }, [html]);
+
+  useEffect(() => {
+    const onToggle = (e: Event) => {
+      const detail = (e as CustomEvent<{ itemId?: string; toggle?: boolean }>).detail;
+      if (detail?.itemId && detail.itemId !== itemId) return;
+      setEditing((v) => (detail?.toggle ? !v : true));
+    };
+    window.addEventListener('pb:edit-content', onToggle);
+    return () => window.removeEventListener('pb:edit-content', onToggle);
+  }, [itemId]);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('pb:edit-content-state', { detail: { itemId, editing } }),
+    );
+  }, [editing, itemId]);
 
   useEffect(() => {
     setPrefs(loadPrefs());
@@ -75,7 +101,7 @@ export default function ReaderBody({
   const { progress } = useReadingProgress({
     itemId,
     initialProgress,
-    ready: frameReady,
+    ready: !editing && frameReady && Boolean(currentHtml),
     getScroller: useCallback(() => null, []),
     onStatusChange: useCallback(() => {
       router.refresh();
@@ -107,6 +133,7 @@ export default function ReaderBody({
 
   // 键盘
   useEffect(() => {
+    if (editing) return;
     const onKey = (e: KeyboardEvent) => {
       // 输入框/可编辑区域里不劫持
       const target = e.target as HTMLElement | null;
@@ -137,7 +164,7 @@ export default function ReaderBody({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [archive, bumpFont, nextId, prevId, router, sourceUrl]);
+  }, [archive, bumpFont, editing, nextId, prevId, router, sourceUrl]);
 
 
   return (
@@ -147,16 +174,43 @@ export default function ReaderBody({
       </div>
 
       <div className="reader-body">
-        <ReaderFrame
-          html={html}
-          fontSize={prefs.font}
-          lineHeight={prefs.line}
-          align={prefs.align}
-          fontFamily={fontStackOf(prefs.family)}
-          itemId={itemId}
-          highlights={highlights}
-          onReady={() => setFrameReady(true)}
-        />
+        {editing ? (
+          <ItemContentEditor
+            itemId={itemId}
+            initialHtml={currentHtml}
+            fontSize={prefs.font}
+            lineHeight={prefs.line}
+            align={prefs.align}
+            fontFamily={fontStackOf(prefs.family)}
+            onCancel={() => setEditing(false)}
+            onSaved={(saved) => {
+              setCurrentHtml(saved.contentHtml);
+              setEditing(false);
+              setFrameReady(false);
+              router.refresh();
+            }}
+          />
+        ) : currentHtml ? (
+          <ReaderFrame
+            html={currentHtml}
+            fontSize={prefs.font}
+            lineHeight={prefs.line}
+            align={prefs.align}
+            fontFamily={fontStackOf(prefs.family)}
+            itemId={itemId}
+            highlights={highlights}
+            onReady={() => setFrameReady(true)}
+          />
+        ) : !hasMedia ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
+            <p className="subtle" style={{ margin: 0 }}>
+              还没有正文内容。
+            </p>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
+              手动编辑正文
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="reader-fab" role="group" aria-label="阅读设置">

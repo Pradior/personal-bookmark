@@ -171,18 +171,40 @@ export async function PATCH(
     } else if (typeof raw.excerpt === 'string') {
       patch.excerpt = raw.excerpt.trim().slice(0, 1000) || null;
     }
+    let outlinedAfterEdit: { html: string; headings: HtmlHeading[] } | null = null;
     if (typeof raw.contentHtml === 'string') {
-      const cleanedHtml = sanitizeContent(raw.contentHtml, {});
+      const existing = await db
+        .select({
+          title: item.title,
+          excerpt: item.excerpt,
+          fetchState: item.fetchState,
+        })
+        .from(item)
+        .where(eq(item.id, id))
+        .limit(1);
+      const cur = existing[0];
+      if (!cur) throw new ApiError(404, 'NOT_FOUND', '条目不存在');
+
+      // 去掉阅读器临时注入的高亮 mark 外壳与编辑态临时属性，防止污染入库正文
+      const strippedHtml = raw.contentHtml
+        .replace(/<mark\b[^>]*\bdata-hl=["'][^"']*["'][^>]*>([\s\S]*?)<\/mark>/gi, '$1')
+        .replace(/\s+(?:contenteditable|data-pb-bound|data-pb-selected|spellcheck)=["'][^"']*["']/gi, '');
+      const cleanedHtml = sanitizeContent(strippedHtml, {});
       const text = htmlToText(cleanedHtml);
       patch.contentHtml = cleanedHtml;
       patch.contentText = text;
       patch.wordCount = countWords(text);
+      if (text.length > 0 && cur.fetchState === 'failed') {
+        patch.fetchState = 'done';
+        patch.fetchError = null;
+      }
       const vec = buildLocalEmbedding({
-        title: typeof patch.title === 'string' ? patch.title : undefined,
-        excerpt: typeof patch.excerpt === 'string' ? patch.excerpt : undefined,
+        title: typeof patch.title === 'string' ? patch.title : (cur.title ?? undefined),
+        excerpt: typeof patch.excerpt === 'string' ? patch.excerpt : (cur.excerpt ?? undefined),
         text,
       });
       if (vec) patch.embedding = vec;
+      outlinedAfterEdit = extractHtmlOutline(cleanedHtml);
     }
     // 显式区分"没传"和"传了 null"：后者表示移出集合
     if (raw.collectionId === null) {
@@ -233,11 +255,23 @@ export async function PATCH(
         excerpt: item.excerpt,
         collectionId: item.collectionId,
         readProgress: item.readProgress,
+        wordCount: item.wordCount,
+        fetchState: item.fetchState,
+        fetchError: item.fetchError,
       });
 
     if (!updated[0]) throw new ApiError(404, 'NOT_FOUND', '条目不存在');
 
-    return NextResponse.json(updated[0]);
+    return NextResponse.json({
+      ...updated[0],
+      ...(outlinedAfterEdit
+        ? {
+            contentHtml: outlinedAfterEdit.html,
+            headings: outlinedAfterEdit.headings,
+            readMinutes: estimateReadMinutes(updated[0].wordCount),
+          }
+        : {}),
+    });
   } catch (err) {
     return jsonError(err);
   }
