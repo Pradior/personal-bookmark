@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { item, snapshot, type Database } from '@pb/db';
 import {
   applyHints,
+  buildLocalEmbedding,
   captureWithFallback,
   FetchError,
   htmlToText,
@@ -495,6 +496,11 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       contentHtml,
       contentText,
       wordCount: countWords(contentText),
+      embedding: buildLocalEmbedding({
+        title: result.title ?? null,
+        excerpt: result.excerpt ?? null,
+        text: contentText,
+      }),
       coverAssetId: coverAssetId ?? null,
       adapterId: tried[0] ?? null,
       fetchState: 'done',

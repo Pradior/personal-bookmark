@@ -178,6 +178,14 @@ export const item = pgTable(
     /** bge-small-zh-v1.5，512 维（ADR-010） */
     embedding: vector512('embedding'),
 
+    /** AI 自动摘要与要点 */
+    aiSummary: text('ai_summary'),
+    aiKeyPoints: jsonb('ai_key_points').$type<string[]>(),
+    aiUpdatedAt: timestamp('ai_updated_at', { withTimezone: true }),
+    /** 单条书签公开分享令牌（null = 未分享） */
+    shareToken: varchar('share_token', { length: 48 }),
+    sharedAt: timestamp('shared_at', { withTimezone: true }),
+
     adapterId: varchar('adapter_id', { length: 32 }),
     meta: jsonb('meta').$type<Record<string, unknown>>().default({}),
 
@@ -201,6 +209,9 @@ export const item = pgTable(
     index('item_trashed_idx').on(t.trashedAt),
     index('item_simhash_idx').on(t.simhash),
     index('item_url_idx').on(t.url),
+    uniqueIndex('item_share_token_idx')
+      .on(t.shareToken)
+      .where(sql`"share_token" IS NOT NULL`),
   ],
 );
 
@@ -592,4 +603,25 @@ export const canvas = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('canvas_updated_idx').on(t.updatedAt)],
+);
+
+/* ── RSS / Atom 订阅源 ────────────────────────────────── */
+export const rssFeed = pgTable(
+  'rss_feed',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    url: text('url').notNull(),
+    title: varchar('title', { length: 200 }).notNull(),
+    siteUrl: text('site_url'),
+    collectionId: uuid('collection_id').references(() => collection.id, {
+      onDelete: 'set null',
+    }),
+    enabled: boolean('enabled').notNull().default(true),
+    lastFetchedAt: timestamp('last_fetched_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    itemCount: integer('item_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('rss_feed_url_idx').on(t.url)],
 );

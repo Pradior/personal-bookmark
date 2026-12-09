@@ -5,10 +5,22 @@ import { locateHighlights, type HighlightAnchor } from '@pb/core/highlight';
 import {
   buildTextIndex,
   readSelection,
+  recolorHighlight,
   unwrapHighlight,
   wrapRange,
   type SelectionInfo,
 } from '@/lib/highlightDom';
+
+type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+const HL_COLORS: { id: HighlightColor; label: string; hex: string }[] = [
+  { id: 'yellow', label: '黄', hex: '#facc15' },
+  { id: 'green', label: '绿', hex: '#4ade80' },
+  { id: 'blue', label: '蓝', hex: '#60a5fa' },
+  { id: 'pink', label: '粉', hex: '#f472b6' },
+];
+
+type ReaderHighlight = HighlightAnchor & { color?: string; note?: string | null };
 
 type Lightbox = {
   displaySrc: string;
@@ -46,7 +58,7 @@ type Props = {
   /** 条目 id；不传就不启用高亮 */
   itemId?: string;
   /** 已有高亮（服务端取来的） */
-  highlights?: HighlightAnchor[];
+  highlights?: ReaderHighlight[];
   /**
    * 正文加载完成（iframe onLoad 且高度已算过）。
    * 阅读进度恢复要靠它：在这之前 scrollHeight 还没撑开，scrollTo 会落错位置。
@@ -97,9 +109,13 @@ export default function ReaderFrame({
   /** 当前选区（决定是否显示"保存高亮"） */
   const [selection, setSelection] = useState<SelectionInfo | null>(null);
   /** 本地已知的高亮（保存后立即生效，不等刷新） */
-  const knownRef = useRef<HighlightAnchor[]>(highlights ?? []);
+  const knownRef = useRef<ReaderHighlight[]>(highlights ?? []);
   const [saving, setSaving] = useState(false);
+  const [pickColor, setPickColor] = useState<HighlightColor>('yellow');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
   const [activeMark, setActiveMark] = useState<string | null>(null);
+  const [editNote, setEditNote] = useState('');
   const [hint, setHint] = useState<string | null>(null);
 
   /**
@@ -299,11 +315,40 @@ export default function ReaderFrame({
       knownRef.current = knownRef.current.filter((h) => h.id !== id);
     };
 
+    const onUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; color?: string; note?: string | null }>).detail;
+      if (!detail?.id) return;
+      knownRef.current = knownRef.current.map((h) =>
+        h.id === detail.id
+          ? {
+              ...h,
+              color: detail.color ?? h.color,
+              note: detail.note !== undefined ? detail.note : h.note,
+            }
+          : h,
+      );
+      const doc = frameRef.current?.contentDocument;
+      if (doc && detail.color) recolorHighlight(doc, detail.id, detail.color);
+    };
+
+    const onTocScroll = (event: Event) => {
+      const headingId = (event as CustomEvent<string>).detail;
+      const doc = frameRef.current?.contentDocument;
+      const target = doc?.getElementById(headingId);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+
     window.addEventListener('pb:hl-scroll', onScroll);
     window.addEventListener('pb:hl-removed', onRemoved);
+    window.addEventListener('pb:hl-updated', onUpdated);
+    window.addEventListener('pb:toc-scroll', onTocScroll);
     return () => {
       window.removeEventListener('pb:hl-scroll', onScroll);
       window.removeEventListener('pb:hl-removed', onRemoved);
+      window.removeEventListener('pb:hl-updated', onUpdated);
+      window.removeEventListener('pb:toc-scroll', onTocScroll);
     };
   }, []);
 
@@ -317,49 +362,98 @@ export default function ReaderFrame({
     if (!doc.body || knownRef.current.length === 0) return;
     const index = buildTextIndex(doc.body);
     const { ranges } = locateHighlights(index.text, knownRef.current);
+    const colorById = new Map(knownRef.current.map((h) => [h.id, h.color ?? 'yellow']));
     for (const range of ranges) {
-      wrapRange(doc, doc.body, range.id, range.start, range.end);
+      wrapRange(doc, doc.body, range.id, range.start, range.end, colorById.get(range.id) ?? 'yellow');
     }
   }, []);
 
-  const saveSelection = useCallback(async () => {
-    const doc = frameRef.current?.contentDocument;
-    if (!doc?.body || !itemId || !selection || saving) return;
+  const saveSelection = useCallback(
+    async (colorOverride?: HighlightColor) => {
+      const doc = frameRef.current?.contentDocument;
+      if (!doc?.body || !itemId || !selection || saving) return;
 
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/v1/items/${itemId}/highlights`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          quote: selection.quote,
-          prefix: selection.prefix,
-          suffix: selection.suffix,
-          offset: selection.offset,
-        }),
-      });
+      const color = colorOverride ?? pickColor;
+      setSaving(true);
+      try {
+        const res = await fetch(`/api/v1/items/${itemId}/highlights`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            quote: selection.quote,
+            prefix: selection.prefix,
+            suffix: selection.suffix,
+            offset: selection.offset,
+            color,
+            note: noteDraft.trim() || null,
+          }),
+        });
 
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { message?: string };
-        setHint(data.message ?? '保存失败');
-        return;
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { message?: string };
+          setHint(data.message ?? '保存失败');
+          return;
+        }
+
+        const row = (await res.json()) as ReaderHighlight & { createdAt?: string };
+        knownRef.current = [row, ...knownRef.current];
+        wrapRange(
+          doc,
+          doc.body,
+          row.id,
+          selection.offset,
+          selection.offset + selection.quote.length,
+          row.color ?? color,
+        );
+        window.dispatchEvent(new CustomEvent('pb:hl-created', { detail: row }));
+
+        // 清掉选区，免得按钮一直挂着
+        doc.getSelection()?.removeAllRanges();
+        setSelection(null);
+        setNoteDraft('');
+        setNoteOpen(false);
+        setHint('已保存高亮');
+        setTimeout(() => setHint(null), 1600);
+      } catch {
+        setHint('网络异常，保存失败');
+      } finally {
+        setSaving(false);
       }
+    },
+    [itemId, noteDraft, pickColor, saving, selection],
+  );
 
-      const row = (await res.json()) as HighlightAnchor;
-      knownRef.current = [row, ...knownRef.current];
-      wrapRange(doc, doc.body, row.id, selection.offset, selection.offset + selection.quote.length);
+  const updateActiveHighlight = useCallback(
+    async (id: string, patch: { color?: HighlightColor; note?: string | null }) => {
+      const doc = frameRef.current?.contentDocument;
+      try {
+        const res = await fetch(`/api/v1/highlights/${id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        if (!res.ok) {
+          setHint('更新失败');
+          return;
+        }
+        const updated = (await res.json()) as ReaderHighlight;
+        knownRef.current = knownRef.current.map((h) => (h.id === id ? { ...h, ...updated } : h));
+        if (doc && patch.color) recolorHighlight(doc, id, patch.color);
+        window.dispatchEvent(new CustomEvent('pb:hl-updated', { detail: updated }));
+        setHint('已更新标注');
+        setTimeout(() => setHint(null), 1400);
+      } catch {
+        setHint('网络异常，更新失败');
+      }
+    },
+    [],
+  );
 
-      // 清掉选区，免得按钮一直挂着
-      doc.getSelection()?.removeAllRanges();
-      setSelection(null);
-      setHint('已保存高亮');
-      setTimeout(() => setHint(null), 1600);
-    } catch {
-      setHint('网络异常，保存失败');
-    } finally {
-      setSaving(false);
-    }
-  }, [itemId, selection, saving]);
+  useEffect(() => {
+    if (!activeMark) return;
+    const found = knownRef.current.find((h) => h.id === activeMark);
+    setEditNote(found?.note ?? '');
+  }, [activeMark]);
 
   const removeHighlight = useCallback(async (id: string) => {
     const doc = frameRef.current?.contentDocument;
@@ -413,29 +507,103 @@ export default function ReaderFrame({
       />
 
       {anchorPos && selection ? (
-        <button
-          className="hl-fab"
-          type="button"
+        <div
+          className="hl-popover"
           style={{ top: anchorPos.top, left: anchorPos.left }}
-          // mousedown 会把选区清掉，所以用 onMouseDown 阻止默认行为
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => void saveSelection()}
-          disabled={saving}
+          onMouseDown={(e) => {
+            if ((e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault();
+          }}
         >
-          {saving ? '保存中…' : `高亮「${selection.quote.slice(0, 12)}${selection.quote.length > 12 ? '…' : ''}」`}
-        </button>
+          <div className="hl-popover-row">
+            {HL_COLORS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`hl-dot${pickColor === c.id ? ' is-on' : ''}`}
+                style={{ background: c.hex }}
+                title={`${c.label}色高亮`}
+                aria-label={`${c.label}色高亮`}
+                disabled={saving}
+                onClick={() => {
+                  setPickColor(c.id);
+                  if (!noteOpen) void saveSelection(c.id);
+                }}
+              />
+            ))}
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm${noteOpen ? ' is-active' : ''}`}
+              onClick={() => setNoteOpen((v) => !v)}
+              disabled={saving}
+            >
+              写批注
+            </button>
+          </div>
+          {noteOpen ? (
+            <div className="hl-note-row">
+              <input
+                type="text"
+                className="input hl-note-input"
+                placeholder="写下你的想法…"
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void saveSelection();
+                }}
+                autoFocus
+              />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => void saveSelection()}
+                disabled={saving}
+              >
+                {saving ? '保存中…' : '保存'}
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {activeMark ? (
         <div className="hl-bar" role="toolbar">
-          <span className="subtle" style={{ fontSize: 12 }}>
-            已选中一条高亮
-          </span>
+          <div className="hl-popover-row">
+            {HL_COLORS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="hl-dot"
+                style={{ background: c.hex }}
+                title={`切换为${c.label}色`}
+                aria-label={`切换为${c.label}色`}
+                onClick={() => void updateActiveHighlight(activeMark, { color: c.id })}
+              />
+            ))}
+          </div>
+          <input
+            type="text"
+            className="input hl-note-input"
+            placeholder="添加或修改批注…"
+            value={editNote}
+            onChange={(e) => setEditNote(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                void updateActiveHighlight(activeMark, { note: editNote });
+              }
+            }}
+          />
+          <button
+            className="btn btn-primary btn-sm"
+            type="button"
+            onClick={() => void updateActiveHighlight(activeMark, { note: editNote })}
+          >
+            存批注
+          </button>
           <button className="btn btn-sm" type="button" onClick={() => void removeHighlight(activeMark)}>
-            删除高亮
+            删除
           </button>
           <button className="btn btn-ghost btn-sm" type="button" onClick={() => setActiveMark(null)}>
-            取消
+            关闭
           </button>
         </div>
       ) : null}
@@ -540,17 +708,29 @@ function buildDoc(html: string, prefs: DocPrefs): string {
   hr { border: 0; border-top: 1px solid #e6e2da; margin: 2em 0; }
   section, span { max-width: 100%; }
   ::selection { background: rgba(15, 118, 110, 0.18); }
-  /* 高亮：底色 + 细下划线，两重标记保证在深色和浅色下都看得见 */
+  /* 多色高亮：底色 + 细下划线，深浅主题都清晰 */
   mark.pb-hl {
     background: rgba(250, 204, 21, 0.35);
     color: inherit;
-    border-bottom: 2px solid rgba(234, 179, 8, 0.75);
+    border-bottom: 2px solid rgba(234, 179, 8, 0.78);
     border-radius: 2px;
     padding: 0 1px;
     cursor: pointer;
     transition: background 120ms ease;
   }
-  mark.pb-hl:hover { background: rgba(250, 204, 21, 0.55); }
+  mark.pb-hl[data-hl-color="green"] {
+    background: rgba(74, 222, 128, 0.28);
+    border-bottom-color: rgba(22, 163, 74, 0.75);
+  }
+  mark.pb-hl[data-hl-color="blue"] {
+    background: rgba(96, 165, 250, 0.26);
+    border-bottom-color: rgba(37, 99, 235, 0.75);
+  }
+  mark.pb-hl[data-hl-color="pink"] {
+    background: rgba(244, 114, 182, 0.26);
+    border-bottom-color: rgba(219, 39, 119, 0.75);
+  }
+  mark.pb-hl:hover { filter: brightness(0.95); }
   @media (prefers-color-scheme: dark) {
     body { color: #edeae4; }
     blockquote { border-left-color: #3a3733; color: #a29e96; }
@@ -561,9 +741,21 @@ function buildDoc(html: string, prefs: DocPrefs): string {
     ::selection { background: rgba(45, 212, 191, 0.25); }
     mark.pb-hl {
       background: rgba(250, 204, 21, 0.22);
-      border-bottom-color: rgba(250, 204, 21, 0.5);
+      border-bottom-color: rgba(250, 204, 21, 0.55);
     }
-    mark.pb-hl:hover { background: rgba(250, 204, 21, 0.34); }
+    mark.pb-hl[data-hl-color="green"] {
+      background: rgba(74, 222, 128, 0.2);
+      border-bottom-color: rgba(74, 222, 128, 0.55);
+    }
+    mark.pb-hl[data-hl-color="blue"] {
+      background: rgba(96, 165, 250, 0.22);
+      border-bottom-color: rgba(96, 165, 250, 0.55);
+    }
+    mark.pb-hl[data-hl-color="pink"] {
+      background: rgba(244, 114, 182, 0.22);
+      border-bottom-color: rgba(244, 114, 182, 0.55);
+    }
+    mark.pb-hl:hover { filter: brightness(1.15); }
   }
 </style></head><body>${html}</body></html>`;
 }

@@ -75,8 +75,12 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [modalTab, setModalTab] = useState<'link' | 'note' | 'file'>('link');
   const [mounted, setMounted] = useState(false);
   const [text, setText] = useState('');
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteBody, setNoteBody] = useState('');
+  const [fileNote, setFileNote] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -84,16 +88,22 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const assetInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // portal 只在浏览器里可用
   useEffect(() => setMounted(true), []);
 
-  const openDialog = useCallback(() => {
+  const openDialog = useCallback((initialTab: 'link' | 'note' | 'file' = 'link') => {
     setMenuOpen(false);
+    setModalTab(initialTab);
     setOpen(true);
     setText('');
+    setNoteTitle('');
+    setNoteBody('');
+    setFileNote('');
+    setUploadError(null);
     setRows([]);
     requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
@@ -329,6 +339,59 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
     if (!anyFailed) close();
   }
 
+  async function submitQuickNote() {
+    if (!noteBody.trim() || busy) return;
+    setBusy(true);
+    setUploadError(null);
+    try {
+      const res = await fetch('/api/v1/items/manual', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: noteTitle.trim() || undefined, content: noteBody.trim() }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        setUploadError(data?.error?.message ?? '保存速记失败');
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setUploadError('网络异常，请重试');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadAssetFile(file: File) {
+    if (uploading) return;
+    setUploading(file.name);
+    setUploadError(null);
+    try {
+      const qs = new URLSearchParams();
+      if (fileNote.trim()) qs.set('note', fileNote.trim());
+      const res = await fetch(`/api/v1/items/upload${qs.toString() ? `?${qs.toString()}` : ''}`, {
+        method: 'POST',
+        headers: {
+          'content-type': file.type || 'application/octet-stream',
+          'x-pb-filename': encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        setUploadError(body?.error?.message ?? `上传失败（HTTP ${res.status}）`);
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setUploadError('上传失败，请重试');
+    } finally {
+      setUploading(null);
+    }
+  }
+
   const links = parseLinks(text);
 
   const trigger =
@@ -363,7 +426,7 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
         ref={triggerRef}
         type="button"
         className="btn btn-primary btn-sm add-link-trigger"
-        onClick={openDialog}
+        onClick={() => openDialog('link')}
         title="新增链接（快捷键 n）"
       >
         + 新增
@@ -388,14 +451,31 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
                 type="button"
                 role="menuitem"
                 className="quick-create-item"
-                onClick={openDialog}
+                onClick={() => openDialog('link')}
               >
                 <span className="quick-create-icon">
                   <IconLink width={16} height={16} />
                 </span>
                 <span className="quick-create-text">
-                  <span className="quick-create-label">新增链接 / 上传视频</span>
-                  <span className="quick-create-hint">公众号、小红书、抖音、网页（快捷键 N）</span>
+                  <span className="quick-create-label">新增链接 / 速记 / 文件</span>
+                  <span className="quick-create-hint">网页、公众号、PDF、图片、视频（N）</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="quick-create-item"
+                onClick={() => {
+                  setMenuOpen(false);
+                  router.push('/settings?tab=feeds');
+                }}
+              >
+                <span className="quick-create-icon">
+                  <IconLink width={16} height={16} />
+                </span>
+                <span className="quick-create-text">
+                  <span className="quick-create-label">RSS / Atom 订阅</span>
+                  <span className="quick-create-hint">订阅博客与信息源，自动拉取到未读</span>
                 </span>
               </button>
 
@@ -498,91 +578,204 @@ export default function AddLinkDialog({ variant = 'button', shortcut = true }: P
                 aria-label="新增链接"
               >
                 <div className="modal-head">
-                  <h2>新增链接</h2>
+                  <h2>网络摘取</h2>
                   <button type="button" className="modal-close" onClick={close} aria-label="关闭">
                     ×
                   </button>
                 </div>
 
-                <textarea
-                  ref={inputRef}
-                  className="modal-input"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={'粘贴或输入链接\n可以一次粘多条，每行一个'}
-                  rows={4}
-                  spellCheck={false}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submit();
-                  }}
-                />
-
-                <div className="modal-upload">
+                <div className="modal-tabs" role="tablist">
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    disabled={uploading !== null}
-                    onClick={() => videoInputRef.current?.click()}
+                    role="tab"
+                    aria-selected={modalTab === 'link'}
+                    className={`source-chip${modalTab === 'link' ? ' is-on' : ''}`}
+                    onClick={() => setModalTab('link')}
                   >
-                    {uploading ? `上传中：${uploading}` : '上传本地视频'}
-                  </button>
-                  <span className="subtle">手动上传（视频号录屏、本地文件）</span>
-                  <input
-                    ref={videoInputRef}
-                    type="file"
-                    accept="video/*"
-                    hidden
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void uploadVideo(file);
-                      e.target.value = '';
-                    }}
-                  />
-                </div>
-
-                {uploadError ? (
-                  <p className="form-error" role="alert" style={{ fontSize: 12 }}>
-                    {uploadError}
-                  </p>
-                ) : null}
-
-                <p className="modal-hint">
-                  一次最多 {MAX_LINKS} 条，用换行或空格分开
-                  {links.length > 0 ? `；已识别 ${links.length} 条` : ''}
-                </p>
-
-                {rows.length > 0 ? (
-                  <ul className="modal-rows">
-                    {rows.map((row) => (
-                      <li key={row.url} className={`modal-row is-${row.state}`}>
-                        <span className="modal-row-url">{row.url}</span>
-                        <span className="modal-row-state">
-                          {row.state === 'pending'
-                            ? '保存中'
-                            : row.state === 'ok'
-                              ? '已保存'
-                              : row.state === 'dup'
-                                ? '已存在'
-                                : '失败'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                <div className="modal-actions">
-                  <button type="button" className="btn" onClick={close} disabled={busy}>
-                    取消
+                    网页链接
                   </button>
                   <button
                     type="button"
-                    className="btn btn-primary modal-submit"
-                    onClick={() => void submit()}
-                    disabled={busy || links.length === 0}
+                    role="tab"
+                    aria-selected={modalTab === 'note'}
+                    className={`source-chip${modalTab === 'note' ? ' is-on' : ''}`}
+                    onClick={() => setModalTab('note')}
                   >
-                    {busy ? '保存中…' : links.length > 0 ? `保存 ${links.length} 条` : '保存'}
+                    文本速记
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modalTab === 'file'}
+                    className={`source-chip${modalTab === 'file' ? ' is-on' : ''}`}
+                    onClick={() => setModalTab('file')}
+                  >
+                    图片 / PDF / 视频
                   </button>
                 </div>
+
+                {modalTab === 'link' ? (
+                  <>
+                    <textarea
+                      ref={inputRef}
+                      className="modal-input"
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      placeholder={'粘贴或输入链接\n可以一次粘多条，每行一个'}
+                      rows={4}
+                      spellCheck={false}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submit();
+                      }}
+                    />
+
+                    <p className="modal-hint">
+                      一次最多 {MAX_LINKS} 条，用换行或空格分开
+                      {links.length > 0 ? `；已识别 ${links.length} 条` : ''}
+                    </p>
+
+                    {rows.length > 0 ? (
+                      <ul className="modal-rows">
+                        {rows.map((row) => (
+                          <li key={row.url} className={`modal-row is-${row.state}`}>
+                            <span className="modal-row-url">{row.url}</span>
+                            <span className="modal-row-state">
+                              {row.state === 'pending'
+                                ? '保存中'
+                                : row.state === 'ok'
+                                  ? '已保存'
+                                  : row.state === 'dup'
+                                    ? '已存在'
+                                    : '失败'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+
+                    <div className="modal-actions">
+                      <button type="button" className="btn" onClick={close} disabled={busy}>
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary modal-submit"
+                        onClick={() => void submit()}
+                        disabled={busy || links.length === 0}
+                      >
+                        {busy ? '保存中…' : links.length > 0 ? `保存 ${links.length} 条` : '保存'}
+                      </button>
+                    </div>
+                  </>
+                ) : modalTab === 'note' ? (
+                  <>
+                    <input
+                      type="text"
+                      className="input"
+                      style={{ marginBottom: 8 }}
+                      placeholder="标题（可选，默认取首行）"
+                      value={noteTitle}
+                      onChange={(e) => setNoteTitle(e.target.value)}
+                    />
+                    <textarea
+                      className="modal-input"
+                      rows={5}
+                      placeholder="粘贴一段摘录、灵感或 Markdown 速记…"
+                      value={noteBody}
+                      onChange={(e) => setNoteBody(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submitQuickNote();
+                      }}
+                    />
+                    {uploadError ? (
+                      <p className="form-error" role="alert">
+                        {uploadError}
+                      </p>
+                    ) : null}
+                    <div className="modal-actions">
+                      <button type="button" className="btn" onClick={close} disabled={busy}>
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary modal-submit"
+                        onClick={() => void submitQuickNote()}
+                        disabled={busy || !noteBody.trim()}
+                      >
+                        {busy ? '保存中…' : '保存速记'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      className="input"
+                      style={{ marginBottom: 10 }}
+                      placeholder="补充说明 / 检索关键词（可选）"
+                      value={fileNote}
+                      onChange={(e) => setFileNote(e.target.value)}
+                    />
+
+                    <div className="modal-upload">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={uploading !== null}
+                        onClick={() => assetInputRef.current?.click()}
+                      >
+                        {uploading ? `上传中：${uploading}` : '上传图片或 PDF'}
+                      </button>
+                      <span className="subtle">JPG / PNG / WebP / GIF（≤25MB）或 PDF（≤50MB）</span>
+                      <input
+                        ref={assetInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                        hidden
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void uploadAssetFile(file);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+
+                    <div className="modal-upload">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={uploading !== null}
+                        onClick={() => videoInputRef.current?.click()}
+                      >
+                        {uploading ? `上传中：${uploading}` : '上传本地视频'}
+                      </button>
+                      <span className="subtle">视频号录屏、本地 MP4 文件</span>
+                      <input
+                        ref={videoInputRef}
+                        type="file"
+                        accept="video/*"
+                        hidden
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void uploadVideo(file);
+                          e.target.value = '';
+                        }}
+                      />
+                    </div>
+
+                    {uploadError ? (
+                      <p className="form-error" role="alert">
+                        {uploadError}
+                      </p>
+                    ) : null}
+
+                    <div className="modal-actions">
+                      <button type="button" className="btn" onClick={close} disabled={uploading !== null}>
+                        关闭
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             </div>,
             document.body,

@@ -89,6 +89,18 @@ export {
 export { slugify, uniqueSlug } from './slug';
 
 export {
+  EMBEDDING_DIM,
+  buildLocalEmbedding,
+  vectorToSqlLiteral,
+} from './embedding';
+
+export {
+  extractHtmlOutline,
+  estimateReadMinutes,
+  type HtmlHeading,
+} from './htmlOutline';
+
+export {
   extractXhsVideo,
   xhsVideoFromState,
   extractInitialState,

@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { eq, sql } from 'drizzle-orm';
-import { collection, getDb, item, note, notebook, tag } from '@pb/db';
+import { collection, getDb, highlight, item, note, notebook, tag } from '@pb/db';
 
 export type SidebarCounts = {
   inbox: number;
@@ -9,6 +9,7 @@ export type SidebarCounts = {
   all: number;
   archived: number;
   trashed: number;
+  highlights: number;
 };
 
 export type CollectionNode = {
@@ -37,7 +38,7 @@ export type SidebarData = {
 };
 
 const EMPTY: SidebarData = {
-  counts: { inbox: 0, starred: 0, reading: 0, all: 0, archived: 0, trashed: 0 },
+  counts: { inbox: 0, starred: 0, reading: 0, all: 0, archived: 0, trashed: 0, highlights: 0 },
   collections: [],
   tags: [],
   notebooks: [],
@@ -67,6 +68,7 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
       all: 0,
       archived: 0,
       trashed: 0,
+      highlights: 0,
     };
     let unread = 0;
     for (const row of statusRows) {
@@ -88,6 +90,13 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
       .from(item)
       .where(sql`${item.starred} = true AND ${item.status} <> 'trashed'`);
     counts.starred = Number(starredRow?.n ?? 0);
+
+    const [hlRow] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(highlight)
+      .innerJoin(item, eq(highlight.itemId, item.id))
+      .where(sql`${item.status} <> 'trashed'`);
+    counts.highlights = Number(hlRow?.n ?? 0);
 
     const collections = await db
       .select({

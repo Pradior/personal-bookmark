@@ -132,7 +132,14 @@ export function readSelection(
  * 每次都**重新建索引**：splitText 会改变节点对象，缓存下来的引用会失效。
  * 但拼接出来的文本不变，所以传入的绝对偏移始终有效。
  */
-export function wrapRange(doc: Document, root: Node, id: string, start: number, end: number): boolean {
+export function wrapRange(
+  doc: Document,
+  root: Node,
+  id: string,
+  start: number,
+  end: number,
+  color = 'yellow',
+): boolean {
   const index = buildTextIndex(root as ParentNode);
   const segs = index.nodes.filter((n) => n.end > start && n.start < end);
   if (segs.length === 0) return false;
@@ -149,11 +156,19 @@ export function wrapRange(doc: Document, root: Node, id: string, start: number, 
     const mark = doc.createElement('mark');
     mark.className = 'pb-hl';
     mark.setAttribute('data-hl', id);
+    mark.setAttribute('data-hl-color', color);
     node.parentNode?.insertBefore(mark, node);
     mark.appendChild(node);
   }
 
   return true;
+}
+
+/** 更新某条高亮的展示颜色 */
+export function recolorHighlight(doc: Document, id: string, color: string): void {
+  doc.querySelectorAll(`mark[data-hl="${id}"]`).forEach((mark) => {
+    mark.setAttribute('data-hl-color', color);
+  });
 }
 
 /** 移除某条高亮的 mark（保留文字） */

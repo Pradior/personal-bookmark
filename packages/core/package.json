@@ -13,6 +13,8 @@
     "./wecomCrypto": "./src/wecomCrypto.ts",
     "./markdown": "./src/markdown.ts",
     "./outline": "./src/outline.ts",
+    "./htmlOutline": "./src/htmlOutline.ts",
+    "./embedding": "./src/embedding.ts",
     "./videoMeta": "./src/videoMeta.ts"
   },
   "scripts": {

@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import type { ItemDetail } from '@pb/contract';
-import { getDb, item } from '@pb/db';
+import { buildLocalEmbedding } from '@pb/core/embedding';
+import { estimateReadMinutes, extractHtmlOutline, type HtmlHeading } from '@pb/core/htmlOutline';
+import { countWords, htmlToText, sanitizeContent } from '@pb/core';
+import { getDb, item, snapshot } from '@pb/db';
+import { listHighlights, type HighlightRow } from '@/lib/highlights';
 import { getItemVideo } from '@/lib/video';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError } from '@/lib/api';
@@ -28,8 +32,35 @@ export async function GET(
     const row = rows[0];
     if (!row) throw new ApiError(404, 'NOT_FOUND', '条目不存在');
 
-    const video = await getItemVideo(row.id).catch(() => null);
-    const body: ItemDetail & { videoAssetId?: string | null } = {
+    const [video, snapRows, highlights] = await Promise.all([
+      getItemVideo(row.id).catch(() => null),
+      db
+        .select({ id: snapshot.id })
+        .from(snapshot)
+        .where(eq(snapshot.itemId, row.id))
+        .orderBy(desc(snapshot.fetchedAt))
+        .limit(1)
+        .catch(() => []),
+      listHighlights(row.id).catch(() => []),
+    ]);
+
+    const outlined = row.contentHtml
+      ? extractHtmlOutline(row.contentHtml)
+      : { html: null, headings: [] as HtmlHeading[] };
+    const meta = (row.meta ?? {}) as Record<string, unknown>;
+    const pdfAssetId = typeof meta.pdfAssetId === 'string' ? meta.pdfAssetId : null;
+
+    const body: ItemDetail & {
+      videoAssetId?: string | null;
+      pdfAssetId?: string | null;
+      aiSummary?: string | null;
+      aiKeyPoints?: string[];
+      shareToken?: string | null;
+      hasSnapshot?: boolean;
+      headings?: HtmlHeading[];
+      readMinutes?: number;
+      highlights?: HighlightRow[];
+    } = {
       id: row.id,
       type: row.type,
       source: row.source,
@@ -50,10 +81,18 @@ export async function GET(
       tags: [],
       fetchState: row.fetchState,
       fetchError: row.fetchError,
-      contentHtml: row.contentHtml,
+      contentHtml: outlined.html,
       contentText: row.contentText,
       adapterId: row.adapterId,
       videoAssetId: video?.assetId ?? null,
+      pdfAssetId,
+      aiSummary: row.aiSummary ?? null,
+      aiKeyPoints: row.aiKeyPoints ?? [],
+      shareToken: row.shareToken ?? null,
+      hasSnapshot: snapRows.length > 0,
+      headings: outlined.headings,
+      readMinutes: estimateReadMinutes(row.wordCount),
+      highlights,
     };
 
     return NextResponse.json(body);
@@ -79,6 +118,10 @@ export async function PATCH(
       status?: string;
       starred?: boolean;
       title?: string;
+      author?: string | null;
+      siteName?: string | null;
+      excerpt?: string | null;
+      contentHtml?: string;
       /** null = 移出集合 */
       collectionId?: string | null;
       /** 阅读进度 0~1，客户端滚动时定期上报 */
@@ -107,6 +150,34 @@ export async function PATCH(
     }
     if (typeof raw.title === 'string' && raw.title.trim().length > 0) {
       patch.title = raw.title.trim().slice(0, 500);
+    }
+    if (raw.author === null) {
+      patch.author = null;
+    } else if (typeof raw.author === 'string') {
+      patch.author = raw.author.trim().slice(0, 160) || null;
+    }
+    if (raw.siteName === null) {
+      patch.siteName = null;
+    } else if (typeof raw.siteName === 'string') {
+      patch.siteName = raw.siteName.trim().slice(0, 160) || null;
+    }
+    if (raw.excerpt === null) {
+      patch.excerpt = null;
+    } else if (typeof raw.excerpt === 'string') {
+      patch.excerpt = raw.excerpt.trim().slice(0, 1000) || null;
+    }
+    if (typeof raw.contentHtml === 'string') {
+      const cleanedHtml = sanitizeContent(raw.contentHtml, {});
+      const text = htmlToText(cleanedHtml);
+      patch.contentHtml = cleanedHtml;
+      patch.contentText = text;
+      patch.wordCount = countWords(text);
+      const vec = buildLocalEmbedding({
+        title: typeof patch.title === 'string' ? patch.title : undefined,
+        excerpt: typeof patch.excerpt === 'string' ? patch.excerpt : undefined,
+        text,
+      });
+      if (vec) patch.embedding = vec;
     }
     // 显式区分"没传"和"传了 null"：后者表示移出集合
     if (raw.collectionId === null) {
@@ -152,6 +223,9 @@ export async function PATCH(
         status: item.status,
         starred: item.starred,
         title: item.title,
+        author: item.author,
+        siteName: item.siteName,
+        excerpt: item.excerpt,
         collectionId: item.collectionId,
         readProgress: item.readProgress,
       });

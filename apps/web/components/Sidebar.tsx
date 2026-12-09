@@ -33,6 +33,7 @@ export default function Sidebar({ appName, data }: Props) {
     all: 0,
     archived: 0,
     trashed: 0,
+    highlights: 0,
   };
   const all = data?.collections ?? [];
 
@@ -79,6 +80,11 @@ export default function Sidebar({ appName, data }: Props) {
             <IconInbox className="glyph" />
             <span className="label">未读</span>
             <Count n={counts.inbox} />
+          </NavItem>
+          <NavItem href="/highlights">
+            <IconPen className="glyph" />
+            <span className="label">标注</span>
+            <Count n={counts.highlights} />
           </NavItem>
           <NavItem href="/trash">
             <IconTrash className="glyph" />

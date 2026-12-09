@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import type { HtmlHeading } from '@pb/core/htmlOutline';
+import HighlightList, { type RichHighlight } from './HighlightList';
 import ItemActions from './ItemActions';
+import ItemAiPanel from './ItemAiPanel';
+import ItemManageControls from './ItemEditModal';
 import ItemReadButton from './ItemReadButton';
 import ItemStarButton from './ItemStarButton';
+import ItemTocBar from './ItemTocBar';
 import ReaderFrame from './ReaderFrame';
 import VideoPlayer from './VideoPlayer';
 import ReaderSettings from './ReaderSettings';
@@ -29,6 +34,15 @@ type Preview = {
   contentHtml: string | null;
   /** 有视频时给播放器用 */
   videoAssetId?: string | null;
+  pdfAssetId?: string | null;
+  excerpt?: string | null;
+  aiSummary?: string | null;
+  aiKeyPoints?: string[];
+  shareToken?: string | null;
+  hasSnapshot?: boolean;
+  headings?: HtmlHeading[];
+  readMinutes?: number;
+  highlights?: RichHighlight[];
   fetchState: string;
   fetchError: string | null;
 };
@@ -288,11 +302,43 @@ export default function DetailPane() {
               <Link href={`/item/${current.id}`}>去独立页面重试抓取 →</Link>
             </div>
           </div>
-        ) : current?.contentHtml || current?.videoAssetId ? (
+        ) : current?.contentHtml || current?.videoAssetId || current?.pdfAssetId ? (
           <>
             <div className="read-progress" aria-hidden>
               <div className="read-progress-bar" style={{ transform: `scaleX(${progress})` }} />
             </div>
+            <ItemManageControls
+              item={{
+                id: current.id,
+                title: current.title,
+                author: current.author,
+                siteName: current.siteName,
+                excerpt: current.excerpt ?? null,
+                shareToken: current.shareToken ?? null,
+                hasSnapshot: current.hasSnapshot ?? false,
+              }}
+              onSaved={(next) =>
+                setPreview((p) => (p ? { ...p, ...next } : p))
+              }
+            />
+            <ItemTocBar
+              headings={current.headings ?? []}
+              readMinutes={current.readMinutes ?? 0}
+            />
+            <ItemAiPanel
+              itemId={current.id}
+              initialSummary={current.aiSummary ?? null}
+              initialKeyPoints={current.aiKeyPoints ?? []}
+            />
+            {current.pdfAssetId ? (
+              <div className="pdf-viewer-wrap" style={{ marginBottom: 14 }}>
+                <iframe
+                  src={`/api/v1/assets/${current.pdfAssetId}`}
+                  className="pdf-viewer"
+                  title={current.title ?? 'PDF 文档'}
+                />
+              </div>
+            ) : null}
             {current.videoAssetId ? (
               <VideoPlayer
                 assetId={current.videoAssetId}
@@ -302,14 +348,19 @@ export default function DetailPane() {
               />
             ) : null}
             {current.contentHtml ? (
-              <ReaderFrame
-                html={current.contentHtml}
-                fontSize={prefs.font}
-                lineHeight={prefs.line}
-                align={prefs.align}
-                fontFamily={fontStackOf(prefs.family)}
-                onReady={() => setFrameReady(true)}
-              />
+              <>
+                <ReaderFrame
+                  itemId={current.id}
+                  html={current.contentHtml}
+                  highlights={current.highlights ?? []}
+                  fontSize={prefs.font}
+                  lineHeight={prefs.line}
+                  align={prefs.align}
+                  fontFamily={fontStackOf(prefs.family)}
+                  onReady={() => setFrameReady(true)}
+                />
+                <HighlightList itemId={current.id} initial={current.highlights ?? []} />
+              </>
             ) : null}
           </>
         ) : (

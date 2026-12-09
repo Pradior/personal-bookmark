@@ -4,7 +4,10 @@ import AccentPicker from '@/components/AccentPicker';
 import ClassifyPanel from '@/components/ClassifyPanel';
 import CredentialManager from '@/components/CredentialManager';
 import ExportPanel from '@/components/ExportPanel';
+import FeedManager from '@/components/FeedManager';
+import ImportPanel from '@/components/ImportPanel';
 import LogoutButton from '@/components/LogoutButton';
+import MaintenancePanel from '@/components/MaintenancePanel';
 import PasswordManager from '@/components/PasswordManager';
 import QuickSavePanel from '@/components/QuickSavePanel';
 import ThemeSwitch from '@/components/ThemeSwitch';
@@ -12,6 +15,7 @@ import TokenManager from '@/components/TokenManager';
 import { APP_VERSION, env } from '@/lib/env';
 import { resolveBaseUrl } from '@/lib/baseUrl';
 import { authenticate } from '@/lib/session';
+import { listCollections } from '@/lib/taxonomy';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +32,9 @@ const SECTIONS = [
   { id: 'appearance', label: '外观' },
   { id: 'security', label: '账户与安全' },
   { id: 'sources', label: '采集来源' },
+  { id: 'feeds', label: 'RSS 订阅' },
   { id: 'classify', label: '自动分类' },
+  { id: 'maintenance', label: '链接体检' },
   { id: 'export', label: '数据与备份' },
   { id: 'about', label: '系统信息' },
 ] as const;
@@ -66,6 +72,8 @@ export default async function SettingsPage({ searchParams }: Props) {
   const section: SectionId =
     SECTIONS.find((s) => s.id === tab)?.id ?? 'overview';
   const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
+  const collections =
+    section === 'feeds' ? await listCollections().catch(() => []) : [];
 
   return (
     <div className="settings-shell">
@@ -189,6 +197,15 @@ export default async function SettingsPage({ searchParams }: Props) {
           </>
         ) : null}
 
+        {section === 'feeds' ? (
+          <Panel
+            title="RSS / Atom 订阅"
+            desc="订阅博客、Newsletter 或信息源，一键拉取最新文章并自动去重进入「未读」。"
+          >
+            <FeedManager collections={collections} />
+          </Panel>
+        ) : null}
+
         {section === 'classify' ? (
           <Panel
             title="自动分类"
@@ -204,13 +221,31 @@ export default async function SettingsPage({ searchParams }: Props) {
           </Panel>
         ) : null}
 
-        {section === 'export' ? (
+        {section === 'maintenance' ? (
           <Panel
-            title="导出"
-            desc="把内容变成能离开这个应用的文件。导出的是一份只读快照，不影响当前数据。"
+            title="链接体检与重复清理"
+            desc="排查标题重复的摘取副本，并批量探测原文地址是否已失效（404/超时）。"
           >
-            <ExportPanel />
+            <MaintenancePanel />
           </Panel>
+        ) : null}
+
+        {section === 'export' ? (
+          <>
+            <Panel
+              title="批量导入"
+              desc="从浏览器书签、Cubox、Karakeep、Pocket 或纯文本链接批量迁移进来。"
+            >
+              <ImportPanel />
+            </Panel>
+
+            <Panel
+              title="导出与备份"
+              desc="把内容变成能离开这个应用的文件。导出的是一份只读快照，不影响当前数据。"
+            >
+              <ExportPanel />
+            </Panel>
+          </>
         ) : null}
 
         {section === 'about' ? (
