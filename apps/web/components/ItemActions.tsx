@@ -168,7 +168,7 @@ export default function ItemActions({
       if (onDeleted) {
         onDeleted();
       } else if (variant === 'reader') {
-        router.push('/inbox');
+        router.push('/all');
       } else {
         router.refresh();
       }

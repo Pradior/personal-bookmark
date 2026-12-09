@@ -12,11 +12,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: env.appName,
     short_name: env.appShort || env.appName.slice(0, 4),
     description: '把中文互联网的碎片内容，完整、可检索、永久地搬回自己家。',
-    start_url: '/inbox',
+    start_url: '/all',
     scope: '/',
     display: 'standalone',
     // 与 globals.css 的 --bg / --accent 保持一致，启动画面不会闪一下别的颜色
-    background_color: '#ffffff',
+    background_color: '#f5f4f1',
     theme_color: '#0f766e',
     icons: [
       {

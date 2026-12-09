@@ -29,6 +29,7 @@ const TABS = [
     label: '全部',
     icon: IconLayers,
     match: (p: string) =>
+      p === '/' ||
       p === '/all' ||
       p === '/trash' ||
       p.startsWith('/collection/') ||
@@ -44,7 +45,7 @@ const TABS = [
     href: '/inbox',
     label: '未读',
     icon: IconInbox,
-    match: (p: string) => p === '/' || p === '/inbox',
+    match: (p: string) => p === '/inbox',
   },
   {
     href: '/notes',
@@ -57,7 +58,7 @@ const TABS = [
 
 export default function MobileNav({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname() || '/inbox';
+  const pathname = usePathname() || '/all';
 
   // 跳转后自动关闭抽屉
   useEffect(() => {

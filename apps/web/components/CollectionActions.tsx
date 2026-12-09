@@ -63,7 +63,7 @@ export default function CollectionActions({ id, name }: Props) {
         setError('删除失败');
         return;
       }
-      router.push('/inbox');
+      router.push('/all');
       router.refresh();
     } catch {
       setError('网络请求失败');

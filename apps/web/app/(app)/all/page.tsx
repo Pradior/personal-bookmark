@@ -1,5 +1,7 @@
 import AutoRefresh from '@/components/AutoRefresh';
 import EmptyState from '@/components/EmptyState';
+import InboxKeyboard from '@/components/InboxKeyboard';
+import InstallHint from '@/components/InstallHint';
 import ItemList from '@/components/ItemList';
 import ListPage from '@/components/ListPage';
 import LoadMore from '@/components/LoadMore';
@@ -27,6 +29,8 @@ export default async function AllItemsPage({ searchParams }: Props) {
   return (
     <ListPage title="全部" basePath="/all" view={view} dbReady={page !== null}>
       <AutoRefresh active={hasProcessing(list)} />
+      <InboxKeyboard itemCount={list.length} />
+      <InstallHint />
       {list.length > 0 ? (
         <>
           <ItemList items={list} mode="browse" collections={collections} />

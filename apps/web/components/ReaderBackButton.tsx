@@ -26,7 +26,7 @@ export default function ReaderBackButton() {
         /* 忽略 */
       }
     }
-    router.push('/inbox');
+    router.push('/all');
   }
 
   return (

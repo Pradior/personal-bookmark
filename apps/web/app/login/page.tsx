@@ -17,10 +17,10 @@ export default async function LoginPage({ searchParams }: Props) {
   await bootstrapAuth();
 
   const auth = await authenticate();
-  if (auth) redirect('/inbox');
+  if (auth) redirect('/all');
 
   const params = await searchParams;
-  const next = typeof params.next === 'string' && params.next.startsWith('/') ? params.next : '/inbox';
+  const next = typeof params.next === 'string' && params.next.startsWith('/') ? params.next : '/all';
 
   return (
     <div className="login-wrap">

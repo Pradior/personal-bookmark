@@ -91,7 +91,7 @@ export default function ReaderBody({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ status: 'archived' }),
       });
-      if (res.ok) router.push('/inbox');
+      if (res.ok) router.push('/all');
     } finally {
       setArchiving(false);
     }

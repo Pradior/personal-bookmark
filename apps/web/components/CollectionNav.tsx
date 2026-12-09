@@ -59,7 +59,7 @@ export default function CollectionNav({ collections }: { collections: NavCollect
       }
       setConfirmId(null);
       if (pathname === `/collection/${id}`) {
-        router.push('/inbox');
+        router.push('/all');
       }
       router.refresh();
     } catch {
