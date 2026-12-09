@@ -22,7 +22,7 @@
 
 .canvas-home-head h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-xl);
 }
 
 .canvas-new-buttons {
@@ -34,7 +34,7 @@
 .canvas-empty {
   padding: 40px 0;
   color: var(--fg-muted);
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1.9;
 }
 
@@ -64,7 +64,7 @@
 }
 
 .canvas-card-icon {
-  font-size: 18px;
+  font-size: var(--fs-xl);
 }
 
 /* ── 编辑器 ─────────────────────────────────────────── */
@@ -87,7 +87,7 @@
 
 .canvas-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-lg);
   cursor: text;
 }
 
@@ -95,8 +95,8 @@
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
   outline: none;
 }
 
@@ -125,7 +125,7 @@
   place-items: center;
   height: 100%;
   color: var(--fg-subtle);
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 @media (max-width: 1023px) {

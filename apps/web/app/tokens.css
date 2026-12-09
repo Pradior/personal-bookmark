@@ -1,0 +1,367 @@
+/* ==========================================================================
+   个人bookmark —— 统一三层设计令牌体系（Design Tokens）
+   --------------------------------------------------------------------------
+   Layer 1 · 原始值（Raw / Primitive）：中性灰阶、字号阶梯、字重、行高、圆角、间距
+   Layer 2 · 语义值（Semantic）：表面海拔、文字层级、4 语义色、5 级阴影、液态玻璃
+   Layer 3 · 组件值（Component）：桌面 / 移动端响应式尺度映射
+
+   所有文字对比度经实测均 ≥ 4.5:1（WCAG AA），暗色模式采用 4 级 Surface 亮度差
+   + 1px 边框 + 低不透明度阴影，避免纯黑高透明阴影发糊发脏。
+   ========================================================================== */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Layer 1 · 原始值（与主题/组件解耦）
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  /* ── 间距（4px 基准网格） ─────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ── 字体家族（系统原生字体优先） ─────────────────── */
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  --font-read: "Source Han Serif SC", "Songti SC", "Noto Serif CJK SC", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* ── 字号阶梯（严格 8 级，禁止写死散落 px / 半像素） ── */
+  --fs-xs: 11px;   /* Caption：标签、时间戳、徽标 */
+  --fs-sm: 12px;   /* Footnote：辅助说明、次级按钮 */
+  --fs-base: 13px; /* Subhead：桌面紧凑列表项、副标题 */
+  --fs-md: 14px;   /* Body-SM：桌面正文、手机辅助控件与可读底线 */
+  --fs-lg: 16px;   /* Body-LG：手机正文/输入框（防 iOS 自动缩放）、卡片主标题 */
+  --fs-xl: 18px;   /* Headline：模块标题、阅读副标题、编辑器标题 */
+  --fs-2xl: 20px;  /* Title：桌面页面主标题 */
+  --fs-3xl: 28px;  /* Display：手机端大标题 / 焦点标题 */
+
+  /* ── 字重（严格 4 档，跨 Windows / macOS / iOS 一致） ── */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* ── 行高（严格无单位倍率） ───────────────────────── */
+  --lh-tight: 1.3;    /* 标题 */
+  --lh-snug: 1.45;    /* 卡片标题 / 导航项 */
+  --lh-normal: 1.6;   /* 正文 / 描述 */
+  --lh-relaxed: 1.75; /* 长文阅读 / 辅助提示 */
+
+  /* ── 圆角阶梯（严格 6 档，含 full，嵌套严格外 ≥ 内） ── */
+  --radius-xs: 4px;     /* 极小标签、kbd、复选微调 */
+  --radius-sm: 8px;     /* 按钮、输入框、嵌套缩略图、小控件 */
+  --radius-md: 12px;    /* 导航项、下拉菜单、中等卡片、卡片内嵌图标块 */
+  --radius-lg: 16px;    /* 主卡片、面板、桌面弹窗 */
+  --radius-xl: 22px;    /* 大弹层、移动端 Sheet / 编辑器容器 */
+  --radius-full: 999px; /* 胶囊、圆形图标、头像 */
+
+  /* ── 阅读排版默认参数 ─────────────────────────────── */
+  --read-size: 18px;
+  --read-line-height: 1.8;
+  --read-para-gap: 1em;
+  --read-max-width: 68ch;
+
+  /* ── 动效与布局骨架 ───────────────────────────────── */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --sidebar-w: 240px;
+  --list-w: 400px;
+  --topbar-h: 56px;
+
+  /* ── 亮色中性灰阶（12 级，桌面与移动统一净暖调） ─── */
+  --neutral-0: #ffffff;
+  --neutral-50: #f5f4f1;
+  --neutral-100: #eceae4;
+  --neutral-200: #e2dfd7;
+  --neutral-300: #d1cdc2;
+  --neutral-400: #9c988e;
+  --neutral-500: #6d6961;
+  --neutral-600: #57544e;
+  --neutral-700: #3f3d38;
+  --neutral-800: #2a2926;
+  --neutral-900: #1c1b19;
+  --neutral-950: #111113;
+
+  /* ════════════════════════════════════════════════════════════════════════
+     Layer 2 · 语义值（浅色默认主题）
+     ════════════════════════════════════════════════════════════════════════ */
+
+  /* 表面海拔（Elevation 0~4 背景阶梯） */
+  --surface-0: var(--neutral-50);
+  --surface-1: var(--neutral-0);
+  --surface-2: var(--neutral-0);
+  --surface-3: var(--neutral-0);
+  --surface-4: var(--neutral-0);
+
+  --bg: var(--surface-0);
+  --bg-elev: var(--surface-1);
+  --bg-sunken: var(--neutral-100);
+  --bg-hover: rgba(28, 27, 25, 0.05);
+  --bg-active: rgba(15, 118, 110, 0.09);
+
+  /* 文字层级（均通过 WCAG AA ≥ 4.5:1） */
+  --fg: var(--neutral-900);             /* 15.65:1 on bg */
+  --fg-muted: var(--neutral-600);       /* 6.86:1 on bg */
+  --fg-subtle: var(--neutral-500);      /* 4.97:1 on bg / 5.46:1 on card */
+  --fg-placeholder: var(--neutral-400); /* 仅用于 placeholder / disabled */
+
+  /* 边框层级 */
+  --border-subtle: rgba(28, 27, 25, 0.07);
+  --border: var(--neutral-200);
+  --border-strong: var(--neutral-300);
+
+  /* 品牌主色（默认石墨绿 teal，可由 accent.css 覆盖） */
+  --accent: #0f766e;
+  --accent-hover: #0d6560;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(15, 118, 110, 0.1);
+
+  /* 语义色（4 色完整体系：主色 / 浅底色 / 文字色） */
+  --success: #15803d;
+  --success-soft: rgba(21, 128, 61, 0.11);
+  --success-fg: #14532d;
+
+  --danger: #b91c1c;
+  --danger-soft: rgba(185, 28, 28, 0.1);
+  --danger-fg: #7f1d1d;
+
+  --warn: #b45309;
+  --warn-soft: rgba(180, 83, 9, 0.12);
+  --warn-fg: #78350f;
+
+  --info: #1d4ed8;
+  --info-soft: rgba(29, 78, 216, 0.1);
+  --info-fg: #1e3a8a;
+
+  /* 收藏星标语义色 */
+  --star: #d97706;
+  --star-soft: rgba(217, 119, 6, 0.14);
+
+  /* 阴影层级（严格 5 级：0~4，透明度 ≤ 16%，无脏感） */
+  --elev-0: none;
+  --elev-1: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --elev-2: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --elev-3: 0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --elev-4: 0 16px 36px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08);
+
+  /* 兼容别名映射到统一 5 级阴影 */
+  --shadow-card: var(--elev-1);
+  --shadow-pop: var(--elev-3);
+
+  /* 液态玻璃材质（全站唯一源，桌面与移动同源） */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-dense: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: var(--glass-bg-dense);
+  --glass-pill-active: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.86);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.05);
+  --glass-highlight: var(--glass-specular);
+  --glass-blur: 20px;
+  --glass-saturate: 1.85;
+  --glass-shadow: var(--elev-3);
+
+  /* 背景光斑 */
+  --blob-1: rgba(15, 118, 110, 0.24);
+  --blob-2: rgba(99, 102, 241, 0.22);
+  --blob-3: rgba(244, 114, 82, 0.18);
+
+  /* ── 兼容旧命名（收口到同一语义层） ─────────────────── */
+  --ios-canvas: var(--bg);
+  --ios-card-border: var(--border-subtle);
+  --ios-glass-bg: var(--glass-bg);
+  --ios-glass-bg-dense: var(--glass-bg-dense);
+  --ios-glass-pill-active: var(--glass-pill-active);
+  --ios-glass-border: var(--glass-border);
+  --ios-glass-ring: rgba(15, 23, 42, 0.08);
+  --ios-glass-specular: var(--glass-specular);
+  --ios-glass-shadow: var(--glass-shadow);
+
+  color-scheme: light;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Layer 2 · 语义值（深色主题：4 级 Surface 亮度差 + 1px 描边 + 低透明阴影）
+   ══════════════════════════════════════════════════════════════════════════ */
+[data-theme='dark'] {
+  /* 海拔越高表面越亮（Material 3 / Apple Dark Elevation 原则） */
+  --surface-0: #111113; /* 页面画布 / 沉底区 */
+  --surface-1: #18181b; /* 静态卡片 / 面板 */
+  --surface-2: #212126; /* 悬浮栏 / 悬停表面 / 侧栏控件 */
+  --surface-3: #2a2a31; /* 下拉菜单 / Popover / 浮条 */
+  --surface-4: #32323b; /* 模态弹窗 / Dialog / 抽屉 */
+
+  --bg: var(--surface-0);
+  --bg-elev: var(--surface-1);
+  --bg-sunken: #0b0b0d;
+  --bg-hover: rgba(240, 238, 233, 0.07);
+  --bg-active: rgba(45, 212, 191, 0.14);
+
+  /* 文字层级（在 surface-1/2/3 上均通过 AA ≥ 4.5:1） */
+  --fg: #f0eee9;             /* 16.27:1 */
+  --fg-muted: #b5b1a8;       /* 7.41:1 on surface-2 */
+  --fg-subtle: #99958d;      /* 5.94:1 on surface-1 / 4.72:1 on surface-3 */
+  --fg-placeholder: #6d6a64; /* 仅 placeholder */
+
+  /* 暗色模式下 1px 亮边框是层级核心 */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+
+  /* 品牌主色 */
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-fg: #062b28;
+  --accent-soft: rgba(45, 212, 191, 0.16);
+
+  /* 语义色（暗色提亮，确保 ≥ 6:1） */
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.16);
+  --success-fg: #bbf7d0;
+
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --danger-fg: #fecaca;
+
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.16);
+  --warn-fg: #fde68a;
+
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.16);
+  --info-fg: #bfdbfe;
+
+  --star: #fbbf24;
+  --star-soft: rgba(251, 191, 36, 0.18);
+
+  /* 暗色阴影降透明 + 顶边 1px 高光，不再用 0.5~0.6 黑糊阴影 */
+  --elev-0: none;
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --elev-2: 0 4px 12px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --elev-3: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --elev-4: 0 16px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+
+  --glass-bg: rgba(33, 33, 38, 0.72);
+  --glass-bg-dense: rgba(42, 42, 49, 0.88);
+  --glass-pill-active: rgba(255, 255, 255, 0.14);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.28);
+  --glass-blur: 20px;
+  --glass-saturate: 1.6;
+  --glass-shadow: var(--elev-3);
+
+  --blob-1: rgba(45, 212, 191, 0.18);
+  --blob-2: rgba(129, 140, 248, 0.16);
+  --blob-3: rgba(251, 146, 60, 0.13);
+
+  --ios-glass-ring: rgba(0, 0, 0, 0.32);
+
+  color-scheme: dark;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Layer 2 · 语义值（护眼米黄主题）
+   ══════════════════════════════════════════════════════════════════════════ */
+[data-theme='sepia'] {
+  --surface-0: #f5efe4;
+  --surface-1: #fffdf7;
+  --surface-2: #fcf8ef;
+  --surface-3: #fffdf7;
+  --surface-4: #fffdf7;
+
+  --bg: var(--surface-0);
+  --bg-elev: var(--surface-1);
+  --bg-sunken: #ece4d3;
+  --bg-hover: rgba(51, 46, 36, 0.055);
+  --bg-active: rgba(20, 105, 95, 0.1);
+
+  --fg: #332e24;             /* 11.78:1 */
+  --fg-muted: #5c5342;       /* 6.62:1 */
+  --fg-subtle: #706552;      /* 5.00:1 on bg / 5.62:1 on card */
+  --fg-placeholder: #9c917c;
+
+  --border-subtle: rgba(80, 65, 40, 0.09);
+  --border: #e1d7c3;
+  --border-strong: #cfc3ab;
+
+  --accent: #14695f;
+  --accent-hover: #0f574f;
+  --accent-fg: #fffdf7;
+  --accent-soft: rgba(20, 105, 95, 0.11);
+
+  --success: #166534;
+  --success-soft: rgba(22, 101, 52, 0.11);
+  --success-fg: #14532d;
+
+  --danger: #9f291d;
+  --danger-soft: rgba(159, 41, 29, 0.11);
+  --danger-fg: #7f1d1d;
+
+  --warn: #9a5108;
+  --warn-soft: rgba(154, 81, 8, 0.12);
+  --warn-fg: #78350f;
+
+  --info: #1e40af;
+  --info-soft: rgba(30, 64, 175, 0.11);
+  --info-fg: #1e3a8a;
+
+  --star: #b45309;
+  --star-soft: rgba(180, 83, 9, 0.14);
+
+  --elev-0: none;
+  --elev-1: 0 1px 3px rgba(64, 52, 34, 0.07), 0 1px 2px rgba(64, 52, 34, 0.04);
+  --elev-2: 0 4px 12px rgba(64, 52, 34, 0.09), 0 1px 3px rgba(64, 52, 34, 0.05);
+  --elev-3: 0 8px 24px rgba(64, 52, 34, 0.13), 0 2px 6px rgba(64, 52, 34, 0.06);
+  --elev-4: 0 16px 36px rgba(64, 52, 34, 0.16), 0 4px 12px rgba(64, 52, 34, 0.08);
+
+  --glass-bg: rgba(255, 252, 244, 0.76);
+  --glass-bg-dense: rgba(255, 252, 244, 0.9);
+  --glass-pill-active: rgba(255, 253, 248, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -0.5px 0 rgba(80, 65, 40, 0.06);
+  --glass-blur: 18px;
+  --glass-saturate: 1.7;
+  --glass-shadow: var(--elev-3);
+
+  --blob-1: rgba(20, 105, 95, 0.22);
+  --blob-2: rgba(160, 140, 200, 0.18);
+  --blob-3: rgba(200, 150, 90, 0.16);
+
+  --ios-glass-ring: rgba(80, 65, 40, 0.1);
+
+  color-scheme: light;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Layer 3 · 组件值（桌面默认 + 移动端响应式覆写）
+   ══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --radius-btn: var(--radius-sm);
+  --radius-card: var(--radius-lg);
+  --radius-modal: var(--radius-lg);
+  --radius-sheet: var(--radius-xl);
+  --radius-pill: var(--radius-full);
+
+  --comp-body-size: var(--fs-md);
+  --comp-ui-size: var(--fs-base);
+  --comp-card-title-size: var(--fs-md);
+  --comp-card-meta-size: var(--fs-xs);
+  --comp-page-title-size: var(--fs-2xl);
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --comp-body-size: var(--fs-lg);      /* 手机正文 16px */
+    --comp-ui-size: var(--fs-md);        /* 手机列表/控件 14px */
+    --comp-card-title-size: var(--fs-lg);/* 手机卡片标题 16px */
+    --comp-card-meta-size: var(--fs-sm); /* 手机辅助信息 12px */
+    --comp-page-title-size: var(--fs-3xl);/* 手机 iOS 大标题 28px */
+  }
+}

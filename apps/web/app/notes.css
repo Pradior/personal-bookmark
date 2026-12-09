@@ -47,7 +47,7 @@
 .notes-tree-item.is-active {
   background: var(--bg-active);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .notes-tree-item.is-child {
@@ -65,7 +65,7 @@
 
 .notes-tree-form .input {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 
@@ -93,7 +93,7 @@
 
 .notes-search .input {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   background: var(--bg-sunken);
   border-color: transparent;
 }
@@ -133,8 +133,8 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
   color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,12 +142,12 @@
 }
 
 .notes-pin {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .notes-card-excerpt {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--fg-muted);
   display: -webkit-box;
@@ -161,7 +161,7 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
 }
 
@@ -172,7 +172,7 @@
 .notes-empty {
   padding: 20px 10px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-subtle);
 }
 
@@ -189,7 +189,7 @@
   margin: auto;
   padding: 40px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-base);
   color: var(--fg-muted);
 }
 
@@ -206,14 +206,14 @@
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 18px;
-  font-weight: 650;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
   outline: none;
 }
 
 .notes-title-input::placeholder {
   color: var(--fg-subtle);
-  font-weight: 400;
+  font-weight: var(--fw-regular);
 }
 
 .notes-editor-actions {
@@ -224,7 +224,7 @@
 }
 
 .notes-save {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
   min-width: 48px;
   text-align: right;
@@ -249,7 +249,7 @@
 .notes-toolbar .btn {
   height: 26px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
@@ -257,7 +257,7 @@
   display: flex;
   gap: 12px;
   padding: 8px var(--space-4);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .notes-tags {
@@ -272,7 +272,7 @@
 .notes-tags .input,
 .notes-tags .select {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .notes-textarea {
@@ -284,7 +284,7 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--font-read, ui-monospace, monospace);
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.85;
   resize: none;
   outline: none;
@@ -295,7 +295,7 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-3) var(--space-4) 64px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.85;
 }
 
@@ -332,7 +332,7 @@
 
 .notes-preview img {
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 @media (max-width: 1023px) {
@@ -375,12 +375,12 @@
   justify-content: space-between;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .notes-history-empty {
   padding: 16px 12px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.7;
   color: var(--fg-muted);
 }
@@ -401,19 +401,19 @@
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .notes-history-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
 }
 
 .notes-history-title {
   margin-top: 3px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -422,7 +422,7 @@
 .notes-history-snippet {
   margin: 2px 0 6px;
   color: var(--fg-muted);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   max-height: 3em;
   overflow: hidden;
@@ -435,7 +435,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 var(--space-4) 8px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .notes-attachments-label {
@@ -465,7 +465,7 @@
   width: 16px;
   height: 16px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--fg-subtle);
   cursor: pointer;
@@ -504,7 +504,7 @@
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
   overflow: hidden;
@@ -539,7 +539,7 @@
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -597,7 +597,7 @@
   border-radius: var(--radius-pill);
   background: var(--bg-sunken);
   border: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
@@ -605,14 +605,14 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-fg);
-  font-weight: 600;
-  font-size: 13px;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-base);
 }
 
 .mm-d2 {
   border-color: var(--accent);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 /* ── 公开分享页（/s/<token>） ───────────────────────── */
@@ -627,24 +627,24 @@
   margin: 0 auto;
   padding: 36px 32px 28px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--bg-elev);
   box-shadow: var(--shadow-card);
 }
 
 .share-head h1 {
   margin: 0 0 6px;
-  font-size: 21px;
+  font-size: var(--fs-2xl);
   line-height: 1.35;
 }
 
 .share-head p {
   margin: 0 0 20px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .share-body {
-  font-size: 16px;
+  font-size: var(--fs-lg);
   line-height: 1.85;
 }
 
@@ -657,13 +657,13 @@
 
 .share-body img {
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .share-body pre {
   overflow-x: auto;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
 }
 
@@ -678,7 +678,7 @@
   margin-top: 28px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 @media (max-width: 640px) {
@@ -687,7 +687,7 @@
   }
 
   .share-head h1 {
-    font-size: 21px;
+    font-size: var(--fs-2xl);
   }
 }
 
@@ -715,7 +715,7 @@
 .rich-content {
   min-height: 100%;
   outline: none;
-  font-size: 16px;
+  font-size: var(--fs-lg);
   line-height: 1.85;
   color: var(--fg);
 }
@@ -767,7 +767,7 @@
   font-size: 0.9em;
   background: var(--bg-sunken);
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .rich-content pre code {
@@ -782,7 +782,7 @@
 
 .rich-content img {
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .rich-content hr {
@@ -798,7 +798,7 @@
   left: var(--space-4);
   margin: 0;
   color: var(--fg-subtle);
-  font-size: 14px;
+  font-size: var(--fs-md);
   pointer-events: none;
 }
 
@@ -833,7 +833,7 @@
 }
 
 .notes-ai-meta {
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .notes-ai-text {
@@ -843,7 +843,7 @@
   padding: 8px 10px;
   border-radius: var(--radius-btn);
   background: var(--bg-sunken);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -863,11 +863,11 @@
   height: 34px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -881,9 +881,9 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.24);
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1;
 }
 
@@ -894,10 +894,10 @@
   height: 34px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -909,7 +909,7 @@
 }
 
 .tree-more-caret {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
 }
 
@@ -924,9 +924,9 @@
   padding: 6px;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elev);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  border-radius: var(--radius-md);
+  background: var(--surface-4);
+  box-shadow: var(--elev-4);
 }
 
 .tree-menu-item {
@@ -937,10 +937,10 @@
   height: 32px;
   padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg);
-  font-size: 13px;
+  font-size: var(--fs-base);
   text-align: left;
   cursor: pointer;
 }
@@ -957,7 +957,7 @@
 .tree-menu-icon {
   width: 18px;
   text-align: center;
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 
 .tree-menu-label {
@@ -974,8 +974,8 @@
   border-radius: var(--radius-pill);
   background: var(--bg-sunken);
   color: var(--fg-subtle);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
 }
 
 /* 树行 */
@@ -988,7 +988,7 @@
 .tree-item.is-active {
   background: var(--bg-active);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .tree-item.is-child {
@@ -1013,7 +1013,7 @@
 
 .tree-form .input {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 
@@ -1025,7 +1025,7 @@
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-muted);
   cursor: pointer;
@@ -1070,7 +1070,7 @@
   height: 12px;
   border: 2px solid var(--border-strong);
   border-top-color: var(--accent);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   animation: tb-spin 0.8s linear infinite;
 }
 
@@ -1102,12 +1102,12 @@
 
 .notes-create-bar .tree-new {
   height: 32px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .notes-create-bar .tree-more {
   height: 32px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* 笔记列表栏的页面标题（全部笔记 / 当前笔记本名） */
@@ -1115,7 +1115,7 @@
   margin: 0;
   padding: var(--space-3) var(--space-2) 0;
   font-size: var(--fs-2xl);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   letter-spacing: -0.01em;
 }
 

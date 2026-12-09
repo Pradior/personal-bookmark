@@ -20,13 +20,13 @@
 
 .tables-home-head h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-xl);
 }
 
 .tables-empty {
   padding: 40px 0;
   color: var(--fg-muted);
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1.9;
 }
 
@@ -66,7 +66,7 @@
   padding: 0 6px;
   border-radius: var(--radius-pill);
   background: var(--bg-sunken);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
 }
 
@@ -89,7 +89,7 @@
 
 .table-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-xl);
   cursor: text;
 }
 
@@ -97,8 +97,8 @@
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 18px;
-  font-weight: 650;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
   outline: none;
 }
 
@@ -112,7 +112,7 @@
 .table-search {
   width: 160px;
   height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .table-fields {
@@ -138,7 +138,7 @@
   padding: 2px 4px 2px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   background: var(--bg-sunken);
 }
 
@@ -146,7 +146,7 @@
   width: 16px;
   height: 16px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--fg-subtle);
   cursor: pointer;
@@ -168,12 +168,12 @@
   flex: 1;
   min-width: 120px;
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .table-field-form .select {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* 网格 */
@@ -190,7 +190,7 @@
   border-collapse: collapse;
   width: max-content;
   min-width: 100%;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .grid th,
@@ -208,7 +208,7 @@
   top: 0;
   z-index: 1;
   background: var(--bg-sunken);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
 
@@ -258,7 +258,7 @@
   min-width: 40px;
   text-align: center !important;
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .row-del {
@@ -271,7 +271,7 @@
   width: 20px;
   height: 20px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--fg-subtle);
   cursor: pointer;
@@ -289,7 +289,7 @@
 }
 
 .table-hint {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.7;
 }
 

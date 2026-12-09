@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import './tokens.css';
 import './globals.css';
 // 强调色与设置页布局单独一个文件：globals.css 已经 2200 行，
 // 再往里塞 300 行调色板会变得难找
@@ -22,8 +23,8 @@ import { env } from '@/lib/env';
  */
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
+    { media: '(prefers-color-scheme: light)', color: '#f5f4f1' },
+    { media: '(prefers-color-scheme: dark)', color: '#111113' },
   ],
   colorScheme: 'light dark',
   width: 'device-width',

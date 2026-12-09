@@ -30,11 +30,11 @@
 
 /* ── 侧边栏：通透液态玻璃 + 胶囊搜索/新增 + 清晰层级 ──── */
 .sidebar {
-  border-right: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg);
+  border-right: 1px solid var(--border-subtle);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   backdrop-filter: blur(24px) saturate(190%);
-  box-shadow: var(--ios-glass-specular);
+  box-shadow: var(--glass-specular);
   padding: 14px 12px 12px;
 }
 
@@ -43,8 +43,8 @@
 }
 
 .brand-name {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
   letter-spacing: -0.01em;
 }
 
@@ -57,10 +57,10 @@
 .sidebar-search-form {
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--elev-1), var(--glass-specular);
   transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 
@@ -77,11 +77,11 @@
   height: 36px;
   padding: 0;
   line-height: 1;
-  border-radius: 999px;
-  border: 1px solid var(--ios-glass-border);
-  background: var(--ios-glass-bg-dense);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-dense);
   color: var(--accent);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), var(--ios-glass-specular);
+  box-shadow: var(--elev-1), var(--glass-specular);
   transition: background 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
 }
 
@@ -99,86 +99,87 @@
 /* 导航项：圆润高亮 + 更清晰的计数徽标 */
 .nav-item {
   padding: 8px 10px;
-  border-radius: 11px;
-  font-size: 13.5px;
+  border-radius: var(--radius-md);
+  font-size: var(--comp-ui-size);
 }
 
 .nav-item[aria-current='page'] {
-  background: var(--ios-glass-pill-active);
+  background: var(--glass-pill-active);
   color: var(--accent);
-  font-weight: 650;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), var(--ios-glass-specular);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--elev-1), var(--glass-specular);
 }
 
 .count {
   min-width: 22px;
   padding: 0 6px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   color: var(--fg-muted);
 }
 
 .count.is-zero {
-  opacity: 0.6;
+  opacity: 0.65;
 }
 
 /* 侧栏底部主题切换胶囊 */
 .theme-switch {
   padding: 3px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--glass-specular);
 }
 
 .theme-switch button {
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--radius-full);
+  font-size: var(--fs-sm);
   padding: 4px 10px;
 }
 
 .theme-switch button[aria-pressed='true'] {
-  background: var(--ios-glass-pill-active);
+  background: var(--glass-pill-active);
   color: var(--accent);
-  font-weight: 650;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--elev-1);
 }
 
 /* ── 中间列表区：玻璃顶栏 + 胶囊工具 + 真正的双列宫格 ──── */
 .list-pane {
-  border-right: 1px solid var(--ios-card-border);
+  border-right: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.22);
 }
 
 [data-theme='dark'] .list-pane {
-  background: rgba(14, 14, 17, 0.32);
+  background: rgba(17, 17, 19, 0.36);
 }
 
 .topbar {
   height: 60px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(190%);
   backdrop-filter: blur(22px) saturate(190%);
-  box-shadow: var(--ios-glass-specular);
+  box-shadow: var(--glass-specular);
 }
 
 .topbar-title {
-  font-size: 20px;
-  font-weight: 750;
+  font-size: var(--comp-page-title-size);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
   letter-spacing: -0.02em;
 }
 
 .sort-select {
   height: 32px;
   padding: 0 26px 0 12px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background-color: var(--ios-glass-bg-dense);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04), var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background-color: var(--glass-bg-dense);
+  box-shadow: var(--elev-1), var(--glass-specular);
   color: var(--fg-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   background-position:
     calc(100% - 13px) 13px,
     calc(100% - 9px) 13px;
@@ -186,22 +187,22 @@
 
 .layout-toggle {
   padding: 3px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04), var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--elev-1), var(--glass-specular);
 }
 
 .layout-btn {
   width: 28px;
   height: 26px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 
 .layout-btn.is-on {
-  background: var(--ios-glass-pill-active);
+  background: var(--glass-pill-active);
   color: var(--accent);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--elev-1);
 }
 
 /* 类别筛选条：与移动版一致的液态玻璃胶囊 */
@@ -212,12 +213,12 @@
 
 .source-chip {
   padding: 4px 12px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: var(--ios-glass-specular);
-  font-size: 12.5px;
-  font-weight: 500;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--glass-specular);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
 }
 
@@ -230,7 +231,7 @@
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-fg);
-  box-shadow: 0 3px 10px var(--accent-soft);
+  box-shadow: var(--elev-2);
 }
 
 /* 列表卡片：真正能摆下双列宫格 + 16px 柔和圆角 + 玻璃按钮 */
@@ -244,38 +245,39 @@
 }
 
 .card {
-  border-radius: 16px;
-  border: 1px solid var(--ios-card-border);
-  background: var(--bg-elev);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
-  transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease), background 160ms var(--ease);
 }
 
 .card:hover {
   transform: translateY(-1.5px);
   border-color: var(--border-strong);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+  box-shadow: var(--elev-2);
 }
 
 [data-theme='dark'] .card:hover {
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  background: var(--surface-2);
+  border-color: var(--border-strong);
 }
 
 .list-pane[data-layout='grid'] .card-text {
   padding: 10px 12px 12px;
-  border-top: 1px solid var(--ios-card-border);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .list-pane[data-layout='grid'] .card-title {
-  font-size: 13.5px;
-  line-height: 1.42;
+  font-size: var(--fs-base);
+  line-height: var(--lh-snug);
 }
 
 .list-pane[data-layout='list'] .card-cover {
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
-/* 无封面图的网页卡片：居中展示网站图标 + 域名 */
+/* 无封面图的网页卡片：居中展示网站图标 + 域名（嵌套圆角：外 16px → 内 12px/8px） */
 .card-cover-favicon {
   display: flex;
   flex-direction: column;
@@ -285,7 +287,7 @@
   width: 100%;
   height: 100%;
   padding: 12px;
-  background: linear-gradient(145deg, var(--bg-sunken), var(--ios-glass-bg));
+  background: linear-gradient(145deg, var(--bg-sunken), var(--glass-bg));
   color: var(--fg-muted);
 }
 
@@ -294,10 +296,10 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 14px;
-  background: var(--bg-elev);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08), var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1), var(--glass-specular);
   overflow: hidden;
 }
 
@@ -310,7 +312,7 @@
 
 .card-favicon-host {
   max-width: 100%;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -325,7 +327,7 @@
 .list-pane[data-layout='list'] .card-favicon-badge {
   width: 40px;
   height: 40px;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
 }
 
 .list-pane[data-layout='list'] .card-favicon-badge img {
@@ -339,41 +341,41 @@
 
 .card-wrap > .item-actions .btn-icon,
 .card-wrap > .card-check {
-  border: 1px solid var(--ios-glass-border);
-  background: var(--ios-glass-bg-dense);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-dense);
   -webkit-backdrop-filter: blur(14px) saturate(180%);
   backdrop-filter: blur(14px) saturate(180%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--elev-1);
 }
 
 .card-wrap > .card-check {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 /* ── 右侧预览区：统一玻璃顶栏 + 精致空状态 ────────────── */
 .pane-reader-head {
   height: 60px;
   padding: 0 20px;
-  border-bottom: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(190%);
   backdrop-filter: blur(22px) saturate(190%);
-  box-shadow: var(--ios-glass-specular);
+  box-shadow: var(--glass-specular);
 }
 
 .pane-reader-head .tb-btn,
 .reader-topbar .tb-btn {
   width: 34px;
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid transparent;
   transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
 }
 
 .pane-reader-head .tb-btn:hover,
 .reader-topbar .tb-btn:hover {
-  background: var(--ios-glass-bg-dense);
-  border-color: var(--ios-glass-border);
+  background: var(--glass-bg-dense);
+  border-color: var(--glass-border);
 }
 
 .detail-empty {
@@ -386,16 +388,16 @@
   width: 56px;
   height: 56px;
   margin-bottom: 6px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 18px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--elev-2), var(--glass-specular);
   color: var(--accent);
 }
 
 .detail-empty-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
   color: var(--fg);
 }
 
@@ -405,11 +407,11 @@
   gap: 14px;
   margin-top: 10px;
   padding: 6px 14px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg);
-  box-shadow: var(--ios-glass-specular);
-  font-size: 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
@@ -424,13 +426,13 @@
   height: 34px;
   padding: 0 12px 0 8px;
   flex: none;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--glass-specular);
   color: var(--fg);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
 }
 
@@ -442,15 +444,15 @@
   height: 34px;
   padding: 0 13px;
   flex: none;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
   background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--accent-fg);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: var(--elev-2);
   transition: filter 140ms var(--ease), transform 120ms var(--ease);
 }
 
@@ -459,9 +461,9 @@
 }
 
 .reader-exit-btn.is-compact {
-  background: var(--ios-glass-bg-dense);
+  background: var(--glass-bg-dense);
   color: var(--fg);
-  box-shadow: var(--ios-glass-specular);
+  box-shadow: var(--glass-specular);
 }
 
 .reader-exit-btn.is-compact:hover {
@@ -494,7 +496,7 @@
 .item-star-btn.is-starred,
 .pane-reader-head .item-star-btn.is-starred,
 .reader-topbar .item-star-btn.is-starred {
-  color: #f59e0b;
+  color: var(--star);
 }
 
 .item-read-btn.is-read,
@@ -506,80 +508,91 @@
 .card-star {
   display: inline-flex;
   align-items: center;
-  color: #f59e0b;
+  color: var(--star);
 }
 
 .reader-topbar {
-  background: var(--ios-glass-bg);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   backdrop-filter: blur(24px) saturate(190%);
-  border-bottom: 1px solid var(--ios-card-border);
-  box-shadow: var(--ios-glass-specular);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: var(--glass-specular);
 }
 
 .reader-fab {
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   backdrop-filter: blur(24px) saturate(190%);
-  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+  box-shadow: var(--elev-3), var(--glass-specular);
 }
 
-/* ── 弹窗、菜单、Aa 面板：统一液态玻璃浮层 ────────────── */
+/* ── 弹窗、菜单、Aa 面板：统一液态玻璃浮层（Elevation 3/4 + 暗色 Surface 阶梯） ── */
 .modal {
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 20px;
-  background: var(--ios-glass-bg-dense);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg-dense);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
-  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+  box-shadow: var(--elev-4), var(--glass-specular);
+}
+
+[data-theme='dark'] .modal {
+  background: var(--surface-4);
+  border-color: var(--border-strong);
 }
 
 .actions-menu,
 .reader-settings-panel {
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 16px;
-  background: var(--ios-glass-bg-dense);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-dense);
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   backdrop-filter: blur(24px) saturate(190%);
-  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+  box-shadow: var(--elev-3), var(--glass-specular);
+}
+
+[data-theme='dark'] .actions-menu,
+[data-theme='dark'] .reader-settings-panel {
+  background: var(--surface-3);
+  border-color: var(--border);
 }
 
 /* ── 笔记 / 画布 / 表格 / 设置：统一顶栏与卡片圆角 ────── */
 .notes-list {
-  border-right: 1px solid var(--ios-card-border);
+  border-right: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.24);
 }
 
 [data-theme='dark'] .notes-list {
-  background: rgba(14, 14, 17, 0.32);
+  background: rgba(17, 17, 19, 0.36);
 }
 
 .notes-list-head {
   padding: 12px 14px;
-  border-bottom: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
 }
 
 .notes-create-bar .tree-new,
 .notes-create-bar .tree-more {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 
 .notes-search .input {
   height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 999px;
-  background: var(--ios-glass-bg-dense);
-  box-shadow: var(--ios-glass-specular);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--glass-specular);
 }
 
 .notes-card {
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
 }
 
@@ -593,29 +606,30 @@
   height: 60px;
   margin-bottom: 0;
   padding: 0 24px;
-  border-bottom: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(190%);
   backdrop-filter: blur(22px) saturate(190%);
-  box-shadow: var(--ios-glass-specular);
+  box-shadow: var(--glass-specular);
 }
 
 .canvas-home-head h1,
 .tables-home-head h1 {
-  font-size: 20px;
-  font-weight: 750;
+  font-size: var(--comp-page-title-size);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
   letter-spacing: -0.02em;
 }
 
 .canvas-new-buttons .btn,
 .tables-home-head .btn {
-  border-radius: 999px;
+  border-radius: var(--radius-full);
 }
 
 .canvas-new-buttons .btn {
-  border-color: var(--ios-glass-border);
-  background: var(--ios-glass-bg-dense);
-  box-shadow: var(--ios-glass-specular);
+  border-color: var(--glass-border);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--glass-specular);
 }
 
 .canvas-empty,
@@ -632,66 +646,69 @@
 
 .canvas-card,
 .tables-card {
-  border-radius: 16px;
-  border: 1px solid var(--ios-card-border);
-  background: var(--bg-elev);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
 }
 
 /* 设置页：玻璃二级导航 + 16px 卡片 + 清晰标题 */
 .settings-nav {
-  border-right: 1px solid var(--ios-card-border);
+  border-right: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.28);
   padding: 18px 12px;
 }
 
 [data-theme='dark'] .settings-nav {
-  background: rgba(14, 14, 17, 0.34);
+  background: rgba(17, 17, 19, 0.36);
 }
 
 .settings-nav-title {
   padding: 0 10px 12px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
   letter-spacing: 0.02em;
   color: var(--fg);
   text-transform: none;
 }
 
 .settings-nav a {
-  border-radius: 10px;
-  font-size: 13.5px;
+  border-radius: var(--radius-md);
+  font-size: var(--comp-ui-size);
 }
 
 .settings-nav a.is-active {
-  background: var(--ios-glass-pill-active);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), var(--ios-glass-specular);
+  background: var(--glass-pill-active);
+  box-shadow: var(--elev-1), var(--glass-specular);
 }
 
 .settings-head h1 {
-  font-size: 22px;
-  font-weight: 750;
+  font-size: var(--comp-page-title-size);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
   letter-spacing: -0.02em;
 }
 
 .panel {
-  border-radius: 16px;
-  border: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg-dense);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: var(--glass-bg-dense);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   backdrop-filter: blur(18px) saturate(180%);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), var(--ios-glass-specular);
+  box-shadow: var(--elev-1), var(--glass-specular);
 }
 
 [data-theme='dark'] .panel {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), var(--ios-glass-specular);
+  background: var(--surface-1);
+  border-color: var(--border);
+  box-shadow: var(--elev-1);
 }
 
-/* ── 统一新建菜单（侧栏 + / 移动端 +） ─────────────────── */
+/* ── 统一新建菜单（侧栏 + / 移动端 +，嵌套圆角：外 16px → 行 12px → 图标 8px） ── */
 .sidebar-search-add.is-open {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 .quick-create-menu {
@@ -701,21 +718,26 @@
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   padding: 8px;
-  border: 1px solid var(--ios-glass-border);
-  border-radius: 18px;
-  background: var(--ios-glass-bg-dense);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-dense);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
-  box-shadow: var(--ios-glass-shadow), var(--ios-glass-specular);
+  box-shadow: var(--elev-3), var(--glass-specular);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
+[data-theme='dark'] .quick-create-menu {
+  background: var(--surface-3);
+  border-color: var(--border);
+}
+
 .quick-create-section {
   padding: 4px 10px 3px;
-  font-size: 11px;
-  font-weight: 650;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.04em;
   color: var(--fg-subtle);
 }
@@ -727,7 +749,7 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--fg);
   text-align: left;
@@ -736,7 +758,7 @@
 }
 
 .quick-create-item:hover:not(:disabled) {
-  background: var(--ios-glass-pill-active);
+  background: var(--glass-pill-active);
 }
 
 .quick-create-item:disabled {
@@ -750,7 +772,7 @@
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -763,13 +785,13 @@
 }
 
 .quick-create-label {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
 }
 
 .quick-create-hint {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -779,7 +801,7 @@
 .quick-create-sep {
   height: 1px;
   margin: 5px 8px;
-  background: var(--ios-card-border);
+  background: var(--border-subtle);
 }
 
 /* ── 统一搜索页：笔记分组卡片与笔记筛选条 ──────────────── */
@@ -792,8 +814,8 @@
   align-items: center;
   gap: 6px;
   margin: 4px 2px 10px;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
   color: var(--fg-muted);
 }
 
@@ -808,13 +830,13 @@
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
-  border: 1px solid var(--ios-card-border);
-  border-radius: 14px;
-  background: var(--bg-elev);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
   color: inherit;
   text-decoration: none;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-  transition: border-color 140ms var(--ease), transform 140ms var(--ease);
+  box-shadow: var(--elev-1);
+  transition: border-color 140ms var(--ease), transform 140ms var(--ease), background 140ms var(--ease);
 }
 
 .search-note-card:hover {
@@ -822,17 +844,21 @@
   text-decoration: none;
 }
 
+[data-theme='dark'] .search-note-card:hover {
+  background: var(--surface-2);
+}
+
 .search-note-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--comp-card-title-size);
+  font-weight: var(--fw-semibold);
   color: var(--fg);
-  line-height: 1.4;
+  line-height: var(--lh-snug);
 }
 
 .search-note-excerpt {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
-  line-height: 1.5;
+  line-height: var(--lh-normal);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -843,7 +869,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--fg-subtle);
 }
 
@@ -853,8 +879,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 14px;
-  border-bottom: 1px solid var(--ios-card-border);
-  font-size: 12.5px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
@@ -880,11 +906,11 @@
   height: 24px;
   padding: 0 4px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-subtle);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   cursor: pointer;
   opacity: 0;
   transition: opacity 120ms var(--ease), background 120ms var(--ease), color 120ms var(--ease);
@@ -897,14 +923,14 @@
 }
 
 .nav-col-del:hover {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .nav-col-del.is-confirm {
   padding: 0 7px;
   background: var(--danger);
-  color: #fff;
+  color: var(--neutral-0);
 }
 
 .topbar-extra {
@@ -930,13 +956,13 @@
   height: 30px;
   width: 148px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .btn.is-danger-btn {
   border-color: var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--neutral-0);
 }
 
 /* ── 全部笔记页精简顶栏（与未读/已收藏顶栏等高对齐） ──── */
@@ -947,18 +973,19 @@
   gap: 10px;
   height: 60px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--ios-card-border);
-  background: var(--ios-glass-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--glass-bg);
   -webkit-backdrop-filter: blur(22px) saturate(190%);
   backdrop-filter: blur(22px) saturate(190%);
-  box-shadow: var(--ios-glass-specular);
+  box-shadow: var(--glass-specular);
   flex: none;
 }
 
 .notes-list-topbar .notes-page-title {
   padding: 0;
-  font-size: 20px;
-  font-weight: 750;
+  font-size: var(--comp-page-title-size);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
   letter-spacing: -0.02em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -967,7 +994,7 @@
 
 .notes-count {
   flex: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-subtle);
   white-space: nowrap;
 }

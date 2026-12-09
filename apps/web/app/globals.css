@@ -1,153 +1,7 @@
 /* ==========================================================================
-   个人bookmark —— 设计令牌与界面骨架
-   对应 SPEC §9.6（Design Tokens）与 §9.2（响应式三档）
+   个人bookmark —— 界面骨架与基础组件
+   设计令牌已统一收口至 tokens.css（Layer 1 原始值 → Layer 2 语义值 → Layer 3 组件值）
    ========================================================================== */
-
-/* ── 令牌：浅色（默认） ─────────────────────────────── */
-:root {
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-8: 32px;
-
-  --radius-card: 12px;
-  --radius-btn: 8px;
-  --radius-pill: 999px;
-
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
-  --font-read: "Source Han Serif SC", "Songti SC", "Noto Serif CJK SC", serif;
-
-  --read-size: 18px;
-  --read-line-height: 1.8;
-  --read-para-gap: 1em;
-  --read-max-width: 68ch;
-
-  --dur-fast: 120ms;
-  --dur-base: 200ms;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  --sidebar-w: 240px;
-  --list-w: 400px;
-  --topbar-h: 56px;
-
-  /* 色板 */
-  --bg: #fbfaf8;
-  --bg-elev: #ffffff;
-  --bg-sunken: #f4f2ee;
-  --bg-hover: rgba(28, 27, 25, 0.045);
-  --bg-active: rgba(15, 118, 110, 0.09);
-  --fg: #1c1b19;
-  --fg-muted: #6b6862;
-  --fg-subtle: #9a968e;
-  --border: #e6e2da;
-  --border-strong: #d6d1c7;
-  --accent: #0f766e;
-  --accent-hover: #0d6560;
-  --accent-fg: #ffffff;
-  --accent-soft: rgba(15, 118, 110, 0.1);
-  --danger: #b42318;
-  --danger-soft: rgba(180, 35, 24, 0.1);
-  --warn: #b54708;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.12);
-
-  /* ── 玻璃拟态（只用于导航与浮层，见下方 .glass 说明） ── */
-  --glass-bg: rgba(255, 255, 255, 0.46);
-  --glass-bg-strong: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.6);
-  /* 1px 内高光：没有它，半透明面板就只是"色块" */
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --glass-blur: 16px;
-  --glass-saturate: 1.8;
-  --glass-shadow: 0 8px 28px rgba(28, 27, 25, 0.12);
-
-  /* 背景光斑：玻璃必须"背后有东西"才看得出效果 */
-  --blob-1: rgba(15, 118, 110, 0.28);
-  --blob-2: rgba(99, 102, 241, 0.26);
-  --blob-3: rgba(244, 114, 82, 0.22);
-
-  color-scheme: light;
-}
-
-/* ── 令牌：深色 ─────────────────────────────────────── */
-[data-theme='dark'] {
-  --bg: #151412;
-  --bg-elev: #1d1c19;
-  --bg-sunken: #0f0e0d;
-  --bg-hover: rgba(237, 234, 228, 0.06);
-  --bg-active: rgba(45, 212, 191, 0.12);
-  --fg: #edeae4;
-  --fg-muted: #a29e96;
-  --fg-subtle: #6e6a63;
-  --border: #2a2825;
-  --border-strong: #3a3733;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-fg: #062b28;
-  --accent-soft: rgba(45, 212, 191, 0.14);
-  --danger: #f97066;
-  --danger-soft: rgba(249, 112, 102, 0.14);
-  --warn: #fdb022;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.6);
-
-  /* 深色下玻璃用"白光薄涂"而不是白色半透明，否则会发灰 */
-  --glass-bg: rgba(38, 37, 33, 0.42);
-  --glass-bg-strong: rgba(38, 37, 33, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-blur: 18px;
-  --glass-saturate: 1.6;
-  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
-
-  --blob-1: rgba(45, 212, 191, 0.22);
-  --blob-2: rgba(129, 140, 248, 0.2);
-  --blob-3: rgba(251, 146, 60, 0.16);
-
-  color-scheme: dark;
-}
-
-/* ── 令牌：护眼（米黄） ─────────────────────────────── */
-[data-theme='sepia'] {
-  --bg: #faf6ee;
-  --bg-elev: #fffdf7;
-  --bg-sunken: #f2ecdf;
-  --bg-hover: rgba(51, 46, 36, 0.05);
-  --bg-active: rgba(20, 105, 95, 0.09);
-  --fg: #332e24;
-  --fg-muted: #6f6552;
-  --fg-subtle: #9c917c;
-  --border: #e3dac6;
-  --border-strong: #d3c8b0;
-  --accent: #14695f;
-  --accent-hover: #0f574f;
-  --accent-fg: #fffdf7;
-  --accent-soft: rgba(20, 105, 95, 0.1);
-  --danger: #a32a1e;
-  --danger-soft: rgba(163, 42, 30, 0.1);
-  --warn: #95590a;
-  --shadow-card: 0 1px 2px rgba(80, 70, 50, 0.08);
-  --shadow-pop: 0 8px 24px rgba(80, 70, 50, 0.16);
-
-  /* 护眼主题的玻璃偏米色，不要用纯白（会显得脏） */
-  --glass-bg: rgba(255, 253, 247, 0.5);
-  --glass-bg-strong: rgba(255, 253, 247, 0.84);
-  --glass-border: rgba(255, 255, 255, 0.55);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --glass-blur: 16px;
-  --glass-saturate: 1.7;
-  --glass-shadow: 0 8px 28px rgba(80, 70, 50, 0.16);
-
-  --blob-1: rgba(20, 105, 95, 0.24);
-  --blob-2: rgba(160, 140, 200, 0.2);
-  --blob-3: rgba(200, 150, 90, 0.18);
-
-  color-scheme: light;
-}
 
 /* ── 基础 ───────────────────────────────────────────── */
 *,
@@ -167,7 +21,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -269,8 +123,8 @@ button {
   border-radius: var(--radius-btn);
   background: var(--bg-elev);
   color: var(--fg);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
   transition: background var(--dur-fast) var(--ease),
     border-color var(--dur-fast) var(--ease);
 }
@@ -317,12 +171,12 @@ button {
   border-radius: var(--radius-btn);
   background: var(--bg);
   color: var(--fg);
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-family: inherit;
 }
 
 .input::placeholder {
-  color: var(--fg-subtle);
+  color: var(--fg-placeholder);
 }
 
 .input:focus {
@@ -336,12 +190,12 @@ button {
   min-width: 18px;
   padding: 1px 5px;
   border: 1px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-sunken);
   color: var(--fg-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
   text-align: center;
 }
 
@@ -397,11 +251,11 @@ button {
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
   flex: none;
 }
 
@@ -416,8 +270,8 @@ button {
 }
 
 .brand-name {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -442,8 +296,8 @@ button {
   justify-content: space-between;
   padding: var(--space-1) var(--space-2);
   color: var(--fg-subtle);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -458,7 +312,7 @@ button {
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--fg-muted);
-  font-size: 13px;
+  font-size: var(--fs-base);
   text-align: left;
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease),
@@ -474,7 +328,7 @@ button {
 .nav-item[aria-current='page'] {
   background: var(--bg-active);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .nav-item .glyph {
@@ -498,9 +352,13 @@ button {
   border-radius: var(--radius-pill);
   background: var(--bg-hover);
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  line-height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  line-height: 1;
   text-align: center;
 }
 
@@ -522,7 +380,7 @@ button {
 .nav-empty {
   padding: var(--space-2);
   color: var(--fg-subtle);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* ── 列表区 ─────────────────────────────────────────── */
@@ -591,14 +449,14 @@ button {
 
 .card-cover {
   aspect-ratio: 4 / 3;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
   overflow: hidden;
 }
 
 .card-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -609,7 +467,7 @@ button {
 .card-meta {
   margin-top: var(--space-2);
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   display: flex;
   gap: var(--space-2);
 }
@@ -631,21 +489,21 @@ button {
   place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 24px;
+  font-size: var(--fs-3xl);
 }
 
 .empty-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
 }
 
 .empty-desc {
   max-width: 34ch;
   color: var(--fg-muted);
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1.7;
 }
 
@@ -656,7 +514,7 @@ button {
   flex-wrap: wrap;
   justify-content: center;
   color: var(--fg-subtle);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* ── 阅读区占位（第三栏） ───────────────────────────── */
@@ -686,7 +544,7 @@ button {
   justify-content: center;
   gap: var(--space-2);
   color: var(--fg-subtle);
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 /* ── 提示条 ─────────────────────────────────────────── */
@@ -699,7 +557,7 @@ button {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-btn);
   background: var(--bg-sunken);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 
@@ -711,9 +569,9 @@ button {
 
 .banner code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-active);
 }
 
@@ -735,7 +593,7 @@ button {
   background: transparent;
   color: var(--fg-muted);
   padding: 3px 9px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 
@@ -759,7 +617,7 @@ button {
   max-width: 340px;
   padding: var(--space-6);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--bg-elev);
   box-shadow: var(--shadow-pop);
 }
@@ -772,13 +630,13 @@ button {
 }
 
 .login-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
 }
 
 .login-sub {
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   margin-bottom: var(--space-5);
   line-height: 1.6;
 }
@@ -797,7 +655,7 @@ button {
   border-radius: var(--radius-btn);
   background: var(--danger-soft);
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .login-foot {
@@ -805,7 +663,7 @@ button {
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.7;
 }
 
@@ -820,7 +678,7 @@ button {
   gap: 2px;
   padding: var(--space-2) 0;
   border-radius: 0;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   justify-content: center;
 }
 
@@ -858,14 +716,14 @@ button {
 
 .panel-title {
   margin: 0 0 var(--space-1);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
 }
 
 .panel-desc {
   margin: 0 0 var(--space-4);
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 
@@ -874,12 +732,12 @@ button {
   grid-template-columns: 96px 1fr;
   gap: var(--space-2) var(--space-3);
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-base);
 }
 
 .kv dt {
   color: var(--fg-subtle);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .kv dd {
@@ -900,15 +758,15 @@ button {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .table th {
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
   color: var(--fg-subtle);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.04em;
   text-align: left;
   text-transform: uppercase;
@@ -935,7 +793,7 @@ button {
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .code-block pre {
@@ -944,7 +802,7 @@ button {
   overflow-x: auto;
   color: var(--fg);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
 }
 
@@ -973,12 +831,12 @@ button {
   width: 100%;
   height: 100%;
   color: var(--fg-subtle);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .card-note {
   margin-top: var(--space-1);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 
@@ -1042,8 +900,8 @@ button {
 
 .reader-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
   line-height: 1.4;
   overflow: hidden;
   display: -webkit-box;
@@ -1054,7 +912,7 @@ button {
 .reader-meta {
   margin-top: 2px;
   color: var(--fg-subtle);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .reader-body {
@@ -1097,7 +955,7 @@ button {
   max-width: min(100%, 1200px);
   max-height: calc(100dvh - 140px);
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.04);
 }
 
@@ -1114,8 +972,8 @@ button {
 }
 
 .lightbox-error {
-  color: #fdb022;
-  font-size: 12px;
+  color: var(--star);
+  font-size: var(--fs-sm);
 }
 
 /* ── 速记编辑器 ─────────────────────────────────────── */
@@ -1124,7 +982,7 @@ button {
 
 
 .note-head strong {
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 
 .note-head button {
@@ -1156,9 +1014,9 @@ button {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  color: var(--neutral-0);
   cursor: pointer;
 }
 
@@ -1216,16 +1074,16 @@ button {
   -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturate));
   backdrop-filter: blur(14px) saturate(var(--glass-saturate));
   box-shadow: var(--shadow-pop), var(--glass-highlight);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   cursor: pointer;
   animation: hl-pop 120ms ease-out;
 }
 
 .hl-fab:hover {
   background: var(--accent);
-  color: var(--accent-ink, #fff);
+  color: var(--accent-fg);
 }
 
 .hl-fab:disabled {
@@ -1270,10 +1128,10 @@ button {
   z-index: 70;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 12px;
-  box-shadow: var(--shadow-pop);
+  background: var(--fg);
+  color: var(--bg-elev);
+  font-size: var(--fs-sm);
+  box-shadow: var(--elev-4);
 }
 
 .reader-fab {
@@ -1303,13 +1161,13 @@ button {
 .reader-fab .btn {
   height: 26px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .reader-fab-value {
   min-width: 20px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1318,7 +1176,7 @@ button {
 
 .card-wrap.is-focused .card {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft, rgba(15, 118, 110, 0.18));
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 
@@ -1329,10 +1187,10 @@ button {
   padding: 1px 5px;
   border: 1px solid var(--border);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   background: var(--bg-elev);
   font-family: ui-monospace, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   text-align: center;
   color: var(--fg);
 }
@@ -1367,7 +1225,7 @@ button {
 
 .kbd-help-head strong {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--fs-md);
 }
 
 .kbd-help dl {
@@ -1388,8 +1246,8 @@ button {
 
 .kbd-help dd {
   margin: 0;
-  font-size: 13px;
-  color: var(--fg-2, var(--fg));
+  font-size: var(--fs-base);
+  color: var(--fg);
 }
 
 /* ── 标签与集合（手动分类） ─────────────────────────── */
@@ -1414,7 +1272,7 @@ button {
 
 .taxonomy-label {
   flex: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
@@ -1434,21 +1292,21 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--bg-sunken);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   white-space: nowrap;
 }
 
 .tag.is-small {
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .tag button {
   border: none;
   background: none;
   padding: 0;
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1;
   color: var(--fg-muted);
   cursor: pointer;
@@ -1467,7 +1325,7 @@ button {
   background: transparent;
   color: var(--fg);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .tag-input:focus {
@@ -1485,7 +1343,7 @@ button {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 
@@ -1493,7 +1351,7 @@ button {
   border: none;
   background: none;
   padding: 0 2px;
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1;
   color: var(--fg-muted);
   cursor: pointer;
@@ -1512,7 +1370,7 @@ button {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .nav-inline-input:focus {
@@ -1559,7 +1417,7 @@ button {
   border-radius: var(--radius-pill);
   background: var(--bg-elev);
   border: 1px solid var(--border);
-  font-size: 16px;
+  font-size: var(--fs-lg);
   line-height: 1;
   color: var(--fg-muted);
 }
@@ -1579,7 +1437,7 @@ button {
   min-width: 168px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg-elev);
   box-shadow: var(--shadow-pop);
 }
@@ -1589,11 +1447,11 @@ button {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--fg);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-base);
   text-align: left;
   cursor: pointer;
 }
@@ -1610,7 +1468,7 @@ button {
 
 .actions-menu button.is-danger {
   color: var(--danger);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
 .actions-sep {
@@ -1631,13 +1489,13 @@ button {
 
 .actions-empty {
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
 .actions-error {
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--danger);
   line-height: 1.5;
 }
@@ -1659,7 +1517,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
   cursor: pointer;
   user-select: none;
@@ -1674,7 +1532,7 @@ button {
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-elev);
   border: 1px solid var(--border);
   opacity: 0;
@@ -1725,7 +1583,7 @@ button {
 
 .bulk-bar .btn {
   height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 .bulk-count {
@@ -1737,8 +1595,8 @@ button {
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
 }
 
 .bulk-collections {
@@ -1752,7 +1610,7 @@ button {
 
 .bulk-error {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
@@ -1770,7 +1628,7 @@ button {
   border-radius: var(--radius-pill);
   background: var(--bg-elev);
   color: var(--fg-muted);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-decoration: none;
   line-height: 1.7;
 }
@@ -1809,8 +1667,8 @@ button {
 }
 
 .pane-reader-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
   line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1819,7 +1677,7 @@ button {
 
 .pane-reader-meta {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--fg-muted);
 }
 
@@ -1836,7 +1694,7 @@ button {
 /* 卡片被选中时的视觉反馈（预览中） */
 .card-wrap.is-previewing .card {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft, rgba(15, 118, 110, 0.16));
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 /* ── 修改密码表单 ───────────────────────────────────── */
@@ -1855,7 +1713,7 @@ button {
 }
 
 .field-label {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-muted);
 }
 
@@ -1868,15 +1726,15 @@ button {
   max-width: 720px;
   margin: 8px auto 48px;
   padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 12px);
-  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
 }
 
 .hl-list-title {
   margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.02em;
 }
 
@@ -1891,7 +1749,7 @@ button {
   align-items: flex-start;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--border);
 }
 
 .hl-list-item:last-child {
@@ -1906,11 +1764,11 @@ button {
   background: none;
   text-align: left;
   font: inherit;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  color: var(--fg);
   cursor: pointer;
-  border-left: 3px solid rgba(234, 179, 8, 0.75);
+  border-left: 3px solid var(--star);
   padding-left: 8px;
 }
 
@@ -1933,7 +1791,7 @@ button {
 .search-hit {
   background: rgba(250, 204, 21, 0.4);
   color: inherit;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   padding: 0 1px;
 }
 
@@ -1955,12 +1813,12 @@ button {
 .load-more-end {
   text-align: center;
   padding: 14px 0 24px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* ── 集合拖拽排序 ───────────────────────────────────── */
 .nav-drag {
-  border-radius: var(--radius-sm, 8px);
+  border-radius: var(--radius-sm);
   cursor: grab;
 }
 
@@ -1973,23 +1831,23 @@ button {
 }
 
 .nav-drag:hover {
-  background: var(--hover-surface, rgba(0, 0, 0, 0.03));
+  background: var(--bg-hover);
 }
 
 /* ── 自动分类面板：L3 状态 ──────────────────────────── */
 .classify-llm {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px dashed var(--border);
 }
 
 .classify-llm .badge {
   margin-left: 8px;
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--subtle-ink, #6b6a66);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
 }
 
 .classify-llm .badge.is-on {
@@ -2001,8 +1859,8 @@ button {
 .quick-save-steps {
   margin: 8px 0 12px;
   padding-left: 20px;
-  font-size: 12px;
-  line-height: 1.75;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
 }
 
 .quick-save-steps li {
@@ -2012,10 +1870,10 @@ button {
 .quick-save-code {
   margin: 6px 0;
   padding: 8px 10px;
-  border-radius: var(--radius-sm, 8px);
-  background: var(--surface-sunken, rgba(0, 0, 0, 0.04));
-  font-size: 12px;
-  line-height: 1.8;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-relaxed);
   word-break: break-all;
 }
 
@@ -2028,8 +1886,8 @@ button {
 }
 
 .brand.is-large .brand-name {
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
   letter-spacing: 0.01em;
 }
 
@@ -2052,8 +1910,8 @@ button {
   align-items: center;
   justify-content: space-between;
   padding: 2px var(--space-2) 6px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.06em;
   color: var(--fg-subtle);
 }
@@ -2065,7 +1923,7 @@ button {
 .nb-emoji {
   flex: none;
   width: 16px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-align: center;
 }
 
@@ -2075,7 +1933,7 @@ button {
 
 .nav-hint {
   padding: 2px var(--space-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--fg-subtle);
 }
 
@@ -2099,9 +1957,9 @@ button {
   overflow-y: auto;
   padding: 18px 20px 16px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--bg-elev);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+  box-shadow: var(--elev-4);
 }
 
 .modal-head {
@@ -2113,18 +1971,18 @@ button {
 
 .modal-head h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
 }
 
 .modal-close {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-subtle);
-  font-size: 18px;
+  font-size: var(--fs-xl);
   line-height: 1;
   cursor: pointer;
 }
@@ -2140,11 +1998,11 @@ button {
   box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
   color: var(--fg);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-base);
   line-height: 1.7;
   resize: vertical;
   outline: none;
@@ -2179,9 +2037,9 @@ button {
   align-items: baseline;
   gap: 8px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
-  font-size: 11px;
+  font-size: var(--fs-xs);
 }
 
 .modal-row-url {
@@ -2246,8 +2104,11 @@ button {
   border: 0;
   background: transparent;
   color: var(--fg-subtle);
-  font-size: 10px;
-  line-height: 30px;
+  font-size: var(--fs-xs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   text-align: center;
   cursor: pointer;
   padding: 0;
@@ -2267,30 +2128,19 @@ button {
   min-width: 0;
 }
 
-/* ── 字号比例尺（全站统一从这里取，别再写散落的 px） ── *
- * 2xs 10 / xs 11 / sm 12 / base 13 / md 14 / lg 16 / xl 18 / 2xl 21
- */
-:root {
-  --fs-2xs: 10px;
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-base: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 18px;
-  --fs-2xl: 21px;
-}
+/* ── 字号排版映射（8 级比例尺已收口至 tokens.css） ── */
 
-/* 页面标题：统一 21px（收件箱/表格/画布/笔记/设置/回收站） */
+/* 页面标题：走 Layer 3 组件令牌（桌面 20px / 手机 28px） */
 .topbar-title,
 .settings-head h1,
 .tables-home-head h1,
 .canvas-home-head h1,
 .trash-head h1,
 .notes-page-title {
-  font-size: var(--fs-2xl);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--comp-page-title-size);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.015em;
 }
 
 /* 辅助信息统一 11px */
@@ -2318,7 +2168,7 @@ button {
   height: 32px;
   padding: 0 9px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
 }
 
@@ -2356,11 +2206,11 @@ button {
   height: 32px;
   padding: 0;
   border: 1px solid var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
   line-height: 0;
   cursor: pointer;
 }
@@ -2380,7 +2230,7 @@ button {
 /* ── 侧栏：分组标题加大着重 ─────────────────────────── */
 .nav-group-title {
   font-size: var(--fs-base);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   letter-spacing: 0.02em;
   color: var(--fg);
   padding: 2px var(--space-2) 8px;
@@ -2449,7 +2299,7 @@ button {
 
 .trash-title {
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2491,7 +2341,7 @@ button {
 .topbar-title {
   margin: 0;
   font-size: var(--fs-2xl);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   letter-spacing: -0.01em;
 }
 
@@ -2507,7 +2357,7 @@ button {
   height: 30px;
   padding: 0 24px 0 8px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
   color: var(--fg-muted);
   font-size: var(--fs-sm);
@@ -2531,7 +2381,7 @@ button {
   display: flex;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
 }
 
@@ -2541,7 +2391,7 @@ button {
   width: 28px;
   height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-subtle);
   cursor: pointer;
@@ -2562,7 +2412,7 @@ button {
   width: 14px;
   height: 12px;
   border: 1px solid currentColor;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   opacity: 0.85;
 }
 
@@ -2607,7 +2457,7 @@ button {
 .source-chip.is-on {
   background: var(--accent);
   color: var(--accent-fg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 /* ── 卡片：Cubox 式（封面 → 分隔线 → 标题 → meta） ── */
@@ -2701,7 +2551,7 @@ button {
   width: 100%;
   max-height: 70vh;
   border-radius: var(--radius-card);
-  background: #000;
+  background: var(--neutral-950);
 }
 
 .video-error {
@@ -2737,9 +2587,9 @@ button {
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  color: var(--neutral-0);
   backdrop-filter: blur(4px);
 }
 
@@ -2749,7 +2599,7 @@ button {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #000;
+  background: var(--neutral-950);
   pointer-events: none;
 }
 
@@ -2759,8 +2609,8 @@ button {
 }
 
 .aa-glyph {
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
   letter-spacing: -0.02em;
   line-height: 1;
 }
@@ -2773,9 +2623,9 @@ button {
   width: 248px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--bg-elev);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--elev-4);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2812,7 +2662,7 @@ button {
   height: 32px;
   padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--bg-sunken);
   color: var(--fg-muted);
   font-size: var(--fs-sm);
@@ -2833,7 +2683,7 @@ button {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-fg);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 /* 行高示意图：几道横线，间距不同 */
@@ -2866,7 +2716,7 @@ button {
   height: 30px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-muted);
   font-size: var(--fs-base);
@@ -2881,7 +2731,7 @@ button {
 
 .rs-font.is-on {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 @media (max-width: 1023px) {
