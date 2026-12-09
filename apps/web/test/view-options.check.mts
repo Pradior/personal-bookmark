@@ -45,13 +45,14 @@ console.log('\n[解析 URL 参数]');
   eq('只给 sort', parseViewOptions({ sort: 'old' }), { ...DEFAULT_VIEW, sort: 'old' });
   eq('只给类别', parseViewOptions({ source: 'xhs' }), { ...DEFAULT_VIEW, source: 'xhs' });
   eq('只给布局', parseViewOptions({ layout: 'list' }), { ...DEFAULT_VIEW, layout: 'list' });
+  eq('只给瀑布流布局', parseViewOptions({ layout: 'masonry' }), { ...DEFAULT_VIEW, layout: 'masonry' });
 }
 
 console.log('\n[非法值：回默认而不是崩]');
 {
   eq('sort 拼错', parseViewOptions({ sort: 'newest' }).sort, 'new');
   eq('source 拼错', parseViewOptions({ source: 'weibo' }).source, 'all');
-  eq('layout 拼错', parseViewOptions({ layout: 'masonry' }).layout, 'grid');
+  eq('layout 拼错', parseViewOptions({ layout: 'carousel' }).layout, 'grid');
   eq('空串', parseViewOptions({ sort: '', source: '', layout: '' }), DEFAULT_VIEW);
 }
 
