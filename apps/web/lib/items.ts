@@ -22,6 +22,8 @@ export type ListOptions = {
   cursor?: string;
   /** 按保存时间排序：new = 从新到旧（默认），old = 从旧到新 */
   sort?: 'new' | 'old';
+  /** 时间范围过滤：仅看最近 N 天内保存的条目 */
+  sinceDays?: number;
 };
 
 export type ItemsPage = {
@@ -89,6 +91,10 @@ export async function listItemsPage(options: ListOptions = {}): Promise<ItemsPag
     }
     if (options.search?.trim()) {
       where.push(searchFilter(options.search));
+    }
+    if (options.sinceDays && Number.isFinite(options.sinceDays) && options.sinceDays > 0) {
+      const since = new Date(Date.now() - options.sinceDays * 86_400_000);
+      where.push(sql`${item.savedAt} >= ${since.toISOString()}::timestamptz`);
     }
 
     // 方向必须与 orderBy 一致，否则翻页会跳条目

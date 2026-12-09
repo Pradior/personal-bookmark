@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { showToast } from '@/lib/toast';
 
 export type ItemActionState = {
   id: string;
@@ -110,6 +111,30 @@ export default function ItemActions({
       } | null;
       setOpen(false);
       if (updated) onPatched?.(updated);
+      if (body.starred !== undefined) {
+        showToast({ message: body.starred ? '已加入收藏' : '已取消收藏' });
+      } else if (body.status !== undefined) {
+        const prevStatus = item.status === 'archived' ? 'archived' : 'inbox';
+        showToast({
+          message: body.status === 'archived' ? '已标为已读' : '已标为未读',
+          action: {
+            label: '撤销',
+            onClick: async () => {
+              await fetch(`/api/v1/items/${item.id}`, {
+                method: 'PATCH',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ status: prevStatus }),
+              });
+              router.refresh();
+            },
+          },
+        });
+      } else if (body.collectionId !== undefined) {
+        const targetCol = collections?.find((c) => c.id === body.collectionId);
+        showToast({
+          message: targetCol ? `已移入集合「${targetCol.name}」` : '已移出集合',
+        });
+      }
       router.refresh();
     } catch {
       setError('网络请求失败');
@@ -165,6 +190,25 @@ export default function ItemActions({
         return;
       }
       setOpen(false);
+      if (item.status !== 'trashed') {
+        const deletedId = item.id;
+        showToast({
+          message: '已移入回收站',
+          action: {
+            label: '撤销',
+            onClick: async () => {
+              await fetch('/api/v1/items/batch', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action: 'restore', ids: [deletedId] }),
+              });
+              router.refresh();
+            },
+          },
+        });
+      } else {
+        showToast({ message: '已彻底删除' });
+      }
       if (onDeleted) {
         onDeleted();
       } else if (variant === 'reader') {

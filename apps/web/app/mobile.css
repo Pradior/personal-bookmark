@@ -1163,6 +1163,15 @@
     background: var(--accent);
     opacity: 1;
   }
+
+  /* ── 移动端 Toast 悬浮在底部 Tab 栏上方 ── */
+  .toast-host {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);
+  }
+
+  .sidebar-cmdk-kbd {
+    display: none;
+  }
 }
 
 /* 更窄（iPhone SE 等 <= 360px）：单列列表隐藏缩略图 */

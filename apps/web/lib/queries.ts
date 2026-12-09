@@ -1,6 +1,7 @@
 import { cache } from 'react';
-import { eq, sql } from 'drizzle-orm';
-import { collection, getDb, highlight, item, note, notebook, tag } from '@pb/db';
+import { asc, desc, eq, sql } from 'drizzle-orm';
+import { collection, getDb, highlight, item, note, notebook, smartView, tag } from '@pb/db';
+import type { SmartFilter } from './smartViews';
 
 export type SidebarCounts = {
   inbox: number;
@@ -27,9 +28,16 @@ export type NotebookNavItem = {
   emoji: string | null;
 };
 
+export type SmartViewNode = {
+  id: string;
+  name: string;
+  filter: SmartFilter;
+};
+
 export type SidebarData = {
   counts: SidebarCounts;
   collections: CollectionNode[];
+  smartViews: SmartViewNode[];
   tags: string[];
   /** 笔记本树（全局侧栏第二个分组用） */
   notebooks: NotebookNavItem[];
@@ -40,6 +48,7 @@ export type SidebarData = {
 const EMPTY: SidebarData = {
   counts: { inbox: 0, starred: 0, reading: 0, all: 0, archived: 0, trashed: 0, highlights: 0 },
   collections: [],
+  smartViews: [],
   tags: [],
   notebooks: [],
   looseNotes: 0,
@@ -152,6 +161,17 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
       .orderBy(tag.name)
       .limit(24);
 
+    const smartRows = await db
+      .select({
+        id: smartView.id,
+        name: smartView.name,
+        filter: smartView.filter,
+      })
+      .from(smartView)
+      .orderBy(asc(smartView.sort), desc(smartView.createdAt))
+      .limit(12)
+      .catch(() => []);
+
     return {
       counts,
       collections: collections.map((c) => ({
@@ -159,6 +179,11 @@ export async function loadSidebarData(): Promise<SidebarData | null> {
         name: c.name,
         parentId: c.parentId,
         count: countMap.get(c.id) ?? 0,
+      })),
+      smartViews: smartRows.map((s) => ({
+        id: s.id,
+        name: s.name,
+        filter: (s.filter ?? {}) as SmartFilter,
       })),
       tags: tags2.map((t) => t.name),
       notebooks: notebookRows.map((n) => ({

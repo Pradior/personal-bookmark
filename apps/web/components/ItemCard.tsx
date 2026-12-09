@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ItemSummary } from '@pb/contract';
@@ -8,6 +9,7 @@ import ItemActions from './ItemActions';
 import SiteFaviconCover from './SiteFaviconCover';
 import { IconStar } from './icons';
 import { highlightTerms } from '@/lib/searchHighlight';
+import { showToast } from '@/lib/toast';
 import { useWorkspace } from './WorkspaceContext';
 import { relativeTime } from '@/lib/time';
 
@@ -70,6 +72,50 @@ export default function ItemCard({
   // 只有在右栏真的存在（>=1280px）时才拦截单击
   const interceptClick = Boolean(workspace?.wide);
 
+  // 移动端卡片左右滑快捷手势（右滑收藏 / 左滑标已读，垂直滚动绝不拦截）
+  const [swipeX, setSwipeX] = useState(0);
+  const touchRef = useRef<{ x: number; y: number; locked: 'h' | 'v' | null } | null>(null);
+
+  async function quickToggleStar() {
+    const next = !item.starred;
+    const res = await fetch(`/api/v1/items/${item.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ starred: next }),
+    });
+    if (res.ok) {
+      showToast({ tone: next ? 'success' : 'default', message: next ? '已加入收藏' : '已取消收藏' });
+      router.refresh();
+    }
+  }
+
+  async function quickToggleRead() {
+    const next = read ? 'inbox' : 'archived';
+    const prev = read ? 'archived' : 'inbox';
+    const res = await fetch(`/api/v1/items/${item.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: next }),
+    });
+    if (res.ok) {
+      showToast({
+        message: next === 'archived' ? '已标为已读' : '已标为未读',
+        action: {
+          label: '撤销',
+          onClick: async () => {
+            await fetch(`/api/v1/items/${item.id}`, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ status: prev }),
+            });
+            router.refresh();
+          },
+        },
+      });
+      router.refresh();
+    }
+  }
+
   const warningText = failed ? item.fetchError : cleanFetchWarning(item.fetchError);
 
   return (
@@ -79,11 +125,77 @@ export default function ItemCard({
      * 所以勾选框与菜单都作为兄弟节点绝对定位。
      */
     <div
-      className={`card-wrap${selected ? ' is-selected' : ''}${previewing ? ' is-previewing' : ''}`}
+      className={`card-wrap${selected ? ' is-selected' : ''}${previewing ? ' is-previewing' : ''}${swipeX !== 0 ? ' is-swiping' : ''}`}
       data-item-id={item.id}
-      // 键盘流（InboxKeyboard）据此定位卡片、取原文地址
+      // 键盘流（InboxKeyboard）据此定位卡片、取原文地址与状态
       data-item-url={item.url ?? ''}
+      data-item-status={item.status}
+      data-item-starred={item.starred ? '1' : '0'}
+      draggable={!selectable}
+      onDragStart={(e) => {
+        if (selectable) return;
+        e.dataTransfer.setData('application/x-pb-item-id', item.id);
+        e.dataTransfer.setData('text/plain', item.title ?? item.url ?? item.id);
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      onTouchStart={(e) => {
+        if (interceptClick || selectable) return;
+        const t = e.touches[0];
+        if (!t) return;
+        touchRef.current = { x: t.clientX, y: t.clientY, locked: null };
+      }}
+      onTouchMove={(e) => {
+        const st = touchRef.current;
+        const t = e.touches[0];
+        if (!st || !t) return;
+        const dx = t.clientX - st.x;
+        const dy = t.clientY - st.y;
+        if (!st.locked) {
+          if (Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)) {
+            st.locked = 'v';
+            return;
+          }
+          if (Math.abs(dx) > 22 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+            st.locked = 'h';
+          } else {
+            return;
+          }
+        }
+        if (st.locked === 'h') {
+          setSwipeX(Math.max(-96, Math.min(96, dx)));
+        }
+      }}
+      onTouchEnd={() => {
+        const dx = swipeX;
+        touchRef.current = null;
+        setSwipeX(0);
+        if (dx >= 72) {
+          void quickToggleStar();
+        } else if (dx <= -72) {
+          void quickToggleRead();
+        }
+      }}
+      onTouchCancel={() => {
+        touchRef.current = null;
+        setSwipeX(0);
+      }}
     >
+      {swipeX !== 0 ? (
+        <div
+          className={`card-swipe-bg${swipeX > 0 ? ' is-right' : ' is-left'}`}
+          aria-hidden
+        >
+          <span>
+            {swipeX > 0
+              ? item.starred
+                ? '取消收藏'
+                : '收藏'
+              : read
+                ? '标为未读'
+                : '标为已读'}
+          </span>
+        </div>
+      ) : null}
       {selectable ? (
         <label className="card-check" title="选中">
           <input
@@ -97,6 +209,7 @@ export default function ItemCard({
       <Link
         href={`/item/${item.id}`}
         className="card-link"
+        style={swipeX !== 0 ? { transform: `translateX(${swipeX}px)` } : undefined}
         onClick={(e) => {
           if (!interceptClick) return; // 窄屏：保持默认整页跳转
           // 带修饰键 / 中键点击 = 用户想开新标签页，别拦

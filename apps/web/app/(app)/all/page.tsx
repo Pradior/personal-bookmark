@@ -29,7 +29,7 @@ export default async function AllItemsPage({ searchParams }: Props) {
   return (
     <ListPage title="全部" basePath="/all" view={view} dbReady={page !== null}>
       <AutoRefresh active={hasProcessing(list)} />
-      <InboxKeyboard itemCount={list.length} />
+      <InboxKeyboard itemCount={list.length} mode="all" />
       <InstallHint />
       {list.length > 0 ? (
         <>

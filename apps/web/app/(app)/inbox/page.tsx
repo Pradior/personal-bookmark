@@ -33,7 +33,7 @@ export default async function InboxPage({ searchParams }: Props) {
   return (
     <ListPage title="未读" dbReady={page !== null} basePath="/inbox" view={view}>
       <AutoRefresh active={hasProcessing(list)} />
-      <InboxKeyboard itemCount={list.length} />
+      <InboxKeyboard itemCount={list.length} mode="inbox" />
       <InstallHint />
 
       {list.length > 0 ? (

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconCheck } from './icons';
+import { showToast } from '@/lib/toast';
 
 type Status = 'inbox' | 'reading' | 'archived' | 'trashed';
 
@@ -43,7 +44,24 @@ export default function ItemReadButton({ itemId, status, onChanged }: Props) {
         setCur(cur);
         return;
       }
+      const prev = cur;
       onChanged?.(next);
+      showToast({
+        message: next === 'archived' ? '已标为已读' : '已重新标为未读',
+        action: {
+          label: '撤销',
+          onClick: async () => {
+            await fetch(`/api/v1/items/${itemId}`, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ status: prev === 'archived' ? 'archived' : 'inbox' }),
+            });
+            setCur(prev);
+            onChanged?.(prev);
+            router.refresh();
+          },
+        },
+      });
       router.refresh();
     } catch {
       setCur(cur);

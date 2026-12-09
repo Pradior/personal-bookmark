@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
+import GlobalUxHost from '@/components/GlobalUxHost';
 import MobileNav from '@/components/MobileNav';
 import Sidebar from '@/components/Sidebar';
 import { authenticate } from '@/lib/session';
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <Sidebar appName={env.appName} data={data} />
       </MobileNav>
       {children}
+      <GlobalUxHost />
     </div>
   );
 }

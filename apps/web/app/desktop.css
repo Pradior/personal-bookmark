@@ -1851,3 +1851,290 @@
   line-height: var(--lh-snug);
   -webkit-line-clamp: 3;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v1.15.0 操作逻辑与交互流优化（C1–C6，全令牌驱动）
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── C1: 全局命令面板 ⌘K ──────────────────────────────── */
+.sidebar-cmdk-kbd {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-sunken);
+  color: var(--fg-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.sidebar-cmdk-kbd:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 24px;
+  background: rgba(15, 23, 42, 0.36);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.cmdk-dialog {
+  width: min(560px, 100%);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg-dense);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+  box-shadow: var(--elev-4), var(--glass-specular);
+  overflow: hidden;
+}
+
+[data-theme='dark'] .cmdk-dialog {
+  background: var(--surface-4);
+  border-color: var(--border-strong);
+}
+
+.cmdk-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cmdk-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-lg);
+  outline: none;
+}
+
+.cmdk-input::placeholder {
+  color: var(--fg-placeholder);
+}
+
+.cmdk-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px 10px;
+}
+
+.cmdk-group {
+  padding: 8px 10px 4px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--fg-subtle);
+}
+
+.cmdk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg);
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cmdk-item.is-active,
+.cmdk-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cmdk-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-medium);
+}
+
+.cmdk-hint {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+}
+
+/* ── C2: 统一 Liquid Glass Toast（带 Undo 撤销） ───────── */
+.toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 160;
+  pointer-events: none;
+}
+
+.toast-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 440px);
+  padding: 9px 12px 9px 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+  box-shadow: var(--elev-4), var(--glass-specular);
+  color: var(--fg);
+  font-size: var(--fs-base);
+  animation: pb-toast-in 180ms var(--ease);
+}
+
+[data-theme='dark'] .toast-pill {
+  background: var(--surface-4);
+  border-color: var(--border-strong);
+}
+
+.toast-pill.is-success {
+  border-color: var(--success);
+}
+
+.toast-pill.is-danger {
+  border-color: var(--danger);
+}
+
+.toast-action {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.toast-close {
+  border: 0;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+@keyframes pb-toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── C3: 卡片拖入集合高亮目标 + C5: 卡片左右滑背板 ─────── */
+.nav-drag.is-drop-target,
+.nav-col-row.is-drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  border-radius: var(--radius-md);
+}
+
+.card-wrap {
+  position: relative;
+}
+
+.card-wrap.is-swiping {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+}
+
+.card-wrap.is-swiping .card-link {
+  transition: none;
+}
+
+.card-swipe-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  border-radius: var(--radius-card);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--neutral-0);
+  pointer-events: none;
+}
+
+.card-swipe-bg.is-right {
+  justify-content: flex-start;
+  background: var(--star);
+}
+
+.card-swipe-bg.is-left {
+  justify-content: flex-end;
+  background: var(--accent);
+}
+
+/* ── C5: iOS PWA 下拉刷新指示胶囊 ─────────────────────── */
+.ptr-indicator {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 50%;
+  z-index: 85;
+  pointer-events: none;
+  transition: transform 120ms var(--ease);
+}
+
+.ptr-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--elev-3), var(--glass-specular);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+/* ── C6: 搜索多维组合筛选条 & 保存智能集合 ──────────────── */
+.search-filters-wrap {
+  margin-bottom: 12px;
+}
+
+.search-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.smart-save-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}

@@ -5,6 +5,8 @@ import AddLinkDialog from './AddLinkDialog';
 import CollectionNav from './CollectionNav';
 import NotebookNav from './NotebookNav';
 import NavItem from './NavItem';
+import SidebarCmdkTrigger from './SidebarCmdkTrigger';
+import SmartViewNav from './SmartViewNav';
 import ThemeSwitch from './ThemeSwitch';
 import {
   IconCanvas,
@@ -58,6 +60,7 @@ export default function Sidebar({ appName, data }: Props) {
             aria-label="搜索摘取与笔记"
             title="统一搜索网络摘取与笔记"
           />
+          <SidebarCmdkTrigger />
         </form>
         <AddLinkDialog variant="icon" />
       </div>
@@ -93,6 +96,7 @@ export default function Sidebar({ appName, data }: Props) {
           </NavItem>
 
           <CollectionNav collections={all} />
+          <SmartViewNav views={data?.smartViews ?? []} />
         </div>
 
         {/* ── 大类二：笔记本（对齐 EdgeEver 的树） ── */}

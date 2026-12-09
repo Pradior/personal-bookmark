@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconStar } from './icons';
+import { showToast } from '@/lib/toast';
 
 type Props = {
   itemId: string;
@@ -38,6 +39,10 @@ export default function ItemStarButton({ itemId, starred, onChanged }: Props) {
         return;
       }
       onChanged?.(next);
+      showToast({
+        tone: next ? 'success' : 'default',
+        message: next ? '已加入收藏' : '已取消收藏',
+      });
       router.refresh();
     } catch {
       setOn(!next);

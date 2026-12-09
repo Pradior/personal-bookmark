@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import CollectionCreate from './CollectionCreate';
 import NavItem from './NavItem';
 import { IconFolder, IconTrash } from './icons';
+import { showToast } from '@/lib/toast';
 
 export type NavCollection = {
   id: string;
@@ -31,6 +32,7 @@ export default function CollectionNav({ collections }: { collections: NavCollect
   const [roots, setRoots] = useState(() => collections.filter((c) => c.parentId === null));
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [itemDropOver, setItemDropOver] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +95,48 @@ export default function CollectionNav({ collections }: { collections: NavCollect
     }
   }
 
-  function onDrop(targetId: string) {
+  async function assignItemToCollection(itemId: string, colId: string, colName: string) {
+    try {
+      const res = await fetch(`/api/v1/items/${itemId}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ collectionId: colId }),
+      });
+      if (!res.ok) {
+        showToast({ tone: 'danger', message: '归类到集合失败' });
+        return;
+      }
+      showToast({
+        tone: 'success',
+        message: `已移入集合「${colName}」`,
+        action: {
+          label: '撤销',
+          onClick: async () => {
+            await fetch(`/api/v1/items/${itemId}`, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ collectionId: null }),
+            });
+            router.refresh();
+          },
+        },
+      });
+      router.refresh();
+    } catch {
+      showToast({ tone: 'danger', message: '网络异常，归类失败' });
+    }
+  }
+
+  function onDrop(targetId: string, targetName: string, e: React.DragEvent) {
+    const droppedItemId = e.dataTransfer.getData('application/x-pb-item-id');
+    setItemDropOver(null);
+    if (droppedItemId) {
+      setDragging(null);
+      setOver(null);
+      void assignItemToCollection(droppedItemId, targetId, targetName);
+      return;
+    }
+
     const sourceId = dragging;
     setDragging(null);
     setOver(null);
@@ -129,7 +172,7 @@ export default function CollectionNav({ collections }: { collections: NavCollect
         roots.map((root) => (
           <div key={root.id} className="nav-collection">
             <div
-              className={`nav-drag${over === root.id ? ' is-over' : ''}`}
+              className={`nav-drag${over === root.id ? ' is-over' : ''}${itemDropOver === root.id ? ' is-drop-target' : ''}`}
               draggable
               onDragStart={(e) => {
                 setDragging(root.id);
@@ -138,20 +181,26 @@ export default function CollectionNav({ collections }: { collections: NavCollect
               onDragOver={(e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
-                if (over !== root.id) setOver(root.id);
+                if (e.dataTransfer.types.includes('application/x-pb-item-id')) {
+                  if (itemDropOver !== root.id) setItemDropOver(root.id);
+                } else if (over !== root.id) {
+                  setOver(root.id);
+                }
               }}
               onDragLeave={() => {
                 if (over === root.id) setOver(null);
+                if (itemDropOver === root.id) setItemDropOver(null);
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                onDrop(root.id);
+                onDrop(root.id, root.name, e);
               }}
               onDragEnd={() => {
                 setDragging(null);
                 setOver(null);
+                setItemDropOver(null);
               }}
-              title="拖动可以调整顺序"
+              title="拖动可调整顺序；把文章卡片拖到这里即可归类"
             >
               <div className="nav-col-row">
                 <NavItem href={`/collection/${root.id}`}>
@@ -180,7 +229,26 @@ export default function CollectionNav({ collections }: { collections: NavCollect
             </div>
 
             {childrenOf(root.id).map((child) => (
-              <div key={child.id} className="nav-col-row is-child">
+              <div
+                key={child.id}
+                className={`nav-col-row is-child${itemDropOver === child.id ? ' is-drop-target' : ''}`}
+                onDragOver={(e) => {
+                  if (!e.dataTransfer.types.includes('application/x-pb-item-id')) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (itemDropOver !== child.id) setItemDropOver(child.id);
+                }}
+                onDragLeave={() => {
+                  if (itemDropOver === child.id) setItemDropOver(null);
+                }}
+                onDrop={(e) => {
+                  const droppedItemId = e.dataTransfer.getData('application/x-pb-item-id');
+                  setItemDropOver(null);
+                  if (!droppedItemId) return;
+                  e.preventDefault();
+                  void assignItemToCollection(droppedItemId, child.id, child.name);
+                }}
+              >
                 <Link
                   href={`/collection/${child.id}`}
                   className="nav-item"

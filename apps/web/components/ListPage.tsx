@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import DetailPane from './DetailPane';
+import MobilePullRefresh from './MobilePullRefresh';
 import { WorkspaceProvider } from './WorkspaceContext';
 import { PaneResizeHandle, SidebarCollapseButton } from './WorkspaceLayoutControls';
 import {
@@ -45,6 +46,7 @@ export default function ListPage({ title, dbReady, children, basePath, view, hea
   return (
     <WorkspaceProvider>
       <main className="list-pane" data-layout={view?.layout ?? 'grid'}>
+        <MobilePullRefresh />
         <PaneResizeHandle target="sidebar" side="left" />
         <PaneResizeHandle target="list" side="right" />
         <div className="topbar">
