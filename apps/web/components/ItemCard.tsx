@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ItemSummary } from '@pb/contract';
+import { estimateReadMinutes } from '@pb/core/htmlOutline';
 import ItemActions from './ItemActions';
 import SiteFaviconCover from './SiteFaviconCover';
 import { IconStar } from './icons';
@@ -20,9 +21,15 @@ const SOURCE_LABEL: Record<string, string> = {
 
 
 const PROCESSING_LABEL: Record<string, string> = {
-  queued: '排队中…',
+  queued: '排队等待抓取…',
   fetching: '正在抓取正文…',
   assets: '正在下载图片…',
+};
+
+const PROCESSING_PCT: Record<string, number> = {
+  queued: 22,
+  fetching: 58,
+  assets: 86,
 };
 
 /** 过滤历史版本写入的纯信息提示，避免已成功抓取的条目误报「内容不完整」 */
@@ -54,6 +61,8 @@ export default function ItemCard({
   const processing = item.fetchState !== 'done' && item.fetchState !== 'failed';
   const failed = item.fetchState === 'failed';
   const read = item.status === 'archived';
+  const unread = (item.status === 'inbox' || item.status === 'reading') && !processing && !failed;
+  const readMin = estimateReadMinutes(item.wordCount);
   const selectable = Boolean(onToggle);
 
   const router = useRouter();
@@ -138,7 +147,8 @@ export default function ItemCard({
         </div>
 
         <div className="card-text">
-          <div className="card-title" style={read ? { opacity: 0.55 } : undefined}>
+          <div className="card-title" style={read ? { opacity: 0.68 } : undefined}>
+            {unread ? <span className="card-unread-dot" title="未读" aria-label="未读" /> : null}
             {item.title
               ? highlightTerms(item.title, query)
               : processing
@@ -149,10 +159,31 @@ export default function ItemCard({
           {failed ? (
             <div className="card-note is-error">⚠ {item.fetchError ?? '抓取失败'}</div>
           ) : processing ? (
-            <div className="card-note is-working">{PROCESSING_LABEL[item.fetchState]}</div>
+            <div className="card-fetch-stage">
+              <div className="card-note is-working">{PROCESSING_LABEL[item.fetchState]}</div>
+              <div className="card-fetch-track" aria-hidden>
+                <span
+                  className="card-fetch-fill"
+                  style={{ width: `${PROCESSING_PCT[item.fetchState] ?? 40}%` }}
+                />
+              </div>
+            </div>
           ) : warningText ? (
             <div className="card-note subtle" title={warningText}>
               ⚠ 内容不完整
+            </div>
+          ) : null}
+
+          {item.tags.length > 0 ? (
+            <div className="card-tags" aria-label="标签">
+              {item.tags.slice(0, 3).map((t) => (
+                <span key={t} className="card-tag">
+                  #{t}
+                </span>
+              ))}
+              {item.tags.length > 3 ? (
+                <span className="card-tag is-more">+{item.tags.length - 3}</span>
+              ) : null}
             </div>
           ) : null}
 
@@ -168,9 +199,18 @@ export default function ItemCard({
             item.siteName !== SOURCE_LABEL[item.source] ? (
               <span>{item.siteName}</span>
             ) : null}
+            {readMin > 0 ? <span>{readMin} 分钟</span> : null}
             <span>{relativeTime(item.savedAt)}</span>
           </div>
         </div>
+        {item.readProgress > 0.02 && item.readProgress < 0.98 ? (
+          <div className="card-progress-strip" aria-hidden>
+            <span
+              className="card-progress-fill"
+              style={{ width: `${Math.round(item.readProgress * 100)}%` }}
+            />
+          </div>
+        ) : null}
                 </article>
       </Link>
 

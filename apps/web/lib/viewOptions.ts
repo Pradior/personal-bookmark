@@ -8,7 +8,7 @@
 import type { ItemSummary } from '@pb/contract';
 
 export type ListSort = 'new' | 'old';
-export type ListLayout = 'grid' | 'list';
+export type ListLayout = 'grid' | 'masonry' | 'list';
 export type ListSource = 'all' | 'wechat' | 'xhs' | 'douyin' | 'web' | 'manual';
 
 export const SORT_OPTIONS: { value: ListSort; label: string }[] = [
@@ -26,8 +26,9 @@ export const SOURCE_OPTIONS: { value: ListSource; label: string }[] = [
 ];
 
 export const LAYOUT_OPTIONS: { value: ListLayout; label: string }[] = [
-  { value: 'grid', label: '多列平铺' },
-  { value: 'list', label: '单列' },
+  { value: 'grid', label: '多列宫格' },
+  { value: 'masonry', label: '瀑布流' },
+  { value: 'list', label: '单列列表' },
 ];
 
 export type ViewOptions = { sort: ListSort; source: ListSource; layout: ListLayout };

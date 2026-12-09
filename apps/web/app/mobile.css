@@ -1117,6 +1117,52 @@
   .modal-input {
     font-size: var(--fs-lg);
   }
+
+  /* ── 移动端隐藏桌面专属三栏分隔条与侧栏折叠键 ── */
+  .sidebar-collapse-btn,
+  .pane-resizer {
+    display: none;
+  }
+
+  /* ── 移动端瀑布流：2 列错落图文卡片 ── */
+  .list-pane[data-layout='masonry'] .cards {
+    display: block;
+    column-count: 2;
+    column-gap: 10px;
+  }
+
+  .list-pane[data-layout='masonry'] .card-wrap {
+    break-inside: avoid;
+    margin-bottom: 10px;
+  }
+
+  .list-pane[data-layout='masonry'] .card {
+    border-radius: var(--radius-card);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-1);
+    box-shadow: var(--elev-1);
+  }
+
+  .list-pane[data-layout='masonry'] .card-title {
+    font-size: var(--fs-md);
+    line-height: var(--lh-snug);
+  }
+
+  /* ── 手机阅读页顶部 2px 实时阅读进度条（避开刘海，紧贴顶栏底部可见） ── */
+  .reader-page .read-progress {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    z-index: 60;
+    background: var(--border-subtle);
+  }
+
+  .reader-page .read-progress-bar {
+    background: var(--accent);
+    opacity: 1;
+  }
 }
 
 /* 更窄（iPhone SE 等 <= 360px）：单列列表隐藏缩略图 */

@@ -6,6 +6,7 @@ import { estimateReadMinutes, extractHtmlOutline, type HtmlHeading } from '@pb/c
 import { countWords, htmlToText, sanitizeContent } from '@pb/core';
 import { getDb, item, snapshot } from '@pb/db';
 import { listHighlights, type HighlightRow } from '@/lib/highlights';
+import { listCollections, tagsOf } from '@/lib/taxonomy';
 import { getItemVideo } from '@/lib/video';
 import { authenticate } from '@/lib/session';
 import { ApiError, jsonError } from '@/lib/api';
@@ -32,7 +33,7 @@ export async function GET(
     const row = rows[0];
     if (!row) throw new ApiError(404, 'NOT_FOUND', '条目不存在');
 
-    const [video, snapRows, highlights] = await Promise.all([
+    const [video, snapRows, highlights, tagMap, collections] = await Promise.all([
       getItemVideo(row.id).catch(() => null),
       db
         .select({ id: snapshot.id })
@@ -42,6 +43,8 @@ export async function GET(
         .limit(1)
         .catch(() => []),
       listHighlights(row.id).catch(() => []),
+      tagsOf([row.id]).catch(() => new Map<string, string[]>()),
+      listCollections().catch(() => []),
     ]);
 
     const outlined = row.contentHtml
@@ -60,6 +63,7 @@ export async function GET(
       headings?: HtmlHeading[];
       readMinutes?: number;
       highlights?: HighlightRow[];
+      collections?: { id: string; name: string; parentId: string | null; count: number }[];
     } = {
       id: row.id,
       type: row.type,
@@ -78,7 +82,7 @@ export async function GET(
       readProgress: row.readProgress,
       collectionId: row.collectionId,
       coverAssetId: row.coverAssetId,
-      tags: [],
+      tags: tagMap.get(row.id) ?? [],
       fetchState: row.fetchState,
       fetchError: row.fetchError,
       contentHtml: outlined.html,
@@ -93,6 +97,7 @@ export async function GET(
       headings: outlined.headings,
       readMinutes: estimateReadMinutes(row.wordCount),
       highlights,
+      collections,
     };
 
     return NextResponse.json(body);

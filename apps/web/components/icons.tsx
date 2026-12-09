@@ -413,6 +413,16 @@ export function IconPlus(props: Props) {
   );
 }
 
+/** 侧栏折叠/展开 */
+export function IconSidebar(props: Props) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </svg>
+  );
+}
+
 /** 收藏（星标） */
 export function IconStar({ filled = false, ...props }: Props & { filled?: boolean }) {
   return (

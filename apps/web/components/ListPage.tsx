@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import DetailPane from './DetailPane';
 import { WorkspaceProvider } from './WorkspaceContext';
+import { PaneResizeHandle, SidebarCollapseButton } from './WorkspaceLayoutControls';
 import {
   LAYOUT_OPTIONS,
   SORT_OPTIONS,
@@ -44,8 +45,13 @@ export default function ListPage({ title, dbReady, children, basePath, view, hea
   return (
     <WorkspaceProvider>
       <main className="list-pane" data-layout={view?.layout ?? 'grid'}>
+        <PaneResizeHandle target="sidebar" side="left" />
+        <PaneResizeHandle target="list" side="right" />
         <div className="topbar">
-          <h1 className="topbar-title">{title}</h1>
+          <div className="topbar-left">
+            <SidebarCollapseButton />
+            <h1 className="topbar-title">{title}</h1>
+          </div>
 
           {headerExtra ? <div className="topbar-extra">{headerExtra}</div> : null}
 

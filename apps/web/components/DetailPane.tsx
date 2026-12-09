@@ -10,6 +10,7 @@ import ItemAiPanel from './ItemAiPanel';
 import ItemManageControls from './ItemEditModal';
 import ItemReadButton from './ItemReadButton';
 import ItemStarButton from './ItemStarButton';
+import ItemTaxonomy from './ItemTaxonomy';
 import ItemTocBar from './ItemTocBar';
 import ReaderFrame from './ReaderFrame';
 import VideoPlayer from './VideoPlayer';
@@ -43,6 +44,8 @@ type Preview = {
   headings?: HtmlHeading[];
   readMinutes?: number;
   highlights?: RichHighlight[];
+  tags?: string[];
+  collections?: { id: string; name: string; parentId: string | null; count: number }[];
   fetchState: string;
   fetchError: string | null;
 };
@@ -290,9 +293,16 @@ export default function DetailPane() {
             {error}
           </p>
         ) : loading && !current ? (
-          <p className="subtle" style={{ fontSize: 13 }}>
-            正在加载…
-          </p>
+          <div className="detail-skeleton" aria-label="正在加载内容">
+            <div className="sk-line sk-title" />
+            <div className="sk-line sk-meta" />
+            <div className="sk-box" />
+            <div className="sk-line" />
+            <div className="sk-line" />
+            <div className="sk-line sk-short" />
+            <div className="sk-line" />
+            <div className="sk-line sk-mid" />
+          </div>
         ) : current?.fetchState === 'failed' ? (
           <div className="banner is-warn" style={{ margin: 0 }}>
             <div>
@@ -306,6 +316,15 @@ export default function DetailPane() {
           <>
             <div className="read-progress" aria-hidden>
               <div className="read-progress-bar" style={{ transform: `scaleX(${progress})` }} />
+            </div>
+            <div className="pane-taxonomy-wrap">
+              <ItemTaxonomy
+                key={current.id}
+                itemId={current.id}
+                tags={current.tags ?? []}
+                collectionId={current.collectionId}
+                collections={current.collections ?? []}
+              />
             </div>
             <ItemManageControls
               item={{

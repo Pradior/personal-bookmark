@@ -1543,3 +1543,311 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v1.14.0 UI 视觉与信息架构优化（B1–B5，全令牌驱动）
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── B1: 卡片视觉分层（未读圆点、紧凑标签、底部进度细条、抓取阶段条） ── */
+.card {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-unread-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.card-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+  line-height: 1;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-tag.is-more {
+  color: var(--fg-subtle);
+}
+
+.card-progress-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+
+.card-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+}
+
+.card-fetch-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-fetch-track {
+  height: 3px;
+  width: 100%;
+  border-radius: var(--radius-full);
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.card-fetch-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  transition: width 320ms var(--ease);
+}
+
+/* ── B2: 桌面右侧预览区标签与集合条 + 骨架屏（Skeleton） ── */
+.pane-taxonomy-wrap .taxonomy {
+  max-width: none;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+
+.detail-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0 24px;
+}
+
+.sk-line,
+.sk-box {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--bg-sunken) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-sunken) 75%
+  );
+  background-size: 200% 100%;
+  animation: pb-shimmer 1.4s ease-in-out infinite;
+}
+
+.sk-line {
+  height: 14px;
+  width: 100%;
+}
+
+.sk-title {
+  height: 24px;
+  width: 72%;
+  border-radius: var(--radius-md);
+}
+
+.sk-meta {
+  height: 12px;
+  width: 44%;
+}
+
+.sk-box {
+  height: 88px;
+  width: 100%;
+  border-radius: var(--radius-card);
+  margin: 4px 0;
+}
+
+.sk-mid {
+  width: 82%;
+}
+
+.sk-short {
+  width: 58%;
+}
+
+@keyframes pb-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ── B3: 桌面三栏宽度可拖拽分隔条 + 侧栏一键折叠沉浸模式 ── */
+.list-pane {
+  position: relative;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-dense);
+  box-shadow: var(--glass-specular);
+  color: var(--fg-muted);
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.sidebar-collapse-btn:hover,
+.sidebar-collapse-btn.is-collapsed {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pane-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  z-index: 25;
+  cursor: col-resize;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.pane-resizer.is-left {
+  left: -3px;
+}
+
+.pane-resizer.is-right {
+  right: -3px;
+}
+
+.pane-resizer:hover,
+.pane-resizer.is-dragging {
+  background: var(--accent-soft);
+}
+
+.pane-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2.5px;
+  width: 1px;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.pane-resizer:hover::after,
+.pane-resizer.is-dragging::after {
+  background: var(--accent);
+}
+
+@media (min-width: 1024px) {
+  html[data-sidebar='collapsed'] .shell > .sidebar {
+    display: none;
+  }
+
+  html[data-sidebar='collapsed'] .shell {
+    grid-template-columns: 1fr;
+  }
+
+  html[data-sidebar='collapsed'] .pane-resizer.is-left {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  html[data-sidebar='collapsed'] .shell {
+    grid-template-columns: var(--list-w) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1279px) {
+  .pane-resizer.is-right {
+    display: none;
+  }
+}
+
+/* ── B4: 瀑布流视图（Masonry，对标 Karakeep 错落图文流） ── */
+.layout-glyph.is-masonry {
+  background-image:
+    linear-gradient(90deg, currentColor 42%, transparent 42%, transparent 58%, currentColor 58%);
+  background-size: 100% 100%;
+  background-clip: content-box;
+  padding: 1.5px;
+}
+
+.list-pane[data-layout='masonry'] .cards {
+  display: block;
+  column-count: 2;
+  column-gap: 12px;
+}
+
+.list-pane[data-layout='masonry'] .card-wrap {
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+
+.list-pane[data-layout='masonry'] .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.list-pane[data-layout='masonry'] .card-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  min-height: 96px;
+  max-height: 320px;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.list-pane[data-layout='masonry'] .card-cover img {
+  width: 100%;
+  height: auto;
+  max-height: 320px;
+  object-fit: cover;
+}
+
+.list-pane[data-layout='masonry'] .card-text {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.list-pane[data-layout='masonry'] .card-title {
+  font-size: var(--fs-base);
+  line-height: var(--lh-snug);
+  -webkit-line-clamp: 3;
+}
