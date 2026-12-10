@@ -65,7 +65,7 @@ function sweepWechatImages(html: string, limit = 20): string[] {
     if (!/^https?:\/\//i.test(url)) continue;
     // 只认可归档的位图；gif 多是表情/动图，二维码也常是 png 但尺寸会很小，
     // 后者交给 worker 的「源图 <120px 跳过」兜
-    if (!/\/(mmbiz_jpg|mmbiz_png|mmbiz)\//i.test(url)) continue;
+    if (!/\/(?:sz_)?mmbiz(?:_jpg|_png|_webp)?\//i.test(url)) continue;
     if (/wx_fmt=gif/i.test(url)) continue;
 
     // 同一张图有多个尺寸变体：/mmbiz_jpg/<hash>/640 与 /mmbiz_jpg/<hash>/0
@@ -81,6 +81,301 @@ function sweepWechatImages(html: string, limit = 20): string[] {
   }
 
   return [...byPath.values()];
+}
+
+/** 提取配对的 `{...}` 或 `[...]` 片段，正确跳过字符串字面量与转义符 */
+function extractBalanced(
+  src: string,
+  startIdx: number,
+  openCh: '{' | '[',
+  closeCh: '}' | ']',
+): string | null {
+  if (startIdx < 0 || src[startIdx] !== openCh) return null;
+  let depth = 0;
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+
+  for (let i = startIdx; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === openCh) {
+      depth += 1;
+    } else if (ch === closeCh) {
+      depth -= 1;
+      if (depth === 0) return src.slice(startIdx, i + 1);
+    }
+  }
+  return null;
+}
+
+/** 解码微信内联 JS 字符串中的 \xNN / \uNNNN / 常规转义 */
+function unescapeWxJs(input: string): string {
+  return input
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    )
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    )
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '\r')
+    .replace(/\\t/g, '\t')
+    .replace(/\\(['"\\/])/g, '$1');
+}
+
+/**
+ * 读取 JS 对象字面量「顶层」的字符串属性值（避免命中嵌套对象里的同名字段，
+ * 如 pic_window_product.title 或 watermark_info.cdn_url）。
+ */
+function readTopLevelJsString(objLiteral: string, key: string): string | undefined {
+  let depth = 0;
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+
+  for (let i = 0; i < objLiteral.length; i += 1) {
+    const ch = objLiteral[i];
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{' || ch === '[') {
+      depth += 1;
+      continue;
+    }
+    if (ch === '}' || ch === ']') {
+      depth -= 1;
+      continue;
+    }
+
+    if (depth === 1 && objLiteral.startsWith(key, i)) {
+      const prev = i > 0 ? objLiteral[i - 1] ?? '' : '';
+      if (/[A-Za-z0-9_$]/.test(prev)) continue;
+      let j = i + key.length;
+      while (j < objLiteral.length && /\s/.test(objLiteral[j] ?? '')) j += 1;
+      if (objLiteral[j] !== ':') continue;
+      j += 1;
+      while (j < objLiteral.length && /\s/.test(objLiteral[j] ?? '')) j += 1;
+      const valQuote = objLiteral[j];
+      if (valQuote !== "'" && valQuote !== '"') continue;
+      j += 1;
+      const valStart = j;
+      let valEsc = false;
+      while (j < objLiteral.length) {
+        const c = objLiteral[j];
+        if (valEsc) {
+          valEsc = false;
+        } else if (c === '\\') {
+          valEsc = true;
+        } else if (c === valQuote) {
+          return unescapeWxJs(objLiteral.slice(valStart, j));
+        }
+        j += 1;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** 读取 JS 对象字面量「顶层」的数组字段（如 picture_page_info_list: [...]） */
+function readTopLevelJsArray(objLiteral: string, key: string): string | null {
+  let depth = 0;
+  let quote: "'" | '"' | null = null;
+  let escaped = false;
+
+  for (let i = 0; i < objLiteral.length; i += 1) {
+    const ch = objLiteral[i];
+    if (quote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === '\\') {
+        escaped = true;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{' || ch === '[') {
+      depth += 1;
+      continue;
+    }
+    if (ch === '}' || ch === ']') {
+      depth -= 1;
+      continue;
+    }
+
+    if (depth === 1 && objLiteral.startsWith(key, i)) {
+      const prev = i > 0 ? objLiteral[i - 1] ?? '' : '';
+      if (/[A-Za-z0-9_$]/.test(prev)) continue;
+      let j = i + key.length;
+      while (j < objLiteral.length && /\s/.test(objLiteral[j] ?? '')) j += 1;
+      if (objLiteral[j] !== ':') continue;
+      j += 1;
+      while (j < objLiteral.length && /\s/.test(objLiteral[j] ?? '')) j += 1;
+      if (objLiteral[j] === '[') {
+        return extractBalanced(objLiteral, j, '[', ']');
+      }
+    }
+  }
+  return null;
+}
+
+type CgiDataParsed = {
+  title?: string;
+  author?: string;
+  descHtml?: string;
+  descText: string;
+  coverUrl?: string;
+  publishedAt?: Date;
+  itemShowType?: string;
+  pictures: Array<{ url: string; width?: number; height?: number }>;
+};
+
+/**
+ * 解析微信新版前端渲染页面（小绿书/图片消息 item_show_type=8 等）内置的 window.cgiDataNew。
+ *
+ * 这类页面带 vite-legacy / js_fullscreen_layout_padding，DOM 里没有 #js_content 也没有 <img>，
+ * 但服务端首屏返回的 HTML 里其实完整内嵌了标题、作者、文字说明与全部高清图片列表
+ * （picture_page_info_list），直接解析即可秒级完整归档，无需走无头浏览器。
+ */
+function parseWechatCgiData(html: string): CgiDataParsed | null {
+  const marker = /window\.cgiDataNew\s*=\s*\{/.exec(html);
+  if (!marker || marker.index === undefined) return null;
+
+  const braceStart = html.indexOf('{', marker.index);
+  const cgiBlock = extractBalanced(html, braceStart, '{', '}');
+  if (!cgiBlock) return null;
+
+  const titleRaw = readTopLevelJsString(cgiBlock, 'title');
+  const title = titleRaw ? decodeEntities(titleRaw).trim() || undefined : undefined;
+  const authorRaw = readTopLevelJsString(cgiBlock, 'nick_name');
+  const author = authorRaw ? decodeEntities(authorRaw).trim() || undefined : undefined;
+  const itemShowType = readTopLevelJsString(cgiBlock, 'item_show_type')?.trim();
+
+  const coverRaw = readTopLevelJsString(cgiBlock, 'cdn_url');
+  const coverUrl = coverRaw ? decodeEntities(coverRaw).trim() || undefined : undefined;
+
+  let publishedAt: Date | undefined;
+  const oriCt = readTopLevelJsString(cgiBlock, 'ori_create_time')?.trim();
+  if (oriCt && /^\d{9,11}$/.test(oriCt)) {
+    publishedAt = new Date(Number(oriCt) * 1000);
+  } else {
+    const createTime = readTopLevelJsString(cgiBlock, 'create_time')?.trim();
+    if (createTime) {
+      const parsed = Date.parse(createTime.replace(/-/g, '/'));
+      if (!Number.isNaN(parsed)) publishedAt = new Date(parsed);
+    }
+  }
+
+  // 正文/配文：优先 content_noencode（未二次 HTML 转义），否则退回 desc
+  const contentNoencode = readTopLevelJsString(cgiBlock, 'content_noencode');
+  const descRaw = readTopLevelJsString(cgiBlock, 'desc');
+  const rawHtml = contentNoencode?.trim()
+    ? contentNoencode.trim()
+    : descRaw?.trim()
+      ? decodeEntities(descRaw.trim())
+      : '';
+
+  let descHtml: string | undefined;
+  let descText = '';
+  if (rawHtml) {
+    const $d = cheerio.load(`<div id="pb-cgi-desc">${rawHtml}</div>`);
+    $d('script, style, iframe').remove();
+    descText = normalizeText($d('#pb-cgi-desc').text());
+    if (/<(?:p|div|section|blockquote|ul|ol|h[1-6])\b/i.test(rawHtml)) {
+      descHtml = ($d('#pb-cgi-desc').html() ?? '').trim();
+    } else {
+      const inner = ($d('#pb-cgi-desc').html() ?? '').trim();
+      descHtml = inner
+        .split(/\n{2,}/)
+        .map((para) => para.trim())
+        .filter(Boolean)
+        .map((para) => `<p>${para.replace(/\n/g, '<br>')}</p>`)
+        .join('\n');
+    }
+  }
+
+  // 解析 picture_page_info_list 中的每张正文图片（严格只取顶层 cdn_url，避开水印图和分享缩略图）
+  const pictures: Array<{ url: string; width?: number; height?: number }> = [];
+  const seen = new Set<string>();
+  const picArr = readTopLevelJsArray(cgiBlock, 'picture_page_info_list');
+  if (picArr) {
+    let cursor = 1;
+    while (cursor < picArr.length - 1) {
+      const nextBrace = picArr.indexOf('{', cursor);
+      if (nextBrace === -1) break;
+      const itemBlock = extractBalanced(picArr, nextBrace, '{', '}');
+      if (!itemBlock) break;
+      cursor = nextBrace + itemBlock.length;
+
+      const picUrlRaw = readTopLevelJsString(itemBlock, 'cdn_url');
+      if (!picUrlRaw) continue;
+      const picUrl = decodeEntities(picUrlRaw).trim();
+      if (!/^https?:\/\//i.test(picUrl)) continue;
+      if (/wx_fmt=gif/i.test(picUrl)) continue;
+
+      let dedupeKey = picUrl;
+      try {
+        dedupeKey = new URL(picUrl).pathname.replace(/\/\d+$/, '');
+      } catch {
+        dedupeKey = picUrl;
+      }
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      const w = Number(readTopLevelJsString(itemBlock, 'width') ?? '');
+      const h = Number(readTopLevelJsString(itemBlock, 'height') ?? '');
+      pictures.push({
+        url: picUrl,
+        width: Number.isFinite(w) && w > 0 ? w : undefined,
+        height: Number.isFinite(h) && h > 0 ? h : undefined,
+      });
+    }
+  }
+
+  if (pictures.length === 0 && descText.length < 20) return null;
+  return {
+    title,
+    author,
+    descHtml,
+    descText,
+    coverUrl,
+    publishedAt,
+    itemShowType,
+    pictures,
+  };
 }
 
 export const wechatAdapter: Adapter = {
@@ -181,6 +476,55 @@ export const wechatAdapter: Adapter = {
     // 2) 正文容器
     const $content = $('#js_content');
     if ($content.length === 0 || $content.text().trim().length < 20) {
+      // 2a) 微信新版图文 / 小绿书（item_show_type=8，带 vite-legacy 壳，但首屏 HTML 内嵌完整 window.cgiDataNew）
+      const cgi = parseWechatCgiData(html);
+      if (cgi) {
+        const images = cgi.pictures.map((pic, i) => ({
+          key: `pic-${i + 1}`,
+          url: pic.url,
+          referer: WECHAT_REFERER,
+          userAgent: WECHAT_UA,
+          cookie: ctx.cookie,
+        }));
+        const picHtml = cgi.pictures
+          .map((pic, i) => {
+            const dims = [
+              pic.width ? `width="${pic.width}"` : '',
+              pic.height ? `height="${pic.height}"` : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return `<p><img data-pb-img="pic-${i + 1}"${dims ? ` ${dims}` : ''} /></p>`;
+          })
+          .join('\n');
+
+        const contentHtml = [cgi.descHtml, picHtml].filter(Boolean).join('\n');
+        const contentText = normalizeText(`${cgi.title ?? ''}\n${cgi.descText}`);
+
+        return {
+          type: images.length > 0 ? 'image' : 'article',
+          source: 'wechat',
+          title: cgi.title,
+          author: cgi.author,
+          siteName: '公众号',
+          excerpt: (cgi.descText || cgi.title || '').slice(0, 120) || undefined,
+          contentHtml,
+          contentText,
+          publishedAt: cgi.publishedAt,
+          coverUrl: cgi.coverUrl ?? images[0]?.url,
+          coverReferer: WECHAT_REFERER,
+          images,
+          rawSnapshot: html,
+          meta: {
+            finalUrl,
+            kind: 'cgi-data-post',
+            itemShowType: cgi.itemShowType,
+            imageCount: images.length,
+          },
+          warnings,
+        };
+      }
+
       /**
        * 兜底：微信改过图片消息的 DOM（类名/ID 会变），上面的选择器可能不命中。
        *

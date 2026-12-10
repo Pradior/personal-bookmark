@@ -272,6 +272,64 @@ console.log('\n[图片在内联 JSON 里：DOM 没 <img> 也要能收到图]');
   }
 }
 
+console.log('\n[新版小绿书/图文：vite-legacy + window.cgiDataNew 应直接解析无需浏览器]');
+{
+  const cgiPostHtml = `<!doctype html><html><head><title></title></head><body>
+    <div id="js_fullscreen_layout_padding"></div>
+    <script type="module" src="/s/vite-legacy-entry.js"></script>
+    <script>
+      window.cgiDataNew = {
+        base_resp: { ret: '0' * 1, errmsg: 'ok' },
+        nick_name: '琪琪的AI',
+        title: 'GitHub今日飙升｜20个AI开源新星',
+        desc: '\\x26lt;a class=\\x26quot;wx_topic_link\\x26quot;\\x26gt;#GitHub\\x26lt;/a\\x26gt; 精选开源项目',
+        content_noencode: '\\x3ca class=\\x22wx_topic_link\\x22\\x3e#GitHub\\x3c/a\\x3e \\x3ca class=\\x22wx_topic_link\\x22\\x3e#开源\\x3c/a\\x3e\\n今日必看清单',
+        ori_create_time: '1796815209' * 1,
+        cdn_url: 'https://mmbiz.qpic.cn/mmbiz_jpg/cover123/0?wx_fmt=jpeg',
+        item_show_type: '8' * 1,
+        picture_page_info_list: [
+          {
+            cdn_url: 'https://mmbiz.qpic.cn/sz_mmbiz_png/picAAA/0?wx_fmt=png\\x26amp;from=appmsg',
+            width: '1080' * 1,
+            height: '1440' * 1,
+            pic_window_product: { title: '不应被当成文章标题' },
+            watermark_info: { cdn_url: 'https://mmbiz.qpic.cn/mmbiz_png/watermark1/0?wx_fmt=png' },
+            share_cover: { cdn_url: 'https://mmbiz.qpic.cn/mmbiz_jpg/share1/0?wx_fmt=jpeg' }
+          },
+          {
+            cdn_url: 'https://mmbiz.qpic.cn/mmbiz_png/picBBB/0?wx_fmt=png\\x26amp;from=appmsg',
+            width: '1080' * 1,
+            height: '1440' * 1,
+            watermark_info: { cdn_url: 'https://mmbiz.qpic.cn/mmbiz_png/watermark2/0?wx_fmt=png' }
+          }
+        ]
+      };
+    </script>
+  </body></html>`;
+
+  const r = await wechatAdapter.capture({
+    url: new URL('https://mp.weixin.qq.com/s/I8czmSN96MmDDQVXwSf7HA'),
+    html: cgiPostHtml,
+  });
+
+  if (!r) {
+    console.log('  FAIL 新版 cgiDataNew 图文应能直接解析');
+    fail += 1;
+  } else {
+    eq('类型是 image', r.type, 'image');
+    eq('标题取顶层 title（不被嵌套覆盖）', r.title, 'GitHub今日飙升｜20个AI开源新星');
+    eq('作者取 nick_name', r.author, '琪琪的AI');
+    eq('只抓到 2 张正文原图（不含水印和分享缩略图）', r.images.length, 2);
+    truthy('第 1 张解码了 &from=appmsg', Boolean(r.images[0]?.url.includes('&from=appmsg')));
+    truthy('未混入水印图', !r.images.some((i) => i.url.includes('watermark')));
+    truthy('未混入 share_cover', !r.images.some((i) => i.url.includes('share1')));
+    truthy('封面取顶层 cdn_url', Boolean(r.coverUrl?.includes('cover123')));
+    truthy('正文含解码后的配文与图片占位符', r.contentHtml.includes('#GitHub') && r.contentHtml.includes('data-pb-img="pic-2"'));
+    eq('meta.kind 标记为 cgi-data-post', r.meta.kind, 'cgi-data-post');
+    truthy('发布时间解析成功', r.publishedAt instanceof Date && r.publishedAt.getUTCFullYear() === 2026);
+  }
+}
+
 console.log('\n[边界：非公众号页面不该被 wechat 认领]');
 eq('example.com 不命中', wechatAdapter.match(new URL('https://example.com/s')), false);
 eq('generic 永远命中', genericAdapter.match(new URL('https://example.com/x')), true);
