@@ -95,6 +95,9 @@ function resolveCookieDomain(targetUrl: string, explicitDomain?: string): string
   if (host === 'xiaohongshu.com' || host.endsWith('.xiaohongshu.com') || host.endsWith('xhslink.com')) {
     return '.xiaohongshu.com';
   }
+  if (host === 'bilibili.com' || host.endsWith('.bilibili.com') || host.endsWith('b23.tv')) {
+    return '.bilibili.com';
+  }
   return host;
 }
 

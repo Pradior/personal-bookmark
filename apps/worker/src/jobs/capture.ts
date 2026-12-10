@@ -484,6 +484,22 @@ export async function runCapture(data: CaptureJobData, env: CaptureEnv): Promise
       }
     }
 
+    // 兜底：有显式封面但正文里没带图（如 B 站视频因地区/体积跳过视频流时）也要留住封面图
+    if (!coverAssetId && result.coverUrl) {
+      const cover = await ingestImage(db, {
+        url: result.coverUrl,
+        referer: result.coverReferer ?? undefined,
+        userAgent: credential?.userAgent ?? undefined,
+        cookie: credential?.cookie,
+        itemId,
+        assetsDir: env.assetsDir,
+        maxBytes: env.maxAssetBytes,
+        displayMaxEdge: env.displayMaxEdge,
+        displayQuality: env.displayQuality,
+      });
+      if (cover) coverAssetId = cover.assetId;
+    }
+
     // ── 落库 ────────────────────────────────────────────
     await setState({
       type: itemType,

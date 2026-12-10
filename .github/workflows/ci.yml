@@ -59,6 +59,9 @@ jobs:
       - name: 自检：公众号解析与清洗
         run: pnpm --filter @pb/core check:wechat
 
+      - name: 自检：B 站视频与专栏解析
+        run: pnpm --filter @pb/core check:bilibili
+
       - name: 自检：小红书解析
         run: pnpm --filter @pb/core check:xhs
 

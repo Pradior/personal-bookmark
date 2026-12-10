@@ -50,6 +50,9 @@ const DROP_PARAMS = new Set([
 /** 微信只保留这四个，它们共同决定文章唯一性 */
 const WECHAT_KEEP = new Set(['__biz', 'mid', 'idx', 'sn']);
 
+/** B站只保留分P参数与移动专栏 id，其余 vd_source / spm_id_from / buvid 等全是追踪参数 */
+const BILIBILI_KEEP = new Set(['p', 'id']);
+
 export function detectPlatform(input: URL): PlatformId {
   const host = input.hostname.toLowerCase();
   if (host === 'mp.weixin.qq.com') return 'wechat';
@@ -105,11 +108,20 @@ export function canonicalizeUrl(raw: string): {
     url.port = '';
   }
 
+  const isBilibili =
+    url.hostname === 'bilibili.com' || url.hostname.endsWith('.bilibili.com');
+
   const kept = new URLSearchParams();
   for (const [key, value] of url.searchParams.entries()) {
     const k = key.toLowerCase();
     if (platform === 'wechat') {
       if (WECHAT_KEEP.has(k)) kept.append(key, value);
+      continue;
+    }
+    if (isBilibili) {
+      if (BILIBILI_KEEP.has(k) && !(k === 'p' && value === '1')) {
+        kept.append(key, value);
+      }
       continue;
     }
     if (DROP_PARAMS.has(k)) continue;

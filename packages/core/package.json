@@ -21,6 +21,7 @@
     "typecheck": "tsc --noEmit",
     "check": "node --experimental-strip-types ./test/url.check.ts",
     "check:wechat": "tsx ./test/wechat.check.ts",
+    "check:bilibili": "tsx ./test/bilibili.check.ts",
     "check:xhs": "tsx ./test/xhs.check.ts",
     "check:douyin": "tsx ./test/douyin.check.ts",
     "check:credential": "tsx ./test/credential.check.ts",
