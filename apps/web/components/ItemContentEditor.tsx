@@ -80,14 +80,21 @@ function buildEditorDoc(
     ${opts.fontFamily ? `--pb-font-family: ${opts.fontFamily};` : ''}
   }
   * { box-sizing: border-box; }
-  html, body {
-    min-height: 360px;
+  html {
+    height: auto !important;
+    overflow: hidden !important;
     margin: 0;
     padding: 0;
     background: transparent;
   }
   body {
+    min-height: 360px;
+    height: auto !important;
+    max-width: 100%;
+    overflow: hidden !important;
+    margin: 0;
     padding: 16px 18px 36px;
+    background: transparent;
     font-family: var(--pb-font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
     font-size: var(--pb-font-size, 18px);
     line-height: var(--pb-line-height, 1.85);
@@ -98,6 +105,7 @@ function buildEditorDoc(
     outline: none;
     caret-color: #0f766e;
   }
+  body * { max-width: 100%; }
   p { margin: 0 0 1.1em; }
   h1,h2,h3,h4 { line-height: 1.4; margin: 1.4em 0 0.6em; font-weight: 600; }
   h1 { font-size: 1.4em; } h2 { font-size: 1.25em; } h3 { font-size: 1.1em; }
@@ -150,6 +158,7 @@ export default function ItemContentEditor({
   onCancel,
 }: Props) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const frameCleanupRef = useRef<(() => void) | null>(null);
   const selectedImgRef = useRef<HTMLImageElement | null>(null);
   const undoStackRef = useRef<string[]>([]);
 
@@ -183,9 +192,16 @@ export default function ItemContentEditor({
     setWordCount(estimateWordCount(doc.body.textContent ?? ''));
     const frame = frameRef.current;
     if (frame) {
-      const h = Math.max(380, doc.documentElement.scrollHeight, doc.body.scrollHeight);
+      const h = Math.ceil(Math.max(380, doc.body.scrollHeight, doc.body.getBoundingClientRect().height));
       frame.style.height = `${h + 36}px`;
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      frameCleanupRef.current?.();
+      frameCleanupRef.current = null;
+    };
   }, []);
 
   const pushSnapshot = useCallback((html: string) => {
@@ -287,6 +303,9 @@ export default function ItemContentEditor({
   }, [clearImgSelection, mode, syncStatsFromDoc]);
 
   const onFrameLoad = useCallback(() => {
+    frameCleanupRef.current?.();
+    frameCleanupRef.current = null;
+
     const doc = frameRef.current?.contentDocument;
     if (!doc?.body) return;
 
@@ -297,6 +316,7 @@ export default function ItemContentEditor({
     const resize = () => syncStatsFromDoc(doc);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(doc.body);
+    if (frameRef.current) ro?.observe(frameRef.current);
 
     const onInput = () => {
       setDirty(true);
@@ -371,7 +391,7 @@ export default function ItemContentEditor({
     doc.addEventListener('keydown', onKeyDown);
     doc.addEventListener('wheel', onWheel, { passive: false });
 
-    return () => {
+    frameCleanupRef.current = () => {
       ro?.disconnect();
       doc.body.removeEventListener('input', onInput);
       doc.removeEventListener('click', onClick);
@@ -731,6 +751,7 @@ export default function ItemContentEditor({
             ref={frameRef}
             className="reader-frame content-editor-frame"
             sandbox="allow-same-origin"
+            scrolling="no"
             srcDoc={srcDoc}
             onLoad={onFrameLoad}
             title="正文可视化编辑"

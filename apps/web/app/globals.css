@@ -924,8 +924,9 @@ button {
 .reader-frame {
   display: block;
   width: 100%;
-  min-height: 70vh;
+  min-height: 120px;
   border: 0;
+  overflow: hidden;
 }
 
 /* ── 图片全屏 lightbox ──────────────────────────────── */
@@ -1686,6 +1687,7 @@ button {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   /* 滚到底时别把滚动"链"给外层，避免整页跟着动 */
   overscroll-behavior: contain;
   padding: var(--space-4);

@@ -91,6 +91,7 @@ export default function ReaderFrame({
   onReady,
 }: Props) {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const frameCleanupRef = useRef<(() => void) | null>(null);
 
   /**
    * srcDoc 必须稳定：只在正文变化时重建。
@@ -118,6 +119,13 @@ export default function ReaderFrame({
   const [editNote, setEditNote] = useState('');
   const [hint, setHint] = useState<string | null>(null);
 
+  const syncFrameHeight = useCallback((doc: Document | null | undefined) => {
+    const frame = frameRef.current;
+    if (!frame || !doc?.body) return;
+    const h = Math.ceil(Math.max(doc.body.scrollHeight, doc.body.getBoundingClientRect().height));
+    if (h > 0) frame.style.height = `${h + 24}px`;
+  }, []);
+
   /**
    * 把排版偏好写进 iframe 的 CSS 变量。
    *
@@ -132,15 +140,26 @@ export default function ReaderFrame({
       root.style.setProperty('--pb-line-height', String(lineHeight));
       root.style.setProperty('--pb-text-align', align);
       if (fontFamily) root.style.setProperty('--pb-font-family', fontFamily);
+      requestAnimationFrame(() => syncFrameHeight(doc));
     },
-    [fontSize, lineHeight, align, fontFamily],
+    [fontSize, lineHeight, align, fontFamily, syncFrameHeight],
   );
 
   useEffect(() => {
     applyPrefs(frameRef.current?.contentDocument);
   }, [applyPrefs]);
 
+  useEffect(() => {
+    return () => {
+      frameCleanupRef.current?.();
+      frameCleanupRef.current = null;
+    };
+  }, []);
+
   const onFrameLoad = useCallback(() => {
+    frameCleanupRef.current?.();
+    frameCleanupRef.current = null;
+
     const doc = frameRef.current?.contentDocument;
     if (!doc) return;
 
@@ -148,19 +167,19 @@ export default function ReaderFrame({
     applyPrefs(doc);
 
     // iframe 里没有脚本，所以高度由父页面算：内容多高、框就多高，
-    // 避免出现"页面里再套一层滚动条"
-    const resize = () => {
-      const frame = frameRef.current;
-      if (!frame) return;
-      const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
-      if (h > 0) frame.style.height = `${h + 24}px`;
-    };
+    // 彻底避免 iframe 内部再出现第二条嵌套滚动条
+    const resize = () => syncFrameHeight(doc);
     resize();
+    requestAnimationFrame(resize);
+    void doc.fonts?.ready?.then(resize).catch(() => undefined);
     // 高度算完才算"正文就绪"：阅读进度恢复要等这一刻
     onReady?.();
+
+    let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(resize);
+      ro = new ResizeObserver(resize);
       if (doc.body) ro.observe(doc.body);
+      if (frameRef.current) ro.observe(frameRef.current);
     }
 
     /**
@@ -206,6 +225,7 @@ export default function ReaderFrame({
 
     doc.querySelectorAll('img').forEach((img) => {
       img.addEventListener('load', resize);
+      img.addEventListener('error', resize);
       img.style.cursor = 'zoom-in';
       if (img.dataset.pbBound === '1') return;
       img.dataset.pbBound = '1';
@@ -255,12 +275,13 @@ export default function ReaderFrame({
     };
     doc.addEventListener('click', onMarkClick);
 
-    return () => {
+    frameCleanupRef.current = () => {
+      ro?.disconnect();
       doc.removeEventListener('wheel', onWheel);
       doc.removeEventListener('selectionchange', onSelectionChange);
       doc.removeEventListener('click', onMarkClick);
     };
-  }, [fontSize, lineHeight, align, fontFamily]);
+  }, [applyPrefs, itemId, onReady, syncFrameHeight]);
 
   const close = useCallback(() => {
     setBox(null);
@@ -501,6 +522,7 @@ export default function ReaderFrame({
         ref={frameRef}
         className="reader-frame"
         sandbox="allow-same-origin"
+        scrolling="no"
         srcDoc={srcDoc}
         onLoad={onFrameLoad}
         title="正文"
@@ -683,9 +705,16 @@ function buildDoc(html: string, prefs: DocPrefs): string {
     ${prefs.fontFamily ? `--pb-font-family: ${prefs.fontFamily};` : ''}
   }
   * { box-sizing: border-box; }
+  html {
+    height: auto !important;
+    overflow: hidden !important;
+  }
   body {
     margin: 0;
     padding: 0;
+    height: auto !important;
+    max-width: 100%;
+    overflow: hidden !important;
     font-family: var(--pb-font-family, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
     font-size: var(--pb-font-size, 18px);
     line-height: var(--pb-line-height, 1.85);
@@ -695,18 +724,19 @@ function buildDoc(html: string, prefs: DocPrefs): string {
     word-break: break-word;
     overflow-wrap: anywhere;
   }
+  body * { max-width: 100%; }
   p { margin: 0 0 1.1em; }
   h1,h2,h3,h4 { line-height: 1.4; margin: 1.6em 0 0.6em; font-weight: 600; }
   h1 { font-size: 1.4em; } h2 { font-size: 1.25em; } h3 { font-size: 1.1em; }
   a { color: #0f766e; }
-  img { max-width: 100%; height: auto; display: block; margin: 1em auto; border-radius: 8px; }
+  img { max-width: 100% !important; height: auto; display: block; margin: 1em auto; border-radius: 8px; }
   blockquote { margin: 1.2em 0; padding: 0.4em 1em; border-left: 3px solid #d6d1c7; color: #55524c; }
   pre, code { font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; }
-  pre { overflow-x: auto; padding: 12px; background: #f4f2ee; border-radius: 8px; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+  pre { max-width: 100%; overflow-x: auto; padding: 12px; background: #f4f2ee; border-radius: 8px; }
+  table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.92em; }
   th, td { border: 1px solid #e6e2da; padding: 6px 8px; }
   hr { border: 0; border-top: 1px solid #e6e2da; margin: 2em 0; }
-  section, span { max-width: 100%; }
+  section, span, div, figure { max-width: 100%; }
   ::selection { background: rgba(15, 118, 110, 0.18); }
   /* 多色高亮：底色 + 细下划线，深浅主题都清晰 */
   mark.pb-hl {
