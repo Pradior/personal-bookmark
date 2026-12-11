@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { isIosNativeApp } from '@/lib/nativeBridge';
 
 /**
  * PWA 安装引导
@@ -20,6 +21,7 @@ export default function InstallHint() {
 
   useEffect(() => {
     try {
+      if (isIosNativeApp()) return;
       if (localStorage.getItem(DISMISS_KEY) === '1') return;
       // 已经装过（独立窗口打开）就别再劝
       const standalone =

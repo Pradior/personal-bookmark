@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconCheck } from './icons';
+import { triggerNativeHaptic } from '@/lib/nativeBridge';
 import { showToast } from '@/lib/toast';
 
 type Status = 'inbox' | 'reading' | 'archived' | 'trashed';
@@ -33,6 +34,7 @@ export default function ItemReadButton({ itemId, status, onChanged }: Props) {
     if (busy) return;
     const next: Status = isRead ? 'inbox' : 'archived';
     setCur(next);
+    triggerNativeHaptic('light');
     setBusy(true);
     try {
       const res = await fetch(`/api/v1/items/${itemId}`, {

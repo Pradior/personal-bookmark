@@ -1,0 +1,126 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（CFBundleShortVersionString）'
+        required: false
+        default: '1.0.0'
+      bundle_id:
+        description: '主 App Bundle ID（Share Extension 自动追加 .share）'
+        required: false
+        default: 'top.pradior.personalbookmark'
+  push:
+    tags:
+      - 'ios-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Unsigned IPA (Full + Lite)
+    runs-on: macos-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 选择 Xcode 与安装 XcodeGen
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen --version
+
+      - name: 生成 Xcode 工程
+        working-directory: apps/ios
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUNDLE_ID: ${{ inputs.bundle_id }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${INPUT_VERSION:-1.0.0}"
+          if [[ "${GITHUB_REF_NAME}" == ios-v* ]]; then
+            VERSION="${GITHUB_REF_NAME#ios-v}"
+          fi
+          BUNDLE_ID="${INPUT_BUNDLE_ID:-top.pradior.personalbookmark}"
+          echo "APP_VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "APP_BUNDLE_ID=${BUNDLE_ID}" >> "$GITHUB_ENV"
+
+          # 动态注入版本号与 Bundle ID（保留默认结构）
+          python3 - <<'PY'
+          import os, pathlib, re
+          p = pathlib.Path('project.yml')
+          txt = p.read_text(encoding='utf-8')
+          ver = os.environ.get('INPUT_VERSION') or '1.0.0'
+          ref = os.environ.get('GITHUB_REF_NAME') or ''
+          if ref.startswith('ios-v'):
+              ver = ref[len('ios-v'):]
+          bid = os.environ.get('INPUT_BUNDLE_ID') or 'top.pradior.personalbookmark'
+          txt = re.sub(r'MARKETING_VERSION:\s*"[^"]+"', f'MARKETING_VERSION: "{ver}"', txt)
+          txt = re.sub(r'PRODUCT_BUNDLE_IDENTIFIER:\s*top\.pradior\.personalbookmark\.share', f'PRODUCT_BUNDLE_IDENTIFIER: {bid}.share', txt)
+          txt = re.sub(r'PRODUCT_BUNDLE_IDENTIFIER:\s*top\.pradior\.personalbookmark\b', f'PRODUCT_BUNDLE_IDENTIFIER: {bid}', txt)
+          p.write_text(txt, encoding='utf-8')
+          PY
+
+          xcodegen generate
+
+      - name: 编译无签名 iOS Release App
+        working-directory: apps/ios
+        run: |
+          xcodebuild \
+            -project PersonalBookmark.xcodeproj \
+            -scheme PersonalBookmark \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build
+
+      - name: 打包 Full（含分享扩展）与 Lite（单 App ID）两份 IPA
+        working-directory: apps/ios
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/PersonalBookmark.app"
+          test -d "$APP_PATH"
+          echo "=== 主 App 结构 ==="
+          ls -la "$APP_PATH"
+          if [ -d "$APP_PATH/PlugIns" ]; then
+            echo "=== PlugIns ==="
+            ls -la "$APP_PATH/PlugIns"
+          fi
+
+          mkdir -p dist
+
+          # 1) Full IPA（主 App + Share Extension，适合巨魔 / 一年个人证书 / 开发者账号）
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/PersonalBookmark.app
+          zip -qry "dist/PersonalBookmark-v${APP_VERSION}-full.ipa" Payload
+
+          # 2) Lite IPA（仅主 App，仅占 1 个 App ID，最适合免费 Apple ID + SideStore / AltStore）
+          rm -rf Payload/PersonalBookmark.app/PlugIns
+          zip -qry "dist/PersonalBookmark-v${APP_VERSION}-lite.ipa" Payload
+          rm -rf Payload
+
+          ls -lh dist/
+
+      - name: 上传 IPA 产物（Artifacts）
+        uses: actions/upload-artifact@v4
+        with:
+          name: PersonalBookmark-iOS-v${{ env.APP_VERSION }}
+          path: apps/ios/dist/*.ipa
+          retention-days: 30
+
+      - name: 发布到 GitHub Release（仅 ios-v* 标签）
+        if: startsWith(github.ref, 'refs/tags/ios-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apps/ios/dist/*.ipa
+          generate_release_notes: true

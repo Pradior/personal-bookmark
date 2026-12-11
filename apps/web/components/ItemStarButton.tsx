@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconStar } from './icons';
+import { triggerNativeHaptic } from '@/lib/nativeBridge';
 import { showToast } from '@/lib/toast';
 
 type Props = {
@@ -27,6 +28,7 @@ export default function ItemStarButton({ itemId, starred, onChanged }: Props) {
     if (busy) return;
     const next = !on;
     setOn(next);
+    triggerNativeHaptic(next ? 'success' : 'light');
     setBusy(true);
     try {
       const res = await fetch(`/api/v1/items/${itemId}`, {

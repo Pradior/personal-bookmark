@@ -6,6 +6,7 @@ import CredentialManager from '@/components/CredentialManager';
 import ExportPanel from '@/components/ExportPanel';
 import FeedManager from '@/components/FeedManager';
 import ImportPanel from '@/components/ImportPanel';
+import IosNativeSettingsCard from '@/components/IosNativeSettingsCard';
 import LogoutButton from '@/components/LogoutButton';
 import MaintenancePanel from '@/components/MaintenancePanel';
 import PasswordManager from '@/components/PasswordManager';
@@ -98,6 +99,8 @@ export default async function SettingsPage({ searchParams }: Props) {
 
         {section === 'overview' ? (
           <>
+            <IosNativeSettingsCard />
+
             <Panel title="账户" desc="单用户实例，只有一个管理员。">
               <dl className="kv">
                 <dt>登录方式</dt>
