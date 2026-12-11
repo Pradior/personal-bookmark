@@ -90,7 +90,7 @@ struct SetupView: View {
                 }
             }
             .onAppear {
-                urlInput = config.serverURL.isEmpty ? "https://" : config.serverURL
+                urlInput = config.serverURL
                 tokenInput = config.apiToken
             }
         }

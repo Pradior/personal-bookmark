@@ -32,7 +32,7 @@ enum QuickCaptureClient {
             throw QuickCaptureError.missingConfig
         }
 
-        let endpoint = serverBaseURL.appendingPathComponent("api/v1/capture/quick")
+        let endpoint = AppConfigStore.endpointURL(base: serverBaseURL, path: "/api/v1/capture/quick")
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = 15
@@ -68,14 +68,16 @@ enum QuickCaptureClient {
 
     /// 探测 `/api/v1/health` 验证服务器连通性
     static func checkHealth(serverBaseURL: URL) async -> Result<String, Error> {
-        let endpoint = serverBaseURL.appendingPathComponent("api/v1/health")
+        let endpoint = AppConfigStore.endpointURL(base: serverBaseURL, path: "/api/v1/health")
         var request = URLRequest(url: endpoint)
         request.timeoutInterval = 8
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                return .failure(QuickCaptureError.serverError("连接失败（HTTP \(code)）"))
+                return .failure(
+                    QuickCaptureError.serverError("连接失败（HTTP \(code)）\n请求地址：\(endpoint.absoluteString)")
+                )
             }
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let version = json["version"] as? String {

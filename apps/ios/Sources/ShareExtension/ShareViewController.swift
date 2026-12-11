@@ -188,7 +188,7 @@ private struct ShareSheetView: View {
         }
 
         if config.normalizedBaseURL == nil || config.apiToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            urlDraft = config.serverURL.isEmpty ? "https://" : config.serverURL
+            urlDraft = config.serverURL
             tokenDraft = config.apiToken
             phase = .needConfig
             return

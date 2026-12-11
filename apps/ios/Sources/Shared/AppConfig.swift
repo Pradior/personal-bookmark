@@ -54,14 +54,37 @@ final class AppConfigStore: ObservableObject {
 
     var startURL: URL? {
         guard let base = normalizedBaseURL else { return nil }
-        return base.appendingPathComponent("all")
+        return Self.endpointURL(base: base, path: "/all")
     }
 
-    /// 把用户输入的地址规整为标准 `scheme://host[:port]`（去掉多余路径与末尾斜杠）
+    /// 构造接口/页面完整 URL（显式写 comps.path，避免任何 iOS 版本下把 `/` 编码成 `%2F`）
+    static func endpointURL(base: URL, path: String) -> URL {
+        guard var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            return base
+        }
+        comps.path = path.hasPrefix("/") ? path : "/\(path)"
+        comps.query = nil
+        comps.fragment = nil
+        return comps.url ?? base
+    }
+
+    /// 把用户输入的地址规整为标准 `scheme://lowercase-host[:port]`
+    /// - 强制域名小写（Lucky 等反代对 Host 严格区分大小写，首字母大写会直接 404）
+    /// - 自动容错中文冒号、多余空格及粘贴导致的 `https://https://` 重复前缀
     static func normalizeBaseURL(_ raw: String) -> URL? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+        var cleaned = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "：", with: ":")
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .replacingOccurrences(of: " ", with: "")
+        guard !cleaned.isEmpty else { return nil }
+
+        // 防止粘贴完整链接时叠出 https://https:// 或 https://http://
+        while let range = cleaned.range(of: #"^https?://(?=https?://)"#, options: [.regularExpression, .caseInsensitive]) {
+            cleaned.removeSubrange(range)
+        }
+
+        let withScheme = cleaned.contains("://") ? cleaned : "https://\(cleaned)"
         guard var comps = URLComponents(string: withScheme),
               let scheme = comps.scheme?.lowercased(),
               scheme == "http" || scheme == "https",
@@ -69,6 +92,8 @@ final class AppConfigStore: ObservableObject {
         else {
             return nil
         }
+        comps.scheme = scheme
+        comps.host = host.lowercased()
         comps.path = ""
         comps.query = nil
         comps.fragment = nil
