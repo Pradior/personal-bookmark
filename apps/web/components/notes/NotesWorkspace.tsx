@@ -33,7 +33,11 @@ import { NOTE_TEMPLATES } from '@/lib/noteTemplates';
 import { AI_ACTIONS } from '@/lib/aiWriting';
 import type { NoteDetail, NoteSummary, NotebookRow } from '@/lib/notebooks';
 import { describeRevision } from '@/lib/noteRevisions';
+import { enhanceCodeBlocksInContainer } from '@/lib/codeBlockEnhance';
+import { triggerNativeHaptic } from '@/lib/nativeBridge';
 import { relativeTime } from '@/lib/time';
+import { showToast } from '@/lib/toast';
+import CodeBlockModal from './CodeBlockModal';
 import RichEditor from './RichEditor';
 
 /**
@@ -110,8 +114,11 @@ export default function NotesWorkspace({
   >([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
+  const [codeModalOpen, setCodeModalOpen] = useState(false);
+  const [codeModalInitial, setCodeModalInitial] = useState('');
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** 上一次保存成功的快照，用来判断有没有真的变化 */
   const savedSnapshot = useRef({ title: selected?.title ?? '', content: selected?.contentMd ?? '', tags: (selected?.tags ?? []).join(' ') });
@@ -519,6 +526,52 @@ export default function NotesWorkspace({
 
   const renderedPreview = useMemo(() => mdToHtml(content), [content]);
 
+  // 预览模式下把笔记里的所有代码块增强为暗色 IDE 卡片（带语言、行号与一键「复制代码」）
+  useEffect(() => {
+    if (!preview || !previewRef.current) return;
+    enhanceCodeBlocksInContainer(document, previewRef.current, (ok) => {
+      if (ok) {
+        triggerNativeHaptic('success');
+        showToast({ message: '代码已复制到剪贴板', tone: 'success' });
+      } else {
+        showToast({ message: '复制失败，请手动选中复制', tone: 'danger' });
+      }
+    });
+  }, [preview, renderedPreview]);
+
+  const openCodeModal = useCallback(() => {
+    const el = textareaRef.current;
+    const selectedText = el ? content.slice(el.selectionStart, el.selectionEnd) : '';
+    setCodeModalInitial(selectedText);
+    setCodeModalOpen(true);
+  }, [content]);
+
+  const insertFencedCodeBlock = useCallback(
+    (language: string, code: string) => {
+      const fence = `\`\`\`${language}\n${code}\n\`\`\``;
+      const el = textareaRef.current;
+      if (!el || preview || richEditor) {
+        const sep = content.trim().length > 0 ? '\n\n' : '';
+        setContent(`${content.replace(/\s+$/, '')}${sep}${fence}\n`);
+        return;
+      }
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const before = content.slice(0, start);
+      const after = content.slice(end);
+      const lead = before.length > 0 && !before.endsWith('\n') ? '\n\n' : '';
+      const trail = after.length > 0 && !after.startsWith('\n') ? '\n\n' : '\n';
+      const next = `${before}${lead}${fence}${trail}${after}`;
+      const caret = before.length + lead.length + fence.length + trail.length;
+      setContent(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(caret, caret);
+      });
+    },
+    [content, preview, richEditor],
+  );
+
   return (
     <div
       className="notes-shell"
@@ -779,7 +832,7 @@ export default function NotesWorkspace({
               <ToolButton label="行内代码" onClick={() => insertAtCursor('`', textareaRef.current, content, setContent)}>
                 <IconCode />
               </ToolButton>
-              <ToolButton label="代码块" onClick={() => insertAtCursor('```', textareaRef.current, content, setContent)}>
+              <ToolButton label="插入代码块（支持选语言与缩进，Ctrl+Shift+C）" onClick={openCodeModal}>
                 <IconCodeBlock />
               </ToolButton>
               <span className="tb-sep" aria-hidden />
@@ -1134,6 +1187,7 @@ export default function NotesWorkspace({
 
             {preview ? (
               <div
+                ref={previewRef}
                 className="notes-preview"
                 // 渲染器自己会先转义再套语法，产出不含未转义标签
                 dangerouslySetInnerHTML={{ __html: renderedPreview || '<p class="subtle">空笔记</p>' }}
@@ -1151,7 +1205,30 @@ export default function NotesWorkspace({
                 className="notes-textarea"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder={'开始写…\n\n# 标题\n- 列表\n**粗体**\n\n图片可以直接粘贴或拖进来'}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+                    e.preventDefault();
+                    openCodeModal();
+                    return;
+                  }
+                  if (e.key === 'Tab') {
+                    const el = e.currentTarget;
+                    const before = content.slice(0, el.selectionStart);
+                    // 光标位于 ``` 代码围栏内部时，Tab 插入 2 空格缩进，不跳出编辑框
+                    const fenceCount = (before.match(/^```/gm) ?? []).length;
+                    if (fenceCount % 2 === 1) {
+                      e.preventDefault();
+                      const start = el.selectionStart;
+                      const end = el.selectionEnd;
+                      const next = `${content.slice(0, start)}  ${content.slice(end)}`;
+                      setContent(next);
+                      requestAnimationFrame(() => {
+                        el.setSelectionRange(start + 2, start + 2);
+                      });
+                    }
+                  }
+                }}
+                placeholder={'开始写…\n\n# 标题\n- 列表\n**粗体**\n点上方代码块图标或按 Ctrl+Shift+C 录入代码\n\n图片可以直接粘贴或拖进来'}
                 spellCheck={false}
                 aria-label="笔记正文"
                 onPaste={(e) => {
@@ -1178,6 +1255,13 @@ export default function NotesWorkspace({
           </>
         )}
       </section>
+
+      <CodeBlockModal
+        open={codeModalOpen}
+        initialCode={codeModalInitial}
+        onClose={() => setCodeModalOpen(false)}
+        onInsert={insertFencedCodeBlock}
+      />
     </div>
   );
 }

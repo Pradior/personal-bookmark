@@ -125,11 +125,11 @@ export function mdToHtml(md: string): string {
   for (const rawLine of lines) {
     const line = rawLine.replace(/\s+$/, '');
 
-    // 代码块围栏
-    const fence = line.match(/^```(\w*)\s*$/);
+    // 代码块围栏（兼容 c++ / c# / docker-compose / powershell 等语言名）
+    const fence = line.match(/^```([A-Za-z0-9_+#.-]*)\s*$/);
     if (fence) {
       if (inCode) {
-        const cls = codeLang ? ` class="language-${codeLang}"` : '';
+        const cls = codeLang ? ` class="language-${escapeHtml(codeLang)}"` : '';
         out.push(`<pre><code${cls}>${codeLines.join('\n')}</code></pre>`);
         inCode = false;
         codeLang = '';

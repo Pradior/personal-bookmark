@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { locateHighlights, type HighlightAnchor } from '@pb/core/highlight';
+import { enhanceCodeBlocksInContainer } from '@/lib/codeBlockEnhance';
+import { triggerNativeHaptic } from '@/lib/nativeBridge';
+import { showToast } from '@/lib/toast';
 import {
   buildTextIndex,
   readSelection,
@@ -250,6 +253,21 @@ export default function ReaderFrame({
     // 1) 把已有高亮包成 <mark>。定位失败的不标，也不报错
     //    （正文改版、来源页面变化都可能导致对不上，这不是错误状态）
     applyKnownHighlights(doc);
+
+    // 1b) 在高亮定位完成后，把所有 <pre> 升级为暗色 IDE 代码卡片（含语言徽标、行号与一键「复制代码」）
+    if (doc.body) {
+      const enhancedCount = enhanceCodeBlocksInContainer(doc, doc.body, (ok) => {
+        if (ok) {
+          triggerNativeHaptic('success');
+          showToast({ message: '代码已复制到剪贴板', tone: 'success' });
+        } else {
+          showToast({ message: '复制失败，请手动选中复制', tone: 'danger' });
+        }
+      });
+      if (enhancedCount > 0) {
+        requestAnimationFrame(resize);
+      }
+    }
 
     // 2) 选区变化 → 决定要不要显示"保存高亮"
     const onSelectionChange = () => {
@@ -731,8 +749,144 @@ function buildDoc(html: string, prefs: DocPrefs): string {
   a { color: #0f766e; }
   img { max-width: 100% !important; height: auto; display: block; margin: 1em auto; border-radius: 8px; }
   blockquote { margin: 1.2em 0; padding: 0.4em 1em; border-left: 3px solid #d6d1c7; color: #55524c; }
-  pre, code { font-family: ui-monospace, Menlo, monospace; font-size: 0.88em; }
-  pre { max-width: 100%; overflow-x: auto; padding: 12px; background: #f4f2ee; border-radius: 8px; }
+  pre, code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.88em;
+  }
+  :not(pre) > code {
+    padding: 0.14em 0.42em;
+    margin: 0 0.12em;
+    border-radius: 5px;
+    background: rgba(180, 35, 82, 0.08);
+    color: #b42352;
+    font-size: 0.86em;
+    word-break: break-word;
+  }
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 14px 16px;
+    margin: 1.1em 0;
+    background: #1e232a;
+    color: #e6edf3;
+    border-radius: 10px;
+    line-height: 1.65;
+    white-space: pre !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    tab-size: 4;
+  }
+  pre code {
+    background: transparent !important;
+    color: inherit !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    font-size: 1em;
+    line-height: inherit;
+    white-space: pre !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    display: block;
+  }
+  .pb-code-block {
+    margin: 1.25em 0;
+    border-radius: 12px;
+    border: 1px solid #2d333b;
+    background: #1e232a;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+    overflow: hidden;
+  }
+  .pb-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    background: #161b22;
+    border-bottom: 1px solid #2d333b;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    user-select: none;
+  }
+  .pb-code-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .pb-code-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pb-code-dots i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #484f58;
+  }
+  .pb-code-dots i:nth-child(1) { background: #ff5f56; }
+  .pb-code-dots i:nth-child(2) { background: #ffbd2e; }
+  .pb-code-dots i:nth-child(3) { background: #27c93f; }
+  .pb-code-lang {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #c9d1d9;
+  }
+  .pb-code-count {
+    font-size: 11px;
+    color: #8b949e;
+  }
+  .pb-code-copy {
+    appearance: none;
+    border: 1px solid rgba(240, 246, 252, 0.16);
+    border-radius: 7px;
+    background: rgba(240, 246, 252, 0.08);
+    color: #e6edf3;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .pb-code-copy:hover {
+    background: rgba(240, 246, 252, 0.16);
+    border-color: rgba(240, 246, 252, 0.3);
+  }
+  .pb-code-copy.is-copied {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: rgba(34, 197, 94, 0.55);
+    color: #4ade80;
+  }
+  .pb-code-body {
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .pb-code-lines {
+    flex: none;
+    padding: 14px 10px 14px 12px;
+    border-right: 1px solid rgba(240, 246, 252, 0.08);
+    background: rgba(0, 0, 0, 0.16);
+    color: #6e7681;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88em;
+    line-height: 1.65;
+    text-align: right;
+    white-space: pre;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .pb-code-body pre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+  }
   table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.92em; }
   th, td { border: 1px solid #e6e2da; padding: 6px 8px; }
   hr { border: 0; border-top: 1px solid #e6e2da; margin: 2em 0; }
@@ -764,7 +918,10 @@ function buildDoc(html: string, prefs: DocPrefs): string {
   @media (prefers-color-scheme: dark) {
     body { color: #edeae4; }
     blockquote { border-left-color: #3a3733; color: #a29e96; }
-    pre { background: #24231f; }
+    :not(pre) > code { background: rgba(244, 114, 182, 0.14); color: #f472b6; }
+    pre { background: #161b22; }
+    .pb-code-block { border-color: #30363d; background: #161b22; }
+    .pb-code-head { background: #0d1117; border-bottom-color: #30363d; }
     th, td { border-color: #3a3733; }
     hr { border-top-color: #2a2825; }
     a { color: #2dd4bf; }

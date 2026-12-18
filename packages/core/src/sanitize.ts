@@ -109,6 +109,35 @@ export function sanitizeContent(html: string, images: ImageMap): string {
     $(node).attr('rel', 'noopener noreferrer nofollow');
   });
 
+  // 规范化代码块：去掉 CSDN/公众号/掘金/知乎等外站嵌入在 <pre> 里的行号列表和「登录复制/AI写代码」噪音，
+  // 并尽量把识别到的语言名写入 data-lang，确保阅读器完整保留格式与一键复制。
+  $('pre').each((_, preNode) => {
+    const $pre = $(preNode);
+    $pre
+      .find(
+        '.pre-numbering, .code-snippet__line-index, .hljs-button, .copy-code-btn, .copy-btn, .code-copy, [class*="copy-button"], [class*="ai-code"], [data-title*="复制"]',
+      )
+      .remove();
+
+    // 剥掉可能破坏代码不换行/缩进的外站 inline style
+    const preStyle = $pre.attr('style');
+    if (preStyle) $pre.removeAttr('style');
+    $pre.find('code').each((__, codeNode) => {
+      if ($(codeNode).attr('style')) $(codeNode).removeAttr('style');
+    });
+
+    // 从 pre 或 code 的 class 中提取语言名（如 language-powershell / lang-bash / prism language-py）
+    const classBag = [
+      $pre.attr('data-lang') ?? '',
+      $pre.attr('class') ?? '',
+      $pre.find('code').first().attr('class') ?? '',
+    ].join(' ');
+    const langMatch = /(?:language|lang)-([A-Za-z0-9_+#.-]+)/i.exec(classBag);
+    if (langMatch?.[1] && !$pre.attr('data-lang')) {
+      $pre.attr('data-lang', langMatch[1].toLowerCase());
+    }
+  });
+
   return ($.html() ?? '').trim();
 }
 

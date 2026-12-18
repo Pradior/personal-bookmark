@@ -21,6 +21,7 @@
     "check:canvas": "node ../../node_modules/tsx/dist/cli.mjs ./test/canvas-rules.check.mts",
     "check:view": "node ../../node_modules/tsx/dist/cli.mjs ./test/view-options.check.mts",
     "check:content-cleanup": "node ../../node_modules/tsx/dist/cli.mjs ./test/content-cleanup.check.mts",
+    "check:code-block": "node ../../node_modules/tsx/dist/cli.mjs ./test/code-block.check.mts",
     "check:reader-browser": "node ./test/reader-prefs.browser.check.mjs"
   },
   "dependencies": {
